@@ -15,7 +15,7 @@ public static partial class util_c {
 
     Chop(s);
     c = Char(s);
-    while (isspace(At(s, leading))) // REVIEW: C string index replaced by At, which returns NUL at the end
+    while (isspace(At(s, leading)))
       leading++;
     if (leading > 0)
       Delslice(s, 0, leading);
@@ -33,7 +33,7 @@ public static partial class util_c {
 
   public static String Swig_cparse_trim_parenthesis(String s) {
     String trimmed = null;
-    string text = Char(s); // REVIEW: C pointer 'text' and 'p' replaced by string and index
+    string text = Char(s);
 
     while (text.Length > 0 && text[0] == '(') {
       int depth = 0;
@@ -66,10 +66,10 @@ public static partial class util_c {
    * ----------------------------------------------------------------------------- */
 
   public static void Swig_cparse_replace_descriptor(String s) {
-    char[] tmp = new char[512]; // REVIEW: C char buffer and pointer 'd' replaced by char array and index
+    char[] tmp = new char[512];
     String arg = null;
     SwigType t;
-    int c = -1; // REVIEW: C pointer 'c' replaced by index into Char(s)
+    int c = -1;
 
     while ((c = Strstr(s, "$descriptor(")) >= 0) {
       string cs = Char(s);
@@ -146,8 +146,8 @@ public static partial class util_c {
   public static Node Swig_cparse_new_node(Doh tag) {
     Node n = NewHash();
     set_nodeType(n, tag);
-    Setfile(n, cscanner_c.cparse_file); // REVIEW: extern global defined in CParse/cscanner.c
-    Setline(n, cscanner_c.cparse_line); // REVIEW: extern global defined in CParse/cscanner.c
+    Setfile(n, cscanner_c.cparse_file);
+    Setline(n, cscanner_c.cparse_line);
     return n;
   }
 }

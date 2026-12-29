@@ -60,10 +60,10 @@ public static partial class extend_c {
           String ec = NewStringEmpty();
           Printf(ec, "Redefinition of identifier '%s' by %%extend ignored,", symname);
           Printf(en, "%%extend definition of '%s'.", symname);
-          SWIG_WARN_NODE_BEGIN(n); // REVIEW: C macro, no C# equivalent in the project yet
+          String wrnfilter1 = SWIG_WARN_NODE_BEGIN(n);
           Swig_warning(WARN_PARSE_REDEFINED, Getfile(c), Getline(c), "%s\n", ec);
           Swig_warning(WARN_PARSE_REDEFINED, Getfile(n), Getline(n), "%s\n", en);
-          SWIG_WARN_NODE_END(n);
+          SWIG_WARN_NODE_END(wrnfilter1);
           Printf(e, "%s:%d:%s\n%s:%d:%s\n", Getfile(c), Getline(c), ec, Getfile(n), Getline(n), en);
           Setattr(c, "error", e);
           Delete(e);
@@ -125,9 +125,9 @@ public static partial class extend_c {
       return;
     for (ki = First(extendhash); ki.key != null; ki = Next(ki)) {
       if (Strchr(ki.key, '<') < 0) {
-        SWIG_WARN_NODE_BEGIN(ki.item); // REVIEW: C macro, no C# equivalent in the project yet
+        String wrnfilter2 = SWIG_WARN_NODE_BEGIN(ki.item);
         Swig_warning(WARN_PARSE_EXTEND_UNDEF, Getfile(ki.item), Getline(ki.item), "%%extend defined for an undeclared class %s.\n", SwigType_namestr(ki.key));
-        SWIG_WARN_NODE_END(ki.item);
+        SWIG_WARN_NODE_END(wrnfilter2);
       }
     }
   }

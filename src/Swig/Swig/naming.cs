@@ -24,8 +24,6 @@ namespace Swig;
  * %v - variable name is substituted
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Not in src/Swig yet: SwigType_*, Swig_symbol_*, Swig_scopename_*, Swig_vla_declared_decl, Constraint_match_str, nodeType, checkAttribute, nextSibling, Swig_storage_isstatic, NSPACE_SEPARATOR. Signatures are assumed.
-// REVIEW: SWIG_DEBUG is 0 in the C source. The debug Printf blocks are not converted.
 public static partial class naming_c {
 
 /* Hash table containing naming data */
@@ -60,7 +58,6 @@ private static Doh get_naming_format_for(string method, string def_format) {
 private static bool name_mangle(Doh r) {
   bool special = false;
   Replaceall(r, "::", "_");
-  // REVIEW: The C code writes through Char(r). A char[] is written back into r.
   char[] c = Char(r).ToCharArray();
   for (int i = 0; i < c.Length; i++) {
     if (!isalnum(c[i]) && (c[i] != '_')) {
@@ -106,7 +103,6 @@ private static bool name_mangle(Doh r) {
 private static void replace_nspace(Doh name, Doh nspace) {
   if (nspace != null) {
     Doh namspace = NewStringf("%s_", nspace);
-    // REVIEW: NSPACE_SEPARATOR is a macro in swig.h. Its value is assumed to be a string.
     Replaceall(namspace, NSPACE_SEPARATOR, "_");
     Replace(name, "%n", namspace, DOH_REPLACE_ANY);
     Delete(namspace);
@@ -335,7 +331,6 @@ public static Doh Swig_name_member(Doh nspace, Doh classname, Doh membername) {
   r = get_naming_format_for("member", "%n%c_%m");
   cname = Char(rclassname);
   if (SwigType_isclasskey(rclassname)) {
-    // REVIEW: strchr returns -1 when there is no space. C would read past the NULL.
     cname = cname.Substring(strchr(cname, ' ') + 1);
   }
   replace_nspace(r, nspace);
@@ -392,7 +387,6 @@ private static Doh make_full_name_for(string method, string def_format, Doh nspa
 
   cname = Char(rclassname);
   if (SwigType_isclasskey(rclassname)) {
-    // REVIEW: strchr returns -1 when there is no space. C would read past the NULL.
     cname = cname.Substring(strchr(cname, ' ') + 1);
   }
 
@@ -567,7 +561,6 @@ private static Doh name_object_get_decls(Hash namehash, Doh prefix, Doh name, Sw
   if (rn == null && Swig_scopename_check(name)) {
     Doh nprefix = null;
     Doh nlast = null;
-    // REVIEW: Swig_scopename_split fills two out parameters. Ref is used to keep the C order.
     Swig_scopename_split(name, out nprefix, out nlast);
     rn = name_object_get(namehash, nlast, decl, ncdecl);
     Delete(nlast);
@@ -1090,7 +1083,6 @@ private static bool nodes_are_equivalent(Node a, Node b, int a_inclass) {
  * int Swig_need_redefined_warn()
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: nodes_are_equivalent is in part 1. Its C# return type is not known here. Check it.
 public static bool Swig_need_redefined_warn(Node a, Node b, int InClass) {
   String a_name = Getattr(a, "name");
   String b_name = Getattr(b, "name");
@@ -1116,7 +1108,6 @@ public static bool Swig_need_redefined_warn(Node a, Node b, int InClass) {
  * Also any "using" statements in a class may potentially be virtual.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: nodeType, checkAttribute, Swig_director_mode, Swig_director_protected_mode, Swig_all_protected_mode and SwigType_isfunction are not in src/Swig/DOH. Check their owner classes and signatures.
 public static bool Swig_need_protected(Node n) {
   String nodetype = nodeType(n);
   if (checkAttribute(n, "access", "protected")) {
@@ -1167,7 +1158,6 @@ static List make_attrlist(string ckey) {
   return list;
 }
 
-// REVIEW: removeNode and nextSibling are not in src/Swig/DOH. Check their owner classes. The C keys array ends with a 0 sentinel. The C# array has no sentinel, so the loop uses foreach.
 static void name_object_attach_keys(string[] keys, Hash nameobj) {
   Node kw = nextSibling(nameobj);
   List matchlist = null;
@@ -1211,7 +1201,6 @@ static void name_object_attach_keys(string[] keys, Hash nameobj) {
   }
 }
 
-// REVIEW: Swig_name_object_set is not in src/Swig/DOH. Check its owner class and signature.
 static void name_nameobj_add(Hash name_hash, List name_list, String prefix, String name, SwigType decl, Hash nameobj) {
   String nname = null;
   if (name != null && Len(name) != 0) {
@@ -1281,7 +1270,6 @@ static bool name_match_value(String mvalue, String value) {
   bool match = false;
   string cvalue = Char(value);
   string cmvalue = Char(mvalue);
-  // REVIEW: C moves the char pointer past each '|'. The C# port uses Substring on the copy. The value is the same.
   int sep = cmvalue.IndexOf('|');
   while (sep >= 0 && !match) {
     match = string.CompareOrdinal(cvalue, 0, cmvalue, 0, sep) == 0;
@@ -1343,7 +1331,6 @@ static bool name_match_nameobj(Hash rn, Node n) {
  *
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: need_name_warning, node_constrained_decl and node_object_get are not in src/Swig/DOH. Check their owner classes and signatures.
 static Hash name_nameobj_lget(List namelist, Node n, String prefix, String name, String decl) {
   Hash res = null;
   if (namelist != null) {
@@ -1409,7 +1396,6 @@ static Hash name_nameobj_lget(List namelist, Node n, String prefix, String name,
  * ----------------------------------------------------------------------------- */
 
 public static void Swig_name_namewarn_add(String prefix, String name, SwigType decl, Hash namewrn) {
-  // REVIEW: the C key array ends with a 0 sentinel. The C# array has no sentinel.
   string[] namewrn_keys = { "rename", "error", "fullname", "sourcefmt", "targetfmt" };
   name_object_attach_keys(namewrn_keys, namewrn);
   name_nameobj_add(name_namewarn_hash(), name_namewarn_list(), prefix, name, decl, namewrn);
@@ -1422,7 +1408,6 @@ public static void Swig_name_namewarn_add(String prefix, String name, SwigType d
  *
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: namewarn_hash, namewarn_list, cparse_file, cparse_line, Swig_error and name_namewarn_hash/list are not in src/Swig/DOH. Check their owner classes.
 static Hash name_namewarn_get(Node n, String prefix, String name, SwigType decl) {
   if (namewarn_hash == null && namewarn_list == null)
     return null;
@@ -1483,12 +1468,10 @@ static void single_rename_add(String prefix, String name, SwigType decl, Hash ne
 }
 
 /* Add a new rename. Works much like new_feature including default argument handling. */
-// REVIEW: ParmList_has_defaultargs, ParmList_len, CopyParmListMax and SwigType_replace_function_parms are not in src/Swig/DOH. Check their owner classes and signatures.
 public static void Swig_name_rename_add(String prefix, String name, SwigType decl, Hash newname, ParmList declaratorparms) {
 
   ParmList declparms = declaratorparms;
 
-  // REVIEW: the C key array ends with a 0 sentinel. The C# array has no sentinel.
   string[] rename_keys = { "fullname", "sourcefmt", "targetfmt", "continue", "regextarget" };
   name_object_attach_keys(rename_keys, newname);
 
@@ -1518,7 +1501,6 @@ public static void Swig_name_rename_add(String prefix, String name, SwigType dec
 }
 
 /* Create a name for the given node applying rename/namewarn if needed */
-// REVIEW: the flag fullname is a bool in C# because its callers pass GetFlag. The C int is not kept. SwigType_istemplate_templateprefix is not in src/Swig/DOH.
 static String apply_rename(Node n, String newname, bool fullname, String prefix, String name) {
   String result = null;
   if (newname != null && Len(newname) != 0) {
@@ -1565,7 +1547,6 @@ static String apply_rename(Node n, String newname, bool fullname, String prefix,
  *
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: SwigType_istemplate, Swig_scopename_split, SwigType_templateprefix, Replaceall, node_object_get, Getmeta, Setmeta, Swig_warning, SWIG_WARN_NODE_BEGIN and SWIG_WARN_NODE_END are not in src/Swig/DOH. Check their owner classes and signatures. The macros have no C# form.
 public static String Swig_name_make(Node n, String prefix, String cname, SwigType decl, String oldname) {
   String nname = null;
   String result = null;
@@ -1672,9 +1653,9 @@ public static String Swig_name_make(Node n, String prefix, String cname, SwigTyp
                * is not possible to implemented targeted warning suppression on one parameter in one function. */
               bool suppress_parameter_rename_warning = Equal(nodeType(n), "parm");
               if (!suppress_parameter_rename_warning) {
-                SWIG_WARN_NODE_BEGIN(n);
+                String wrnfilter1 = SWIG_WARN_NODE_BEGIN(n);
                 Swig_warning(0, Getfile(n), Getline(n), "%s%s", msg, suffix);
-                SWIG_WARN_NODE_END(n);
+                SWIG_WARN_NODE_END(wrnfilter1);
               }
             } else {
               Swig_warning(0, Getfile(name), Getline(name), "%s%s", msg, suffix);
@@ -1712,7 +1693,6 @@ public static String Swig_name_make(Node n, String prefix, String cname, SwigTyp
  *
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Swig_cparse_features is not in src/Swig/DOH. Check its owner class and signature. The parameter base is a C# keyword, so it is written @base.
 public static void Swig_name_inherit(String @base, String derived) {
   /*  Printf(stdout,"base = '%s', derived = '%s'\n", base, derived); */
   Swig_name_object_inherit(name_rename_hash(), @base, derived);
@@ -1724,7 +1704,6 @@ public static void Swig_name_inherit(String @base, String derived) {
  * Swig_inherit_base_symbols()
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Swig_symbol_inherit, Setfile on a Symtab, and the DohIterator member item are not in src/Swig/DOH. Check their owner classes and signatures.
 public static void Swig_inherit_base_symbols(List bases) {
   if (bases != null) {
     Iterator s;
@@ -1744,7 +1723,6 @@ public static void Swig_inherit_base_symbols(List bases) {
  * Swig_make_inherit_list()
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Swig_symbol_clookup_resolve_typedef, Swig_symbol_qualified and nodeType are not in src/Swig/DOH. Check their owner classes and signatures. The C literal 0 for a Node is written null.
 public static List Swig_make_inherit_list(String clsname, List names, String Namespaceprefix) {
   int i, ilen;
   String derived;
@@ -1794,7 +1772,6 @@ public static List Swig_make_inherit_list(String clsname, List names, String Nam
  *
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Swig_scopename_last, SwigType_namestr, SwigType_str and SwigType_istemplate are not in src/Swig/DOH. Check their owner classes and signatures.
 public static String Swig_name_str(Node n) {
   String qname;
   String qualifier = Swig_symbol_qualified(n);
@@ -1830,7 +1807,6 @@ public static String Swig_name_str(Node n) {
 }
 
 /* Append the exception specification of the function n, if it has one, to declarator, as in ' noexcept', ' noexcept(false)' or ' throw(int)'. */
-// REVIEW: ParmList_str is not in src/Swig/DOH. Check its owner class and signature.
 static void append_exception_specification(String declarator, Node n) {
   String nexcept = Getattr(n, "noexcept");
   ParmList throws = Getattr(n, "throws");
@@ -1866,7 +1842,6 @@ static void append_exception_specification(String declarator, Node n) {
  *   "MyNameSpace::ABC::MyClass"
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: SwigType_isfunction, SwigType_pop_function_qualifiers, ParmList_errorstr, Printv NIL and SwigType_str are not in src/Swig/DOH. Check their owner classes and signatures.
 public static String Swig_name_decl(Node n) {
   String qname;
   String decl;
@@ -1898,7 +1873,6 @@ public static String Swig_name_decl(Node n) {
 
 /* A copy of type, the type of n, for Swig_name_fulldecl(), with an unnamed enum as just 'enum'.  An unnamed enum is otherwise
  * 'enum ' in the type of its enumerators and has the name made up for it, such as 'enum $unnamed1$', in the type of its variables. */
-// REVIEW: SwigType_base and SwigType_prefix are not in src/Swig/DOH. Check their owner classes and signatures.
 static SwigType fulldecl_type(Node n, SwigType type) {
   String unnamed = Getattr(n, "unnamed");
   String unnamed_enum = NewStringf("enum %s", unnamed != null ? unnamed : "");
@@ -1966,7 +1940,6 @@ public static String Swig_name_fulldecl(Node n) {
  *   "int (&f() throw(int))[3]"
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: SwigType_pop_function is not in src/Swig/DOH. Check its owner class and signature.
 public static String Swig_name_extern_decl(Node n, SwigType type) {
   SwigType return_type = Copy(type);
   SwigType function = SwigType_pop_function(return_type);

@@ -20,7 +20,6 @@ namespace Swig;
  * wrapper code and to generate cleaner wrapper files.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: nextSibling, Delattr, SwigType_typedef_resolve_all, Swig_name_mangle_type, Swig_cparse_replace_descriptor, Swig_filebyname, Swig_error, Swig_warning and WARN_FRAGMENT_NOT_FOUND are not in src/Swig/DOH. Check their owner and signature.
 public static partial class fragment_c {
 
 private static Hash fragments = null;
@@ -81,7 +80,6 @@ public static void Swig_fragment_register(Node fragment) {
  * Emit a fragment
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: char_index returns an index, not a pointer. Swig_fragment_emit cuts the text at each comma by index, not by writing NUL.
 private static int char_index(string str, char c) {
   int i = 0;
   while (At(str, i) != '\0' && (c != At(str, i)))

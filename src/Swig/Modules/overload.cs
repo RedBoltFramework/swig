@@ -111,8 +111,7 @@ public static partial class overload_cxx {
       /* Make a list of all the declarations (methods) that are overloaded with
        * this one particular method name */
       if (Getattr(c, "wrap:name") != null) {
-        if (nnodes >= MAX_OVERLOAD)
-          throw new InvalidOperationException("assert(nnodes < MAX_OVERLOAD)");
+        System.Diagnostics.Trace.Assert(nnodes < MAX_OVERLOAD);
         nodes[nnodes].n = c;
         nodes[nnodes].parms = Getattr(c, "wrap:parms");
         nodes[nnodes].argc = emit_num_required(nodes[nnodes].parms);
@@ -218,7 +217,6 @@ public static partial class overload_cxx {
                 /* Need subtype check here.  If t2 is a subtype of t1, then we need to change the
                    order */
 
-                // REVIEW: SwigType_issubtype returns int in C. Check the C# return type.
                 if (SwigType_issubtype(t2, t1)) {
                   Overloaded t = nodes[i];
                   nodes[i] = nodes[j];
@@ -256,7 +254,6 @@ public static partial class overload_cxx {
                 String d2 = SwigType_remove_reference(Copy(decl2));
                 String dq1 = Copy(d1);
                 String dq2 = Copy(d2);
-                // REVIEW: SwigType_isconst returns int in C. Check the C# return type.
                 if (SwigType_isconst(d1)) {
                   Delete(SwigType_pop(dq1));
                 }
@@ -396,7 +393,6 @@ public static partial class overload_cxx {
   private static String ReplaceFormat(Doh fmt, int j) {
     String lfmt = NewString(fmt);
     // C: char buf[50]; snprintf(buf, sizeof(buf), "%d", j);
-    // REVIEW: C buffer size 50 is not kept. snprintf returns string here.
     string buf = snprintf("%d", j);
     Replaceall(lfmt, "$numargs", buf);
     int i;

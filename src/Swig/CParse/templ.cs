@@ -70,7 +70,7 @@ public static partial class templ_c
   private static void expand_variadic_parms(Node n, string attribute, Parm unexpanded_variadic_parm, ParmList expanded_variadic_parms)
   {
     Parm pack;
-    int unused_pos = 0; // REVIEW: C passes 0 (NULL) for the int * output. The port passes a local that is not read.
+    int unused_pos = 0;
     for (pack = ParmList_find_variadic_parm(unexpanded_variadic_parm, out unused_pos); pack != null; pack = ParmList_find_variadic_parm(nextSibling(pack), out unused_pos))
     {
       ParmList p = Getattr(n, attribute);
@@ -145,7 +145,7 @@ public static partial class templ_c
     String nodeType;
     if (n == null)
       return;
-    nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
+    nodeType = swigtree_h.nodeType(n);
     if (Getattr(n, "error") != null)
     {
       /* A redeclaration already reported as a conflict is not expanded, except for its constraint, so that when the
@@ -248,14 +248,14 @@ public static partial class templ_c
                 Parm parm = NewParmWithoutFileLineInfo(name, null);
                 Node temp_parm_node = NewHash();
                 Setattr(temp_parm_node, "variadicbaseparms", parm);
-                System.Diagnostics.Debug.Assert(i == ilen - 1); // REVIEW: C assert() is mapped to Debug.Assert. The project assert policy is not stated.
+                System.Diagnostics.Trace.Assert(i == ilen - 1);
                 Delitem(bases, i);
                 expand_variadic_parms(temp_parm_node, "variadicbaseparms", unexpanded_variadic_parm, expanded_variadic_parms);
                 {
                   Parm vp = Getattr(temp_parm_node, "variadicbaseparms");
                   while (vp != null)
                   {
-                    String vname = Copy(Getattr(vp, "type")); // REVIEW: C declares a second 'name' in this nested block. C# forbids that, so the name is vname.
+                    String vname = Copy(Getattr(vp, "type"));
                     Append(bases, vname);
                     Append(typelist, vname);
                     vp = nextSibling(vp);
@@ -637,7 +637,7 @@ public static partial class templ_c
     String nodeType;
     if (n == null)
       return;
-    nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
+    nodeType = swigtree_h.nodeType(n);
     if (Getattr(n, "error") != null)
       return;
 
@@ -743,7 +743,7 @@ public static partial class templ_c
       else
       {
         Parm prev = ParmList_nth_parm(templateparms, (uint)(index - 1));
-        System.Diagnostics.Debug.Assert(prev != null);
+        System.Diagnostics.Trace.Assert(prev != null);
         set_nextSibling(prev, new_parms);
       }
       Delete(types);
@@ -788,9 +788,8 @@ public static partial class templ_c
   private static void bind_partial_leaf(SwigType concrete, SwigType partialtype, ref ParmList templateparms_p, ParmList templateparmsraw)
   {
     string cp = Char(partialtype);
-    /* REVIEW: C pointer arithmetic on cp is converted to string indexes. c, s and the prefix lengths are indexes. */
     int c = strchr(cp, '$');
-    System.Diagnostics.Debug.Assert(c >= 0);
+    System.Diagnostics.Trace.Assert(c >= 0);
 
     int prefix_length = c;
     int type_length = Len(concrete);
@@ -800,14 +799,14 @@ public static partial class templ_c
     string suffix = cp.Substring(s);
     int suffix_length = suffix.Length;
     int index = atoi(cp.Substring(c + 1)) - 1;
-    System.Diagnostics.Debug.Assert(index >= 0);
+    System.Diagnostics.Trace.Assert(index >= 0);
 
     /* Skip a trailing 2-character variadic marker "v." in the prefix - it is not present in the concrete type. */
     bool is_variadic_capture = prefix_length >= 2 && strncmp(cp.Substring(prefix_length - 2), "v.", 2) == 0;
     int real_prefix_length = is_variadic_capture ? prefix_length - 2 : prefix_length;
     String real_prefix = NewStringWithSize(cp, real_prefix_length);
     SwigType bound;
-    if (Strstr(concrete, real_prefix) == 0 && strcmp(Char(concrete).Substring(type_length - suffix_length), suffix) == 0)
+    if (Strstr(concrete, real_prefix) == 0 && type_length >= suffix_length && strcmp(Char(concrete).Substring(type_length - suffix_length), suffix) == 0)
     {
       bound = NewStringWithSize(Char(concrete).Substring(real_prefix_length), type_length - suffix_length - real_prefix_length);
       if (is_variadic_capture)
@@ -872,7 +871,7 @@ public static partial class templ_c
         }
         Append(parmlist, ")");
         string pps = Char(pp);
-        System.Diagnostics.Debug.Assert(strncmp(pps, "v.$", 3) == 0);
+        System.Diagnostics.Trace.Assert(strncmp(pps, "v.$", 3) == 0);
         int index = atoi(pps.Substring(3)) - 1;
         splice_partial_slot(index, parmlist, ref templateparms_p, templateparmsraw);
         Delete(parmlist);
@@ -991,7 +990,7 @@ public static partial class templ_c
 
   private static int explicit_template_argument_count(ParmList templateparms, ParmList tparms)
   {
-    int unused_pos = 0; // REVIEW: C passes 0 (NULL) for the int * output. The port passes a local that is not read.
+    int unused_pos = 0;
     Parm pack = ParmList_find_variadic_parm(templateparms, out unused_pos);
     int later_singles = pack != null ? ParmList_len_nonvariadic(nextSibling(pack)) : 0;
     return ParmList_len(tparms) - later_singles;
@@ -1071,7 +1070,7 @@ public static partial class templ_c
     if (Getattr(n, "partialargs") != null)
     {
       /* Partial specialization */
-      templateparmsraw = CopyParmList(Getattr(n, "templateparms")); // REVIEW: C declares a new local here that shadows the outer templateparmsraw. The outer one is reassigned before it is read, so the port assigns it.
+      templateparmsraw = CopyParmList(Getattr(n, "templateparms"));
       Setattr(n, "templateparmsraw", templateparmsraw);
       templateparms = CopyParmList(Getattr(n, "templateparms"));
       Parm p, tp;
@@ -1141,7 +1140,7 @@ public static partial class templ_c
       String name = Getattr(n, "name");
       if (name != null)
       {
-        String nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
+        String nodeType = swigtree_h.nodeType(n);
         name_with_templateargs = NewStringf("%s%s", name, templateargs);
         if (!(Equal(nodeType, "constructor") || Equal(nodeType, "destructor")))
         {
@@ -1286,7 +1285,7 @@ public static partial class templ_c
               dvalue = ty;
             }
 
-            System.Diagnostics.Debug.Assert(dvalue != null);
+            System.Diagnostics.Trace.Assert(dvalue != null);
             valuestr = SwigType_str(dvalue, null);
             quoted = NewStringf("\"%s\"", valuestr);
 
@@ -1394,7 +1393,6 @@ public static partial class templ_c
     if (At(c, 0) == '$' && isdigit(At(c, 1)))
     {
       int suffix = 1;
-      /* REVIEW: C pointer loop 'while (++suffix)' is an index loop here. The C test is always true, so the loop ends only at the break. */
       while (true)
       {
         suffix++;
@@ -1712,7 +1710,7 @@ public static partial class templ_c
     Parm parms = null;
     Parm targs;
     ParmList expandedparms;
-    int[] priorities_matrix = null; // REVIEW: C int * from Malloc() is an int array here. Offsets replace the pointer arithmetic. Free() is removed.
+    int[] priorities_matrix = null;
     int max_possible_partials = 0;
     int posslen = 0;
 
@@ -1789,7 +1787,7 @@ public static partial class templ_c
         if (n != null)
         {
           Node tn;
-          String nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
+          String nodeType = swigtree_h.nodeType(n);
           if (Equal(nodeType, "template"))
           {
             if (template_debug != 0)
@@ -1829,7 +1827,7 @@ public static partial class templ_c
 
               if (template_debug != 0)
                 Printf(stdout, "    previous instantiation with name '%s' found: '%s' - duplicate instantiation ignored\n", previous_symname, Getattr(n, "name"));
-              SWIG_WARN_NODE_BEGIN(n); // REVIEW: SWIG_WARN_NODE_BEGIN and SWIG_WARN_NODE_END are C macros. They are kept as calls here.
+              String wrnfilter1 = SWIG_WARN_NODE_BEGIN(n);
               Swig_warning(WARN_TYPE_REDEFINED,
                            cparse_file,
                            cparse_line,
@@ -1842,7 +1840,7 @@ public static partial class templ_c
                            "previous instantiation of '%s' with name '%s'.\n",
                            SwigType_namestr(previous_name),
                            previous_symname);
-              SWIG_WARN_NODE_END(n);
+              SWIG_WARN_NODE_END(wrnfilter1);
 
               Delete(unprocessed_tname);
               return null;
@@ -1887,7 +1885,7 @@ public static partial class templ_c
           priorities_row = 0;
           for (pi = First(partials); pi.item != null; pi = Next(pi))
           {
-            Parm pparm = parms; // REVIEW: C local 'p' is renamed 'pparm'. C# forbids a nested local with the same name as the outer 'p'.
+            Parm pparm = parms;
             int i = 1;
             Parm partialparms = Getattr(pi.item, "partialparms");
             Parm pp = partialparms;
@@ -2070,7 +2068,7 @@ public static partial class templ_c
           {
             String templcsymname = Getattr(Getitem(possiblepartials, i), "templcsymname");
             Node ignored_node = Swig_symbol_clookup_local(templcsymname, primary_scope);
-            System.Diagnostics.Debug.Assert(ignored_node != null);
+            System.Diagnostics.Trace.Assert(ignored_node != null);
             Swig_warning(WARN_PARSE_TEMPLATE_AMBIG,
                          Getfile(ignored_node),
                          Getline(ignored_node),
@@ -2105,7 +2103,7 @@ public static partial class templ_c
     }
     else if (n != null)
     {
-      String nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
+      String nodeType = swigtree_h.nodeType(n);
       if (!Equal(nodeType, "template"))
       {
         Swig_error(cparse_file, cparse_line, "'%s' is not defined as a template. (%s)\n", name, nodeType);
@@ -2243,7 +2241,7 @@ public static partial class templ_c
         Node nj = Getitem(matches, j);
         String sigj = instantiated_function_signature(nj, instantiated_parms, 1);
         String writtenj = instantiated_function_signature(nj, instantiated_parms, 0);
-        bool constraints_differ = !Constraint_signatures_equal(ni, nj); // REVIEW: Constraint_signatures_equal() is assumed to return bool.
+        bool constraints_differ = !Constraint_signatures_equal(ni, nj);
         if (Equal(sigi, sigj) && (constraints_differ || (!Equal(writteni, writtenj) && !same_instantiated_return_type(ni, nj, instantiated_parms))))
         {
           String tname = Copy(name);
@@ -2427,7 +2425,7 @@ public static partial class templ_c
 
   private static bool template_arguments_accepted(ParmList tparms, ParmList instantiated_parms, Symtab tscope)
   {
-    int unused_pos = 0; // REVIEW: C passes NULL for the int * output. The port passes a local that is not read.
+    int unused_pos = 0;
     Parm pack = ParmList_find_variadic_parm(tparms, out unused_pos);
     Parm p = instantiated_parms;
     Parm tp;
@@ -2475,7 +2473,7 @@ public static partial class templ_c
   private static void collect_function_template_matches(Node firstn, String name, ParmList instantiated_parms, Symtab tscope, int variadic, int ignored,
                                                         List matches)
   {
-    int unused_pos = 0; // REVIEW: C passes NULL for the int * output. The port passes a local that is not read.
+    int unused_pos = 0;
     Node n;
     for (n = firstn; n != null; n = Getattr(n, "csym:nextSibling"))
     {
@@ -2518,8 +2516,8 @@ public static partial class templ_c
 
     if (n != null)
     {
-      String nodeType = swigtree_h.nodeType(n); // REVIEW: C local 'nodeType' hides the function nodeType(). The function is assumed to be in tree_c (tree.c).
-      System.Diagnostics.Debug.Assert(Equal(nodeType, "template"));
+      String nodeType = swigtree_h.nodeType(n);
+      System.Diagnostics.Trace.Assert(Equal(nodeType, "template"));
       String templatetype = Getattr(n, "templatetype");
 
       if (Equal(templatetype, "concept"))

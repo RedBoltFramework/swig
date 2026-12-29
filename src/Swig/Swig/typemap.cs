@@ -2,7 +2,6 @@ global using static Swig.typemap_c;
 
 namespace Swig;
 
-// REVIEW: Functions of Swig_*, SwigType_*, ParmList_*, Swig_symbol_*, Getfile, Setfile, Getline, Setline,
 // Swig_diagnostic, Swig_vla_* and Swig_cparse_trim_parenthesis are not yet ported. Their names are kept.
 // Their C# signatures are assumed. A literal 0 argument of C is written as null for a pointer parameter.
 
@@ -124,7 +123,7 @@ private static Hash get_typemap(SwigType type) {
 private static void set_typemap(SwigType type, ref Hash tmhash) {
   SwigType hashtype = null;
   Hash new_tm = null;
-  System.Diagnostics.Debug.Assert(tmhash == null);
+  System.Diagnostics.Trace.Assert(tmhash == null);
   if (SwigType_istemplate(type)) {
     SwigType rty = typemap_identifier_fix(type);
     String ty = Swig_symbol_template_deftype(rty, null);
@@ -527,7 +526,6 @@ public static int Swig_typemap_apply(ParmList src, ParmList dest) {
     /* Since typemap_register can modify the `sm` hash, we *cannot* call typemap_register while iterating over sm.
      * Create a temporary hash of typemaps to add immediately after. */
     deferred_add = NewHash();
-    /* REVIEW: The fields key and item of Iterator are assumed, as in the C code. */
     for (ki = First(sm); ki.key != null; ki = Next(ki)) {
       /* Check for a signature match with the source signature */
       if ((count_args(ki.key) == narg) && (Strstr(ki.key, ssig) >= 0)) {
@@ -653,7 +651,6 @@ private static String array_dimension_operand(SwigType type, int n) {
   String trimmed = Swig_cparse_trim_parenthesis(dim);
   string c = Char(dim);
   int ci = 0;
-  /* REVIEW: isalnum is assumed to take a char, as the libc port. */
   while (ci < c.Length && (isalnum(c[ci]) || c[ci] == '_' || c[ci] == ':'))
     ci++;
   if (ci < c.Length && trimmed == null) {
@@ -969,7 +966,6 @@ private static Hash typemap_search(Doh tmap_method, SwigType type, Doh name, Doh
 
 ret_result:
   Delete(primitive);
-  /* REVIEW: C allows a null matchtype. A ref parameter cannot be null, so the caller must pass a variable. */
   matchtype = Copy(ctype);
   Delete(ctype);
   Delete(ctype_unstripped);
@@ -1063,7 +1059,7 @@ private static Hash typemap_search_multi(Doh tmap_method, ParmList parms, ref in
   if (typemaps_used_debug != 0 && (in_typemap_search_multi == 0) && tm != null) {
     String typestr = search_type_str(type, parms, name);
     Swig_diagnostic(Getfile(parms), Getline(parms), "Typemap for %s (%s) : %%%s\n", typestr, tmap_method, Getattr(tm, "source"));
-    System.Diagnostics.Debug.Assert(Getfile(parms) != null && Len(Getfile(parms)) > 0); /* Missing file and line numbering information */
+    System.Diagnostics.Trace.Assert(Getfile(parms) != null && Len(Getfile(parms)) > 0); /* Missing file and line numbering information */
     Delete(typestr);
   }
 
@@ -1169,7 +1165,6 @@ private static bool check_locals_type(ParmList p, string s) {
  * ----------------------------------------------------------------------------- */
 
 private static int typemap_replace_vars(Doh s, ParmList locals, SwigType type, SwigType rtype, Doh pname, Doh lname, int index, Doh override_vars) {
-  /* REVIEW: C 'char var[512]' is a fixed buffer. A C# string needs no size. varname is the suffix of var, as in C. */
   string var;
   string varname;
   SwigType ftype;
@@ -1187,7 +1182,6 @@ private static int typemap_replace_vars(Doh s, ParmList locals, SwigType type, S
     int replace = 0;
     Parm p = locals;
     while (p != null) {
-      /* REVIEW: C 'String *pname' shadows the parameter pname, which C# forbids. Renamed to localname. */
       Doh localname = Getattr(p, "name");
       if (Strchr(Getattr(p, "type"), '$') >= 0 || (localname != null && Strchr(localname, '$') >= 0))
         replace = 1;
@@ -1734,7 +1728,7 @@ private static String Swig_typemap_lookup_impl(Doh tmap_method, Node node, Doh l
   if (typemaps_used_debug != 0 && tm != null) {
     String typestr = search_type_str(type, node, qpname != null ? qpname : pname);
     Swig_diagnostic(Getfile(node), Getline(node), "Typemap for %s (%s) : %%%s\n", typestr, tmap_method, Getattr(tm, "source"));
-    System.Diagnostics.Debug.Assert(Getfile(node) != null && Len(Getfile(node)) > 0); /* Missing file and line numbering information */
+    System.Diagnostics.Trace.Assert(Getfile(node) != null && Len(Getfile(node)) > 0); /* Missing file and line numbering information */
     Delete(typestr);
   }
 
@@ -1801,12 +1795,12 @@ private static String Swig_typemap_lookup_impl(Doh tmap_method, Node node, Doh l
         delete_optimal_attribute = true;
       }
     } else {
-      System.Diagnostics.Debug.Assert(f == null);
+      System.Diagnostics.Trace.Assert(f == null);
     }
   }
 
   if (actioncode != null) {
-    System.Diagnostics.Debug.Assert(f != null);
+    System.Diagnostics.Trace.Assert(f != null);
     Append(f.code, actioncode);
   }
 
@@ -1940,8 +1934,8 @@ private static String Swig_typemap_lookup_impl(Doh tmap_method, Node node, Doh l
 }
 
 public static String Swig_typemap_lookup_out(Doh tmap_method, Node node, Doh lname, Wrapper f, String actioncode) {
-  System.Diagnostics.Debug.Assert(actioncode != null);
-  System.Diagnostics.Debug.Assert(Cmp(tmap_method, "out") == 0);
+  System.Diagnostics.Trace.Assert(actioncode != null);
+  System.Diagnostics.Trace.Assert(Cmp(tmap_method, "out") == 0);
   return Swig_typemap_lookup_impl(tmap_method, node, lname, f, actioncode);
 }
 
@@ -2152,7 +2146,7 @@ private static void typemap_attach_parms(Doh tmap_method, ParmList parms, Wrappe
           continue;
         } else {
           SwigType typetm = Getattr(tm, "type");
-          String a_temp = NewStringf("tmap:%s:match_type", kwmatch); // REVIEW: Shadows the outer a_temp.
+          String a_temp = NewStringf("tmap:%s:match_type", kwmatch);
           SwigType typein = Getattr(p, a_temp);
           Delete(a_temp);
           if (!Equal(typein, typetm)) {
@@ -2161,7 +2155,7 @@ private static void typemap_attach_parms(Doh tmap_method, ParmList parms, Wrappe
           } else {
             int nnmatch = 0;
             Hash tmapin = typemap_search_multi(kwmatch, p, ref nnmatch);
-            String a_tmname = Getattr(tm, "pname"); // REVIEW: Shadows the outer a_tmname.
+            String a_tmname = Getattr(tm, "pname");
             String tnname = Getattr(tmapin, "pname");
             if (!(a_tmname != null && tnname != null && Equal(a_tmname, tnname)) && !(a_tmname == null && tnname == null)) {
               p = nextSibling(p);
@@ -2294,7 +2288,7 @@ private static List split_embedded_typemap(String s) {
 
   args = NewList();
   c = strchr(text, '(');
-  System.Diagnostics.Debug.Assert(c >= 0);
+  System.Diagnostics.Trace.Assert(c >= 0);
   c++;
 
   start = c;
@@ -2579,7 +2573,7 @@ private static void replace_embedded_typemap(String s, ParmList parm_sublist, Wr
               Replace(s, dollar_typemap, tm, DOH_REPLACE_ANY);
               Delete(tm);
             } else {
-              String dtypemap = NewString(dollar_typemap); // REVIEW: Shadows the sibling dtypemap in the same block.
+              String dtypemap = NewString(dollar_typemap);
               Replaceall(dtypemap, "$TYPEMAP", "$typemap");
               Swig_error(Getfile(s), Getline(s), "No typemap found for %s\n", dtypemap);
               Delete(dtypemap);

@@ -22,7 +22,7 @@ public static partial class cscanner_c {
    * ----------------------------------------------------------------------------- */
 
   /* Scanner object */
-  private static Scanner scan = null; // REVIEW: Scanner type and its Scanner_* functions are not in DOH; no port file seen.
+  private static Scanner scan = null;
 
   /* Global string containing C code. Used by the parser to grab code blocks */
   public static Doh scanner_ccode = null;
@@ -120,7 +120,7 @@ public static partial class cscanner_c {
    * ------------------------------------------------------------------------- */
 
   private static void scanner_init() {
-    scan = NewScanner(); // REVIEW: NewScanner is not in DOH.
+    scan = NewScanner();
     Scanner_idstart(scan, "%");
     scan_init = 1;
     scanner_ccode = NewStringEmpty();
@@ -148,7 +148,7 @@ public static partial class cscanner_c {
   public static void scanner_start_inline(Doh text, int line) {
     Doh stext = Copy(text);
 
-    Seek(stext, 0, SEEK_SET); // REVIEW: SEEK_SET is a C constant, not in DOH; value 0 assumed.
+    Seek(stext, 0, SEEK_SET);
     Setfile(stext, cparse_file);
     Setline(stext, line);
     Scanner_push(scan, stext);
@@ -169,7 +169,7 @@ public static partial class cscanner_c {
     Clear(scanner_ccode);
 
     if (Scanner_skip_balanced(scan, startchar, endchar) < 0) {
-      Swig_error(cparse_file, start_line, "Missing '%c'. Reached end of input.\n", endchar); // REVIEW: Swig_error and Swig_warning are not in DOH.
+      Swig_error(cparse_file, start_line, "Missing '%c'. Reached end of input.\n", endchar);
       return -1;
     }
 
@@ -196,7 +196,7 @@ public static partial class cscanner_c {
 
   public static BracketDepth bracket_depth_outside(int startchar) {
     BracketDepth depth;
-    depth.paren = num_paren - (startchar == '(' ? 1 : 0); // REVIEW: struct BracketDepth is not in the port.
+    depth.paren = num_paren - (startchar == '(' ? 1 : 0);
     depth.brace = num_brace - (startchar == '{' ? 1 : 0);
     return depth;
   }
@@ -297,7 +297,7 @@ public static partial class cscanner_c {
   }
 
   private static readonly LiteralToken[] literal_tokens = {
-    new LiteralToken(SWIG_TOKEN_INT,        NUM_INT,        T_INT       ), // REVIEW: SWIG_TOKEN_*, NUM_*, T_* constants are not in the port.
+    new LiteralToken(SWIG_TOKEN_INT,        NUM_INT,        T_INT       ),
     new LiteralToken(SWIG_TOKEN_UINT,       NUM_UNSIGNED,   T_UINT      ),
     new LiteralToken(SWIG_TOKEN_LONG,       NUM_LONG,       T_LONG      ),
     new LiteralToken(SWIG_TOKEN_ULONG,      NUM_ULONG,      T_ULONG     ),
@@ -364,7 +364,7 @@ public static partial class cscanner_c {
    * ----------------------------------------------------------------------------- */
 
   public static int literal_type_code(Doh text) {
-    Scanner literal = NewScanner(); // REVIEW: NewScanner and DelScanner are not in DOH.
+    Scanner literal = NewScanner();
     Doh copy = Copy(text);
     LiteralToken? entry;
     int code = T_UNKNOWN;
@@ -536,7 +536,7 @@ public static partial class cscanner_c {
     if (starts_with_word(text, "typename")) {
       consume_keyword(text, "typename");
       Chop(text);
-      n = Constraint_new_requirement("type"); // REVIEW: Constraint_* and appendChild and set_nextSibling are not in the port.
+      n = Constraint_new_requirement("type");
       if (Len(text) > 0)
         Setattr(n, "type", text);
       return n;
@@ -843,7 +843,7 @@ public static partial class cscanner_c {
         yylval.literal.text = NewString(Scanner_text(scan));
         /* The decoded text says nothing about which character type the literal has, so its encoding prefix goes with it,
            for the parser to read where the character type matters. */
-        yylval.literal.prefix = Scanner_literal_prefix(scan); // REVIEW: yylval, its literal member and Scanner_literal_* are not in the port.
+        yylval.literal.prefix = Scanner_literal_prefix(scan);
         yylval.literal.widetext = tok == SWIG_TOKEN_STRING ? Scanner_literal_wide_text(scan) : null;
         return scanner_literal_token(tok).Value.parser_token;
 
@@ -874,7 +874,7 @@ public static partial class cscanner_c {
 
       case SWIG_TOKEN_POUND:
         Scanner_skip_line(scan);
-        yylval.id = Swig_copy_string(Char(Scanner_text(scan))); // REVIEW: Swig_copy_string is not in DOH.
+        yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
         return POUND;
 
       case SWIG_TOKEN_CODEBLOCK:
@@ -1002,7 +1002,7 @@ public static partial class cscanner_c {
         break;
       default:
         Swig_error(cparse_file, cparse_line, "Unexpected token '%s'.\n", Scanner_text(scan));
-        Exit(EXIT_FAILURE); // REVIEW: Exit is assumed not to return; the break is needed by C#.
+        Exit(EXIT_FAILURE);
         break;
       }
     }
@@ -1097,7 +1097,7 @@ public static partial class cscanner_c {
           // Convert to base 10 using strtoull().
           ulong value;
           int e;
-          errno = 0; // REVIEW: errno and ERANGE are C globals, not in the port.
+          errno = 0;
           if (At(c, 1) == 'b' || At(c, 1) == 'B') {
             /* strtoull() doesn't handle binary literal prefixes so skip the prefix
              * and specify base 2 explicitly. */
@@ -1145,7 +1145,7 @@ public static partial class cscanner_c {
           return ARRAY_QUALIFIER;
 
         if (strcmp(yytext, "int") == 0) {
-          yylval.type = NewSwigType(T_INT); // REVIEW: NewSwigType and the yylval type field are not in the port.
+          yylval.type = NewSwigType(T_INT);
           return TYPE_INT;
         }
         if (strcmp(yytext, "double") == 0) {

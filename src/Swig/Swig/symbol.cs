@@ -204,7 +204,6 @@ namespace Swig;
  * at the base class node.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: Swig_*, set_*/nextSibling/lastChild/firstChild/parentNode accessors, nodeType, Checkattr, checkAttribute, SwigType_*, Constraint_*, Parm_*, NIL, NSPACE_SEPARATOR, WARN_* and the SWIG_WARN_NODE macros are not in src/Swig/DOH. Check their owner classes and signatures.
 public static partial class symbol_c {
 
 private static Hash current = null;        /* The current symbol table hash */
@@ -397,7 +396,6 @@ public static String Swig_symbol_qualifiedscopename(Symtab symtab) {
       result = NewStringEmpty();
     }
     if (Len(result) != 0) {
-      // REVIEW: NIL is the terminator of Printv. Check its definition in the port.
       Printv(result, "::", name, NIL);
     } else {
       Append(result, name);
@@ -465,7 +463,6 @@ public static Symtab Swig_symbol_setscope(Symtab sym) {
   Symtab ret = current_symtab;
   current_symtab = sym;
   current = Getattr(sym, "symtab");
-  // REVIEW: assert is not in src/Swig. Use the project assert helper if one exists.
   System.Diagnostics.Trace.Assert(current != null);
   ccurrent = Getattr(sym, "csymtab");
   System.Diagnostics.Trace.Assert(ccurrent != null);
@@ -482,7 +479,6 @@ public static Symtab Swig_symbol_setscope(Symtab sym) {
 public static Symtab Swig_symbol_popscope() {
   Hash h = current_symtab;
   current_symtab = Getattr(current_symtab, "parentNode");
-  // REVIEW: assert is not in src/Swig. Use the project assert helper if one exists.
   System.Diagnostics.Trace.Assert(current_symtab != null);
   current = Getattr(current_symtab, "symtab");
   System.Diagnostics.Trace.Assert(current != null);
@@ -559,7 +555,6 @@ public static void Swig_symbol_inherit(Symtab s) {
     Swig_warning(WARN_PARSE_REC_INHERITANCE, Getfile(s), Getline(s), "Recursive scope inheritance of '%s'.\n", Getattr(s, "name"));
     return;
   }
-  // REVIEW: assert is not in src/Swig. Use the project assert helper if one exists.
   System.Diagnostics.Trace.Assert(s != current_symtab);
   ilen = Len(inherit);
   for (i = 0; i < ilen; i++) {
@@ -884,7 +879,6 @@ private static Node symbol_add(Doh symname, Node n) {
     /* Check for namespaces */
     Doh ntype = Getattr(n, "nodeType");
     if ((Equal(ntype, Getattr(c, "nodeType"))) && ((Equal(ntype, "namespace")))) {
-      // REVIEW: C# forbids a second 'cl' in a nested scope. Renamed the inner local to 'ncl'.
       Node ncl, pcl = null;
       ncl = c;
       while (ncl != null) {
@@ -993,7 +987,6 @@ private static Node symbol_add(Doh symname, Node n) {
 
     /* Okay. Walk down the list of symbols and see if we get a declarator match */
     {
-      // REVIEW: C# forbids a second 'nt' in a nested scope. Renamed the inner local to 'nt_str'.
       Doh nt_str = Getattr(n, "nodeType");
       bool n_template = Equal(nt_str, "template") && Checkattr(n, "templatetype", "cdecl");
       bool n_plain_cdecl = Equal(nt_str, "cdecl");
@@ -1031,7 +1024,6 @@ private static Node symbol_add(Doh symname, Node n) {
     Setattr(n, "sym:symtab", current_symtab);
     Setattr(n, "sym:name", symname);
     /* Printf(stdout,"%s %p\n", Getattr(n,"sym:overname"), current_symtab); */
-    // REVIEW: assert is not in src/Swig. Use the project assert helper if one exists.
     System.Diagnostics.Trace.Assert(Getattr(n, "sym:overname") == null);
     overname = NewStringf("__SWIG_%d", pn);
     Setattr(n, "sym:overname", overname);
@@ -1106,8 +1098,7 @@ public static void Swig_symbol_conflict_warn(Node n, Node c, Doh symname, int in
     Printf(en, " ignored,");
     Printf(ec, ".");
   }
-  // REVIEW: SWIG_WARN_NODE_BEGIN and SWIG_WARN_NODE_END are C macros. No port exists yet.
-  SWIG_WARN_NODE_BEGIN(n);
+  String wrnfilter1 = SWIG_WARN_NODE_BEGIN(n);
   if (constrained) {
     Swig_warning(WARN_PARSE_CONSTRAINED_REDECLARATION, Getfile(n), Getline(n), "%s\n", en);
     Swig_warning(WARN_PARSE_CONSTRAINED_REDECLARATION, Getfile(c), Getline(c), "%s\n", ec);
@@ -1118,7 +1109,7 @@ public static void Swig_symbol_conflict_warn(Node n, Node c, Doh symname, int in
     Swig_warning(WARN_PARSE_REDUNDANT, Getfile(n), Getline(n), "%s\n", en);
     Swig_warning(WARN_PARSE_REDUNDANT, Getfile(c), Getline(c), "%s\n", ec);
   }
-  SWIG_WARN_NODE_END(n);
+  SWIG_WARN_NODE_END(wrnfilter1);
   Printf(e, "%s:%d:%s\n%s:%d:%s\n", Getfile(n), Getline(n), en, Getfile(c), Getline(c), ec);
   Setattr(n, "error", e);
   Delete(c_name_decl);
@@ -1243,8 +1234,8 @@ static Node symbol_lookup_qualified(Doh name, Symtab symtab, String prefix, int 
   if (prefix == null) {
     Node n;
     String bname = null;
-    String sprefix = null; // REVIEW: C shadows the parameter 'prefix' here. C# does not allow that, so the local is renamed.
-    Swig_scopename_split(name, out sprefix, out bname); // REVIEW: Assumes Swig_scopename_split takes out parameters.
+    String sprefix = null;
+    Swig_scopename_split(name, out sprefix, out bname);
     n = symbol_lookup_qualified(bname, symtab, sprefix, local, checkfunc);
     Delete(bname);
     Delete(sprefix);
@@ -1457,7 +1448,7 @@ public static Node Swig_symbol_clookup_check(Doh name, Symtab n, Func<Node, Node
     if (!Checkattr(n, "nodeType", "symboltable")) {
       n = Getattr(n, "sym:symtab");
     }
-    System.Diagnostics.Debug.Assert(n != null); // REVIEW: C assert() is mapped to Debug.Assert.
+    System.Diagnostics.Trace.Assert(n != null);
     if (n != null) {
       hsym = n;
     }
@@ -1507,9 +1498,9 @@ public static Node Swig_symbol_clookup_check(Doh name, Symtab n, Func<Node, Node
       Symtab un = Getattr(s, "sym:symtab");
       Node ss = (!Equal(name, uname) || (un != n)) ? Swig_symbol_clookup_check(uname, un, checkfunc) : null; /* avoid infinity loop */
       if (ss == null && checkfunc == null) {
-        SWIG_WARN_NODE_BEGIN(s); // REVIEW: SWIG_WARN_NODE_BEGIN and SWIG_WARN_NODE_END are kept as macro calls.
+        String wrnfilter2 = SWIG_WARN_NODE_BEGIN(s);
         Swig_warning(WARN_PARSE_USING_UNDEF, Getfile(s), Getline(s), "Nothing known about '%s'.\n", SwigType_namestr(uname));
-        SWIG_WARN_NODE_END(s);
+        SWIG_WARN_NODE_END(wrnfilter2);
       }
       s = ss;
     }
@@ -1545,7 +1536,7 @@ public static Node Swig_symbol_clookup_local_check(Doh name, Symtab n, Func<Node
     if (!Checkattr(n, "nodeType", "symboltable")) {
       n = Getattr(n, "sym:symtab");
     }
-    System.Diagnostics.Debug.Assert(n != null); // REVIEW: C assert() is mapped to Debug.Assert.
+    System.Diagnostics.Trace.Assert(n != null);
     hsym = n;
   }
 
@@ -1577,9 +1568,9 @@ public static Node Swig_symbol_clookup_local_check(Doh name, Symtab n, Func<Node
       Symtab un = Getattr(s, "sym:symtab");
       Node ss = Swig_symbol_clookup_local_check(uname, un, checkfunc);
       if (ss == null && checkfunc == null) {
-        SWIG_WARN_NODE_BEGIN(s); // REVIEW: SWIG_WARN_NODE_BEGIN and SWIG_WARN_NODE_END are kept as macro calls.
+        String wrnfilter3 = SWIG_WARN_NODE_BEGIN(s);
         Swig_warning(WARN_PARSE_USING_UNDEF, Getfile(s), Getline(s), "Nothing known about '%s'.\n", SwigType_namestr(uname));
-        SWIG_WARN_NODE_END(s);
+        SWIG_WARN_NODE_END(wrnfilter3);
       }
       s = ss;
     }
@@ -1596,7 +1587,7 @@ public static Node Swig_symbol_clookup_local_check(Doh name, Symtab n, Func<Node
 
 public static Node Swig_symbol_clookup_no_inherit(Doh name, Symtab n) {
   Node s = null;
-  System.Diagnostics.Debug.Assert(use_inherit == 1); // REVIEW: C assert() is mapped to Debug.Assert.
+  System.Diagnostics.Trace.Assert(use_inherit == 1);
   use_inherit = 0;
   s = Swig_symbol_clookup(name, n);
   use_inherit = 1;
@@ -2023,7 +2014,7 @@ public static SwigType Swig_symbol_typedef_reduce(SwigType ty, Symtab tab) {
       SwigType rt;
       SwigType qt;
       Symtab ntab;
-      SwigType ntype = Copy(Getattr(n, "type")); // REVIEW: C shadows the outer 'nt' here. C# does not allow that, so the local is renamed to 'ntype'.
+      SwigType ntype = Copy(Getattr(n, "type"));
 
       /* Fix for case 'typedef struct Hello hello;' */
       if (SwigType_isclasskey(ntype)) {
@@ -2123,7 +2114,7 @@ public static ParmList Swig_symbol_template_defargs(Parm parms, Parm targs, Symt
       if (value != null) {
         Parm cp;
         Parm ta = targs;
-        Parm ep = expandedparms; // REVIEW: C shadows the outer 'p' here. C# does not allow that, so the local is renamed to 'ep'.
+        Parm ep = expandedparms;
         int position = 0;
         SwigType nt = Swig_symbol_string_qualify(value, tsdecl);
         SwigType ntq = null;
@@ -2137,7 +2128,7 @@ public static ParmList Swig_symbol_template_defargs(Parm parms, Parm targs, Symt
           ++position;
           if (name != null) {
             String pvalue = Getattr(ep, "value");
-            String dv = pvalue != null ? pvalue : Getattr(ep, "type"); // REVIEW: C shadows the outer 'value' here. C# does not allow that, so the local is renamed to 'dv'.
+            String dv = pvalue != null ? pvalue : Getattr(ep, "type");
             String ttq = Swig_symbol_type_qualify(dv, tscope);
             String dollar = NewStringf("$%d", position);
             /* value = SwigType_typedef_resolve_all(value); */

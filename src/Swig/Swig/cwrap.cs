@@ -16,10 +16,9 @@ namespace Swig;
  * the naming of local variables, calling conventions, and so forth.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: SwigType_*, Swig_*, cparse_* flags, Wrapper_add_localv, ParmList_is_compactdefargs, Swig_vla_is_size_parm, nextSibling, NIL, T_* type codes, Wrapper, DohIterator.item and Swig_name_decl are not in src/Swig/DOH. Check their owner classes and signatures.
 public static partial class cwrap_c {
 
-// extern int UseWrapperSuffix; // REVIEW: extern global defined in another file. Not declared here.
+// extern int UseWrapperSuffix;
 
 private static string cresult_variable_name = "result";
 
@@ -419,8 +418,7 @@ public static String Swig_cresult(SwigType t, Doh name, Doh decl) {
 
   /* A sick hack */
   {
-    // REVIEW: C reads the byte before the start when decl is empty. At(i) with i = -1 throws in C#.
-    char c = At(Char(decl), Len(decl) - 1);
+    char c = Len(decl) > 0 ? At(Char(decl), Len(decl) - 1) : '\0';
     if (!((c == ';') || (c == '}')))
       Append(fcall, ";");
   }
@@ -1054,7 +1052,7 @@ public static int Swig_MethodToFunction(Node n, Doh nspace, String classname, in
   if (GetFlag(n, "feature:self:disown")) {
     Setattr(p, "wrap:disown", "1");
   }
-  set_nextSibling(p, parms); // REVIEW: set_nextSibling is not in src/Swig/DOH. Check its owner class and signature.
+  set_nextSibling(p, parms);
   Delete(type);
 
   /* Generate action code for the access */
@@ -1096,7 +1094,7 @@ public static int Swig_MethodToFunction(Node n, Doh nspace, String classname, in
     cres = Swig_cresult(Getattr(n, "type"), Swig_cresult_name(), call);
 
     if (pure_virtual && is_director != 0 && (flags & CWRAP_DIRECTOR_TWO_CALLS) != 0) {
-      String qualifier_1 = SwigType_namestr(Getattr(Getattr(parentNode(n), "typescope"), "qname")); // REVIEW: C# forbids a block local with the name of an outer local. Renamed from 'qualifier'.
+      String qualifier_1 = SwigType_namestr(Getattr(Getattr(parentNode(n), "typescope"), "qname"));
       Delete(cres);
       cres = NewStringf("Swig::DirectorPureVirtualException::raise(\"%s::%s\");", qualifier_1, name);
       Delete(qualifier_1);
@@ -1231,7 +1229,7 @@ public static Node Swig_methodclass(Node n) {
 
 public static int Swig_directorclass(Node n) {
   Node classNode = Swig_methodclass(n);
-  System.Diagnostics.Debug.Assert(classNode != null); // REVIEW: C assert() stays active. Debug.Assert is off in Release builds.
+  System.Diagnostics.Trace.Assert(classNode != null);
   return Getattr(classNode, "vtable") != null ? 1 : 0;
 }
 
@@ -1264,7 +1262,7 @@ public static int Swig_ConstructorToFunction(Node n, Doh nspace, String classnam
   /* Prepend the list of prefix_args (if any) */
   Parm prefix_args = Getattr(n, "director:prefix_args");
   if (prefix_args != null) {
-    directorparms = ParmList_join(CopyParmList(prefix_args), CopyParmList(parms)); // REVIEW: ParmList_join and CopyParmList are not in src/Swig/DOH.
+    directorparms = ParmList_join(CopyParmList(prefix_args), CopyParmList(parms));
   } else
     directorparms = parms;
 
@@ -1481,7 +1479,7 @@ public static int Swig_MembersetToFunction(Node n, String classname, int flags) 
   ty = Swig_wrapped_member_var_type(type, varcref);
   p = NewParm(ty, name, n);
   Setattr(parms, "hidden", "1");
-  set_nextSibling(parms, p); // REVIEW: set_nextSibling, see Swig_MethodToFunction.
+  set_nextSibling(parms, p);
 
   /* If the type is a pointer or reference.  We mark it with a special wrap:disown attribute */
   if (SwigType_check_decl(type, "p.")) {
