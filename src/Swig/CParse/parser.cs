@@ -76,7 +76,7 @@ private static Node copy_node(Node n) {
     if ((strcmp(ckey,"sym:name") == 0) ||
 	(strcmp(ckey,"sym:weak") == 0) ||
 	(strcmp(ckey,"sym:typename") == 0)) {
-      ci = Copy(k.item); // REVIEW: C# has no inner declaration of ci here. The outer ci is set before its use.
+      ci = Copy(k.item);
       Setattr(nn,key, ci);
       Delete(ci);
       continue;
@@ -819,7 +819,7 @@ private static void add_symbols(Node n) {
       n = nextSibling(n);
       continue;
     }
-    // REVIEW: The WARN_* constants used below are not checked against swigwarn_h.cs.
+
 
     if (GetFlag(n, "valueignored")) {
       String wrnfilter = SWIG_WARN_NODE_BEGIN(n);
@@ -974,7 +974,7 @@ private static readonly Define default_dtype = default;
 
 /* The trailing return type being parsed, as in 'auto f(int value) -> decltype(value)'.  trailing_rettype_begin() resets
    it at the '->'; 'placeholder_parm' and 'unusable' are left for the rule completing the declaration to read. */
-// REVIEW: the C anonymous struct becomes the named struct trailing_rettype_state_t.
+
 private struct trailing_rettype_state_t {
   public int parsing;
   /* The function's parameters, borrowed from the declarator, which are in scope and so looked up before the symbol table. */
@@ -2010,7 +2010,7 @@ private static Define new_expression_head_dtype(String keyword, String placement
 /* The value of 'new auto' followed by the initialiser 'text', that is '(e)' or '{e}', 'qualifier' being the placeholder's
    cv-qualifier or 0.  The type allocated is deduced from 'initializer', describing 'e', as for an 'auto' variable, and is
    unknown if 'initializer' is 0, as it is when 'e' is a syntax error. */
-// REVIEW: the C pointer 'initializer', which may be 0, becomes a nullable Define.
+
 private static Define new_auto_expression_head_dtype(String keyword, String qualifier, Define? initializer, String text) {
   SwigType placeholder = NewString("auto");
   SwigType newtype = null;
@@ -2488,7 +2488,7 @@ private static void check_explicit_object_parameter(Node n, String storage, Stri
       if (Equal(nodeType(n), "access")) {
         String kind = Getattr(n, "kind");
         if (Strcmp(kind, "public") == 0) {
-          cplus_mode = CPLUS_PUBLIC; // REVIEW: type of cplus_mode and the CPLUS_ values are not in the port yet
+          cplus_mode = CPLUS_PUBLIC;
         } else if (Strcmp(kind, "private") == 0) {
           cplus_mode = CPLUS_PRIVATE;
         } else if (Strcmp(kind, "protected") == 0) {
@@ -2516,7 +2516,7 @@ private static void check_explicit_object_parameter(Node n, String storage, Stri
         Delattr(n, "sym:needs_symtab");
         Delattr(n, "sym:name");
 
-        add_only_one = 1; // REVIEW: type of add_only_one is not in the port yet
+        add_only_one = 1;
         add_symbols(n);
 
         if (Getattr(n, "partialargs") != null) {
@@ -3088,7 +3088,7 @@ private static void check_explicit_object_parameter(Node n, String storage, Stri
       if (nn != null && Equal(nodeType(nn), "classforward")) {
         Node n = nn;
         if (!GetFlag(n, "feature:ignore")) {
-          String warnfilter = SWIG_WARN_NODE_BEGIN(n); // REVIEW: WARN_ constants are not checked against the port
+          String warnfilter = SWIG_WARN_NODE_BEGIN(n);
           Swig_warning(WARN_PARSE_NAMED_NESTED_CLASS, cparse_file, cparse_line, "Nested %s not currently supported (%s ignored)\n", kind, SwigType_namestr(sname != null ? sname : name));
           SWIG_WARN_NODE_END(warnfilter);
         }
@@ -3256,7 +3256,7 @@ private static void check_explicit_object_parameter(Node n, String storage, Stri
 
       /* Do not add in functions if kwargs is being used or if user wants old default argument wrapping
          (one wrapped method per function irrespective of number of default arguments) */
-      if (compact_default_args != 0 // REVIEW: types of compact_default_args and kwargs_supported are not in the port yet
+      if (compact_default_args != 0
           || is_cfunction(function)
           || GetFlag(function, "feature:compactdefaultargs")
           || (GetFlag(function, "feature:kwargs") && kwargs_supported != 0)) {

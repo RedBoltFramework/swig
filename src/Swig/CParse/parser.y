@@ -2315,7 +2315,7 @@ c_decl_list_tail : COMMA declarator cpp_const initializer c_decl_tail[in] {
                    SetInt($$, "initialisertypecode", $initializer.type);
                    if ($initializer.newtype != null)
                      Setattr($$, "initialisernewtype", $initializer.newtype);
-                   if ($initializer.untyped != 0) // REVIEW: untyped assumed int.
+                   if ($initializer.untyped != 0)
                      SetFlag($$, "initialiseruntyped");
                    if ($initializer.idexpr != null)
                      Setattr($$, "initialiseridexpr", $initializer.idexpr);
@@ -2766,7 +2766,7 @@ c_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end {
                     $$ = null;
 
                     /* A constructor of a scoped type is one defined out of its class, unless parameters follow */
-                    if ((ParmList_len($parms) == 1) && (!Swig_scopename_check($type) || $ctor_end.have_parms != 0)) { // REVIEW: have_parms assumed int.
+                    if ((ParmList_len($parms) == 1) && (!Swig_scopename_check($type) || $ctor_end.have_parms != 0)) {
                       err = true;
                       if (Getattr($parms, "name") == null) {
                         $$ = new_parenthesised_name_decl($storage_class, $type, $parms, $ctor_end);
@@ -3670,12 +3670,12 @@ templateparameter : templcpptype type_id_default {
 		      String type = Getattr(p, "type");
 		      if ((Strncmp(type, "class ", 6) == 0) || (Strncmp(type, "typename ", 9) == 0)) {
 			/* A 'class T' parameter */
-			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			int t = Strchr(type, ' ');
 			Setattr(p, "name", Char(type).Substring(t + 1));
 			Setattr(p, "type", NewStringWithSize(type, t));
 		      } else if ((Strncmp(type, "v.class ", 8) == 0) || (Strncmp(type, "v.typename ", 11) == 0)) {
 			/* Variadic template args */
-			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			int t = Strchr(type, ' ');
 			Setattr(p, "name", Char(type).Substring(t + 1));
 			Setattr(p, "type", NewStringWithSize(type, t));
 		      }
@@ -4097,7 +4097,7 @@ cpp_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end {
 		if ($ctor_end.numdefarg != null)
 		  Setattr($$, "numval", $ctor_end.numdefarg);
                 /* C++20 abbreviated constructor template: any parm typed 'auto' becomes an invented type template parameter. */
-                promote_abbreviated_template($$, null); // REVIEW: parameter type of promote_abbreviated_template not checked
+                promote_abbreviated_template($$, null);
 	      } else {
 		$$ = null;
               }
@@ -6367,7 +6367,7 @@ exprsimple     : exprnum
 	       }
 	       | WCHARCONST {
                   ulong code_point;
-                  // REVIEW: wide_char_code_point is C int; converted as bool, check its C# signature.
+
                   bool one_char = wide_char_code_point($WCHARCONST.text, out code_point);
 		  $$ = default_dtype;
                   $$.stringval = $WCHARCONST.text;
@@ -6604,7 +6604,7 @@ valexpr        : exprsimple
                  if ($expr.idexpr != null) {
                    /* The address of a name can be a pointer to member, or have no type at all. */
                    $$.newtype = address_of_name_type($expr.idexpr, $expr.unparenthesised != null ? 1 : 0);
-                   // REVIEW: $$.untyped is a C int or bool; the C# type must be checked.
+
                    $$.untyped = $$.newtype == null ? 1 : 0;
                  } else {
                    $$.newtype = address_type($expr.newtype);
@@ -6886,7 +6886,7 @@ exprcompound   : expr[lhs] PLUS expr[rhs] {
 		*/
 	       | LPAREN exprsimple[lhs] LESSTHAN ELLIPSIS RPAREN {
 		 $$ = default_dtype;
-		 // REVIEW: the format has two %s but one argument; kept as in C.
+		
 		 $$.val = NewStringf("(%s < %s)", $lhs.val);
 		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
 	       }

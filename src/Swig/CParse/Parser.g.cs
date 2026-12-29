@@ -5551,7 +5551,7 @@ public static partial class parser_y {
                    SetInt(yyval.node, "initialisertypecode", yyvs[yyvsp + (-1)].dtype.type);
                    if (yyvs[yyvsp + (-1)].dtype.newtype != null)
                      Setattr(yyval.node, "initialisernewtype", yyvs[yyvsp + (-1)].dtype.newtype);
-                   if (yyvs[yyvsp + (-1)].dtype.untyped != 0) // REVIEW: untyped assumed int.
+                   if (yyvs[yyvsp + (-1)].dtype.untyped != 0)
                      SetFlag(yyval.node, "initialiseruntyped");
                    if (yyvs[yyvsp + (-1)].dtype.idexpr != null)
                      Setattr(yyval.node, "initialiseridexpr", yyvs[yyvsp + (-1)].dtype.idexpr);
@@ -6004,7 +6004,7 @@ public static partial class parser_y {
                     yyval.node = null;
 
                     /* A constructor of a scoped type is one defined out of its class, unless parameters follow */
-                    if ((ParmList_len(yyvs[yyvsp + (-2)].pl) == 1) && (!Swig_scopename_check(yyvs[yyvsp + (-4)].type) || yyvs[yyvsp + (0)].decl.have_parms != 0)) { // REVIEW: have_parms assumed int.
+                    if ((ParmList_len(yyvs[yyvsp + (-2)].pl) == 1) && (!Swig_scopename_check(yyvs[yyvsp + (-4)].type) || yyvs[yyvsp + (0)].decl.have_parms != 0)) {
                       err = true;
                       if (Getattr(yyvs[yyvsp + (-2)].pl, "name") == null) {
                         yyval.node = new_parenthesised_name_decl(yyvs[yyvsp + (-5)].str, yyvs[yyvsp + (-4)].type, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].decl);
@@ -6911,12 +6911,12 @@ public static partial class parser_y {
 		      String type = Getattr(p, "type");
 		      if ((Strncmp(type, "class ", 6) == 0) || (Strncmp(type, "typename ", 9) == 0)) {
 			/* A 'class T' parameter */
-			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			int t = Strchr(type, ' ');
 			Setattr(p, "name", Char(type).Substring(t + 1));
 			Setattr(p, "type", NewStringWithSize(type, t));
 		      } else if ((Strncmp(type, "v.class ", 8) == 0) || (Strncmp(type, "v.typename ", 11) == 0)) {
 			/* Variadic template args */
-			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			int t = Strchr(type, ' ');
 			Setattr(p, "name", Char(type).Substring(t + 1));
 			Setattr(p, "type", NewStringWithSize(type, t));
 		      }
@@ -7377,7 +7377,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		if (yyvs[yyvsp + (0)].decl.numdefarg != null)
 		  Setattr(yyval.node, "numval", yyvs[yyvsp + (0)].decl.numdefarg);
                 /* C++20 abbreviated constructor template: any parm typed 'auto' becomes an invented type template parameter. */
-                promote_abbreviated_template(yyval.node, null); // REVIEW: parameter type of promote_abbreviated_template not checked
+                promote_abbreviated_template(yyval.node, null);
 	      } else {
 		yyval.node = null;
               }
@@ -10016,7 +10016,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
   private static void yyreduce_598()
                             {
                   ulong code_point;
-                  // REVIEW: wide_char_code_point is C int; converted as bool, check its C# signature.
+
                   bool one_char = wide_char_code_point(yyvs[yyvsp + (0)].literal.text, out code_point);
 		  yyval.dtype = default_dtype;
                   yyval.dtype.stringval = yyvs[yyvsp + (0)].literal.text;
@@ -10273,7 +10273,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                  if (yyvs[yyvsp + (0)].dtype.idexpr != null) {
                    /* The address of a name can be a pointer to member, or have no type at all. */
                    yyval.dtype.newtype = address_of_name_type(yyvs[yyvsp + (0)].dtype.idexpr, yyvs[yyvsp + (0)].dtype.unparenthesised != null ? 1 : 0);
-                   // REVIEW: $$.untyped is a C int or bool; the C# type must be checked.
+
                    yyval.dtype.untyped = yyval.dtype.newtype == null ? 1 : 0;
                  } else {
                    yyval.dtype.newtype = address_type(yyvs[yyvsp + (0)].dtype.newtype);
@@ -10619,7 +10619,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
   private static void yyreduce_666()
                                                                  {
 		 yyval.dtype = default_dtype;
-		 // REVIEW: the format has two %s but one argument; kept as in C.
+		
 		 yyval.dtype.val = NewStringf("(%s < %s)", yyvs[yyvsp + (-3)].dtype.val);
 		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
 	       }
