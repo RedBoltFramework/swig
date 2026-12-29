@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="src/Swig/Swig.csproj" />
   <Project Path="tools/reffix/doh_fixture/doh_fixture.csproj" />
+  <Project Path="tools/reffix/parser_fixture/parser_fixture.csproj" />
+  <Project Path="tools/BisonToCs/BisonToCs.csproj" />
 </Solution>

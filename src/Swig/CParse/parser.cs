@@ -7,7 +7,9 @@ public static partial class parser_y {
   public static String ModuleName;
   public static int ignore_nested_classes;
   public static int kwargs_supported;
-  public static YYSTYPE yylval;
+
+  private static void yyerror(string e) {
+  }
 
   public static void SWIG_cparse_set_compact_default_args(int defargs) => throw new NotImplementedException("SWIG_cparse_set_compact_default_args");
   public static int SWIG_cparse_template_reduce(int treduce) => throw new NotImplementedException("SWIG_cparse_template_reduce");
