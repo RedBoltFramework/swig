@@ -23,9 +23,12 @@ These rules are Contract 1. All increments obey them.
 | `Source/X/name.cxx` | `src/Swig/X/name.cs` | `public static partial class name_cxx` |
 | `Source/CParse/parser.y` | `src/Swig/CParse/parser.cs` | `public static partial class parser_y` |
 | Header `name.h` | `src/Swig/X/name_h.cs` | `public static class name_h` |
+| `Source/Include/name.h` | `src/Swig/Swig/name_h.cs` | `public static class name_h` |
 
 - A header class holds the macros and the constants, for example `swig_h`, `doh_h`, `swigwarn_h`, `cparse_h`.
 - A function belongs to the class of its `.c` file, not to the class of the header.
+- A header type that has a `.c` file is in the C# file of that `.c` file, for example `Wrapper` in `wrapfunc.cs`.
+- `parser_h` has no global import, because its tokens have short names. Only `parser.cs` and `cscanner.cs` import it.
 - `libc_h` in `DOH/libc.cs` holds the C library functions.
 
 Each file imports its own class for the full project. The first line of the file is, for example:
@@ -74,10 +77,25 @@ There is no `Malloc`, `Realloc`, `Calloc` or `Free`. Use `new`, and remove the `
 | `long`, `long long` | `long` |
 | `unsigned long`, `size_t` in number calculations | `ulong` |
 | `int` or `bool` function that returns only 0 or 1 | `bool` |
+| A function that also takes the old value back, for example `Swig_print_quiet` | `int` |
+| `SWIG_OK`, `SWIG_ERROR` and `SWIG_NOWRAP` as a result | `int` |
+| An `int` parameter, field or global, also if it holds only 0 or 1 | `int` |
+| `short` | `int` |
+| `unsigned int` | `uint` |
 | A different `int` | `int` |
 | `FILE *` | `File`. `stdout` and `stderr` are `File` objects. |
 | Function pointer | `Func<...>`, `Action<...>` or `Comparison<Doh>` |
 
+- A pointer parameter that is only a result is `out`. Set it to 0 or null at the start of the function.
+- Write `out _` where the C code gives NULL for an `out` parameter.
+- `virtual_destructor` in `unrollVirtualMethods` is `ref`, because the function does not always write it.
+- `argv` has a null element at `argv[argc]`, as in C.
+- `Swig_save` and `Swig_require` take `string` arguments. Keep `NIL` at the end.
+- A C# default value cannot be a `Doh` text. Thus `addSymbol`, `addInterfaceSymbol` and `symbolLookup` have an overload without `scope`.
+- An enum value needs the enum name: `Status.Disabled`, `AccessMode.PUBLIC`, `ErrorMessageFormat.EMF_STANDARD`.
+- `SaveValue` is a `ref struct`: `using var x = new SaveValue<int>(ref field);`.
+- `SWIG_WARN_NODE_BEGIN(n)` returns the filter. Give the filter to `SWIG_WARN_NODE_END`.
+- `Define`, `Decl` and `YYSTYPE` are structs, thus an assignment copies them as in C.
 - Arithmetic is `unchecked`. This is the project default.
 - `Doh` has no conversion to `bool`. Write `x != null`.
 
@@ -136,6 +154,12 @@ Do not compare the result with 0 or null as C does. Index 0 is a match.
 - `format_arg` in `libc.cs` does all C number formats. Do not use a .NET format string.
 - `Printv` stops at the first null argument. Keep `NIL` at the end.
 - `Printf(f, "%s", null)` with a literal `null` gives a null array. Use a typed null or `NIL`.
+
+## Not ported
+
+- `Swig_print_xml` has no declaration, because `xml.cxx` is not ported. Remove its call from `main.cxx`.
+- The global `start_line` of `swigmod.h` has no declaration, because no C file defines it.
+- A C++ destructor has no port. `delete lang` in `main.cxx` has no other effect than to free memory.
 
 ## Entry point
 
