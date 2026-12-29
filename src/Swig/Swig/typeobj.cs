@@ -139,7 +139,7 @@ public static partial class typeobj_c {
  * substring, to chop the element off, or for other purposes).
  * ----------------------------------------------------------------------------- */
 
-private static int element_size(string c) {
+private static int element_size(ReadOnlySpan<char> c) {
   int nparen;
   int s = 0;
   int ci = 0;
@@ -147,7 +147,7 @@ private static int element_size(string c) {
   while (At(c, ci) != '\0') {
     if (At(c, ci) == '.') {
       int len = ci - s;
-      if ((len == 1 && (At(c, s) == 'p' || At(c, s) == 'r' || At(c, s) == 'v' || At(c, s) == 'z')) || (len == 4 && strncmp(c.Substring(s), "auto", 4) == 0) ||
+      if ((len == 1 && (At(c, s) == 'p' || At(c, s) == 'r' || At(c, s) == 'v' || At(c, s) == 'z')) || (len == 4 && c.Slice(s).StartsWith("auto")) ||
           (group_end == ci - 1 && (At(c, s) == 'a' || At(c, s) == 'f' || At(c, s) == 'm' || At(c, s) == 'q'))) {
         ci++;
         return ci - s;
@@ -234,9 +234,8 @@ public static SwigType SwigType_pop(SwigType t) {
  * ----------------------------------------------------------------------------- */
 
 public static SwigType SwigType_last(SwigType t) {
-  SwigType result;
   string c;
-  string last;
+  int last = -1;
   int sz = 0;
 
   if (t == null)
@@ -244,25 +243,18 @@ public static SwigType SwigType_last(SwigType t) {
 
   /* Find the last element */
   c = Char(t);
-  last = null;
-  while (At(c, 0) != '\0') {
-    last = c;
-    sz = element_size(c);
-    c = c.Substring(sz);
-    if (At(c, 0) == '.') {
-      c = c.Substring(1);
+  for (int i = 0; At(c, i) != '\0';) {
+    last = i;
+    sz = element_size(c.AsSpan(i));
+    i += sz;
+    if (At(c, i) == '.') {
+      i++;
       sz++;
     }
   }
 
   /* Extract the last element */
-  if (last != null) {
-    result = NewStringWithSize(last, sz);
-  } else {
-    result = null;
-  }
-
-  return result;
+  return last < 0 ? null : NewStringSpan(c.AsSpan(last, sz));
 }
 
 /* -----------------------------------------------------------------------------
@@ -311,14 +303,14 @@ public static List SwigType_split(SwigType t) {
 
   c = Char(t);
   list = NewList();
-  while (At(c, 0) != '\0') {
-    len = element_size(c);
-    item = NewStringWithSize(c, len);
+  for (int i = 0; At(c, i) != '\0';) {
+    len = element_size(c.AsSpan(i));
+    item = NewStringSpan(c.AsSpan(i, len));
     Append(list, item);
     Delete(item);
-    c = c.Substring(len);
-    if (At(c, 0) == '.')
-      c = c.Substring(1);
+    i += len;
+    if (At(c, i) == '.')
+      i++;
   }
   return list;
 }
@@ -343,48 +335,49 @@ public static List SwigType_parmlist(SwigType p) {
   String item = null;
   List list;
   string c;
-  string itemstart;
+  int ci = 0;
+  int itemstart;
   int size;
 
   System.Diagnostics.Trace.Assert(p != null);
   c = Char(p);
-  while (At(c, 0) != '\0' && (At(c, 0) != '(') && (At(c, 0) != '.'))
-    c = c.Substring(1);
-  if (At(c, 0) == '\0')
+  while (At(c, ci) != '\0' && (At(c, ci) != '(') && (At(c, ci) != '.'))
+    ci++;
+  if (At(c, ci) == '\0')
     return null;
-  System.Diagnostics.Trace.Assert(At(c, 0) != '.'); /* p is expected to contain sub elements of a type */
-  c = c.Substring(1);
+  System.Diagnostics.Trace.Assert(At(c, ci) != '.'); /* p is expected to contain sub elements of a type */
+  ci++;
   list = NewList();
-  itemstart = c;
-  while (At(c, 0) != '\0') {
-    if (At(c, 0) == ',') {
-      size = itemstart.Length - c.Length;
-      item = NewStringWithSize(itemstart, size);
+  itemstart = ci;
+  while (At(c, ci) != '\0') {
+    if (At(c, ci) == ',') {
+      size = ci - itemstart;
+      item = NewStringSpan(c.AsSpan(itemstart, size));
       Append(list, item);
       Delete(item);
-      itemstart = c.Substring(1);
-    } else if (At(c, 0) == '(') {
+      itemstart = ci + 1;
+    } else if (At(c, ci) == '(') {
       int nparens = 1;
-      c = c.Substring(1);
-      while (At(c, 0) != '\0') {
-        if (At(c, 0) == '(')
+      ci++;
+      while (At(c, ci) != '\0') {
+        if (At(c, ci) == '(')
           nparens++;
-        if (At(c, 0) == ')') {
+        if (At(c, ci) == ')') {
           nparens--;
           if (nparens == 0)
             break;
         }
-        c = c.Substring(1);
+        ci++;
       }
-    } else if (At(c, 0) == ')') {
+    } else if (At(c, ci) == ')') {
       break;
     }
-    if (At(c, 0) != '\0')
-      c = c.Substring(1);
+    if (At(c, ci) != '\0')
+      ci++;
   }
-  size = itemstart.Length - c.Length;
+  size = ci - itemstart;
   if (size > 0) {
-    item = NewStringWithSize(itemstart, size);
+    item = NewStringSpan(c.AsSpan(itemstart, size));
     Append(list, item);
   }
   Delete(item);
@@ -1401,7 +1394,7 @@ public static List SwigType_templateargslist(SwigType t) {
 public static bool SwigType_istemplate(SwigType t) {
   string s = Char(t);
   int ct = Strstr(t, "<(");
-  if (ct >= 0 && (Strstr(s.Substring(ct + 2), ")>") >= 0))
+  if (ct >= 0 && cstr(s).AsSpan(ct + 2).IndexOf(")>") >= 0)
     return true;
   return false;
 }

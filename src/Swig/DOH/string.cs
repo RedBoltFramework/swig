@@ -558,6 +558,9 @@ public static partial class string_c {
   public static Doh NewString(string c) => new DohString(c ?? "");
   public static Doh NewStringEmpty() => new DohString("");
 
+  // All characters of `s`, without a string or a DohString for the source.
+  public static Doh NewStringSpan(ReadOnlySpan<char> s) => new DohString(s);
+
   public static Doh NewStringWithSize(Doh c, int len) {
     if (c == null)
       return NewStringEmpty();
@@ -578,6 +581,13 @@ public static partial class string_c {
   }
 
   public static int Strcmp(Doh s1, Doh s2) => strcmp(Char(s1), Char(s2));
+  // The overloads with a string do not make a DohString from it.
+  public static int Strcmp(Doh s1, string s2) => strcmp(Char(s1), s2);
+  public static int Strncmp(Doh s1, string s2, int n) => strncmp(Char(s1), s2, n);
+  public static int Strstr(Doh s1, string s2) {
+    string p1 = Char(s1);
+    return p1 == null ? -1 : s2 == null ? 0 : strstr(p1, s2);
+  }
   public static int Strncmp(Doh s1, Doh s2, int n) => strncmp(Char(s1), Char(s2), n);
   // The result is an index in Char(s1), or -1 for a NULL result in C.
   public static int Strstr(Doh s1, Doh s2) {
