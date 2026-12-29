@@ -3,7 +3,10 @@ global using static Swig.typemap_c;
 namespace Swig;
 
 public static partial class typemap_c {
-  public static void Swig_typemap_init() => throw new NotImplementedException("Swig_typemap_init");
+  private static Hash typemaps;
+  public static void Swig_typemap_init() {
+    typemaps = NewHash();
+  }
   public static void Swig_typemap_register(Doh tmap_method, ParmList parms, Doh code, ParmList locals, ParmList kwargs) => throw new NotImplementedException("Swig_typemap_register");
   public static int Swig_typemap_copy(Doh tmap_method, ParmList srcparms, ParmList parms) => throw new NotImplementedException("Swig_typemap_copy");
   public static void Swig_typemap_clear(Doh tmap_method, ParmList parms) => throw new NotImplementedException("Swig_typemap_clear");

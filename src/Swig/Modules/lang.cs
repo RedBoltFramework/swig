@@ -49,10 +49,30 @@ public class Language : Dispatcher {
   // NCS_Unknown: the target language does not have the support yet. See swigmod.h.
   public enum NestedClassSupport { NCS_None, NCS_Full, NCS_Unknown }
 
-  public Language() => throw new NotImplementedException("Language::Language");
+  public Language() {
+    none_comparison = NewString("$arg != 0");
+    director_ctor_code = NewString("");
+    director_prot_ctor_code = null;
+    director_multiple_inheritance = 1;
+    doxygenTranslator = null;
+    symtabs = NewHash();
+    overloading = 0;
+    multiinput = 0;
+    cplus_runtime = 0;
+    symbolAddScope(""); // create top level/global symbol table scope
+    argc_template_string = NewString("argc");
+    argv_template_string = NewString("argv[%d]");
+
+    /* Default director constructor code, passed to Swig_ConstructorToFunction */
+    Printv(director_ctor_code, "if ($comparison) { /* subclassed */\n", "  $director_new\n", "} else {\n", "  $nondirector_new\n", "}\n", NIL);
+
+    System.Diagnostics.Trace.Assert(this_ == null);
+    this_ = this;
+  }
   public override int emit_one(Node n) => throw new NotImplementedException("Language::emit_one");
   public String directorClassName(Node n) => throw new NotImplementedException("Language::directorClassName");
-  public virtual void main(int argc, string[] argv) => throw new NotImplementedException("Language::main");
+  public virtual void main(int argc, string[] argv) {
+  }
   public override int top(Node n) => throw new NotImplementedException("Language::top");
   public override int applyDirective(Node n) => throw new NotImplementedException("Language::applyDirective");
   public override int clearDirective(Node n) => throw new NotImplementedException("Language::clearDirective");
@@ -118,8 +138,31 @@ public class Language : Dispatcher {
   public virtual void dumpSymbols() => throw new NotImplementedException("Language::dumpSymbols");
   public virtual Node symbolLookup(String s, Doh scope) => throw new NotImplementedException("Language::symbolLookup");
   public Node symbolLookup(String s) => symbolLookup(s, "");
-  public virtual Hash symbolAddScope(Doh scope) => throw new NotImplementedException("Language::symbolAddScope");
-  public virtual Hash symbolScopeLookup(Doh scope) => throw new NotImplementedException("Language::symbolScopeLookup");
+  public virtual Hash symbolAddScope(Doh scope) {
+    Hash symbols = symbolScopeLookup(scope);
+    if (symbols == null) {
+      // The top level scope must exist before the pseudo symbol goes into it.
+      symbols = NewHash();
+      Setattr(symtabs, scope, symbols);
+
+      // Add the new scope as a symbol in the top level scope.
+      Hash topscope_symbols = Getattr(symtabs, "");
+      Node symbol = Getattr(topscope_symbols, scope);
+
+      Hash pseudo_symbol = null;
+      if (symbol != null) {
+        pseudo_symbol = symbol;
+      } else {
+        pseudo_symbol = NewHash();
+        Setattr(pseudo_symbol, "sym:scope", "1");
+      }
+      Setattr(topscope_symbols, scope, pseudo_symbol);
+    }
+    return symbols;
+  }
+  public virtual Hash symbolScopeLookup(Doh scope) {
+    return Getattr(symtabs, scope != null ? scope : new DohString(""));
+  }
   public virtual Hash symbolScopePseudoSymbolLookup(Doh scope) => throw new NotImplementedException("Language::symbolScopePseudoSymbolLookup");
   public static Node classLookup(SwigType s) => throw new NotImplementedException("Language::classLookup");
   public static Node enumLookup(SwigType s) => throw new NotImplementedException("Language::enumLookup");
@@ -130,7 +173,9 @@ public class Language : Dispatcher {
   public virtual String composeOutputType(Node n, List types) => throw new NotImplementedException("Language::composeOutputType");
   public void enable_cplus_runtime_mode() => throw new NotImplementedException("Language::enable_cplus_runtime_mode");
   public bool cplus_runtime_mode() => throw new NotImplementedException("Language::cplus_runtime_mode");
-  public void directorLanguage(int val = 1) => throw new NotImplementedException("Language::directorLanguage");
+  public void directorLanguage(int val = 1) {
+    director_language = val;
+  }
   public void allow_directors(int val = 1) => throw new NotImplementedException("Language::allow_directors");
   public void allow_dirprot(int val = 1) => throw new NotImplementedException("Language::allow_dirprot");
   public void allow_allprotected(int val = 0) => throw new NotImplementedException("Language::allow_allprotected");
@@ -142,7 +187,9 @@ public class Language : Dispatcher {
   public static bool isStaticFunction(Node n) => throw new NotImplementedException("Language::isStaticFunction");
   public static Language instance() => throw new NotImplementedException("Language::instance");
   protected void allow_multiple_input(int val = 1) => throw new NotImplementedException("Language::allow_multiple_input");
-  protected void allow_overloading(int val = 1) => throw new NotImplementedException("Language::allow_overloading");
+  protected void allow_overloading(int val = 1) {
+    overloading = val;
+  }
   protected bool is_wrapping_class() => throw new NotImplementedException("Language::is_wrapping_class");
   protected Node getCurrentClass() => throw new NotImplementedException("Language::getCurrentClass");
   protected String getNSpace() => throw new NotImplementedException("Language::getNSpace");
@@ -154,8 +201,12 @@ public class Language : Dispatcher {
   protected int is_smart_pointer() => throw new NotImplementedException("Language::is_smart_pointer");
   protected virtual String makeParameterName(Node n, Parm p, int arg_num, bool setter = false) => throw new NotImplementedException("Language::makeParameterName");
   protected virtual bool extraDirectorProtectedCPPMethodsRequired() => throw new NotImplementedException("Language::extraDirectorProtectedCPPMethodsRequired");
-  public virtual NestedClassSupport nestedClassesSupport() => throw new NotImplementedException("Language::nestedClassesSupport");
-  public virtual bool kwargsSupport() => throw new NotImplementedException("Language::kwargsSupport");
+  public virtual NestedClassSupport nestedClassesSupport() {
+    return NestedClassSupport.NCS_Unknown;
+  }
+  public virtual bool kwargsSupport() {
+    return false;
+  }
   protected bool isNonVirtualProtectedAccess(Node n) => throw new NotImplementedException("Language::isNonVirtualProtectedAccess");
   protected int use_naturalvar_mode(Node n) => throw new NotImplementedException("Language::use_naturalvar_mode");
   protected String none_comparison;
@@ -168,6 +219,7 @@ public class Language : Dispatcher {
   private int overloading;
   private int multiinput;
   private int cplus_runtime;
+  private static int director_language;
   private static Language this_;
 }
 
@@ -180,8 +232,14 @@ public static partial class lang_cxx {
   public static int SmartPointer;
 
   public static bool Swig_directors_enabled() => throw new NotImplementedException("Swig_directors_enabled");
-  public static void Wrapper_director_mode_set(int flag) => throw new NotImplementedException("Wrapper_director_mode_set");
-  public static void Wrapper_director_protected_mode_set(int flag) => throw new NotImplementedException("Wrapper_director_protected_mode_set");
+  private static int director_mode;
+  private static int director_protected_mode;
+  public static void Wrapper_director_mode_set(int flag) {
+    director_mode = flag;
+  }
+  public static void Wrapper_director_protected_mode_set(int flag) {
+    director_protected_mode = flag;
+  }
   public static void Wrapper_all_protected_mode_set(int flag) => throw new NotImplementedException("Wrapper_all_protected_mode_set");
   public static void Wrapper_naturalvar_mode_set(int flag) => throw new NotImplementedException("Wrapper_naturalvar_mode_set");
   public static bool Swig_director_mode() => throw new NotImplementedException("Swig_director_mode");

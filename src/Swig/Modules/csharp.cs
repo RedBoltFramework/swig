@@ -5,7 +5,7 @@ namespace Swig;
 #pragma warning disable CS0169, CS0414, CS0649 // The unported members use the fields. Remove this line when the file is ported.
 
 public class CSHARP : Language {
-  private static string usage;
+  private static string usage = "C# Options (available with -csharp)\n     -dllimport <dl> - Override DllImport attribute name to <dl>\n     -namespace <nm> - Generate wrappers into C# namespace <nm>\n     -noproxy        - Generate the low-level functional interface instead\n                       of proxy classes\n     -oldvarnames    - Old intermediary method names for variable wrappers\n     -outfile <file> - Write all C# into a single <file> located in the output directory\n\n";
   private String empty_string;
   private String public_string;
   private String protected_string;
@@ -75,10 +75,93 @@ public class CSHARP : Language {
 
   public enum EnumFeature { SimpleEnum, TypeunsafeEnum, TypesafeEnum, ProperEnum }
 
-  public CSHARP() => throw new NotImplementedException("CSHARP::CSHARP");
+  public CSHARP() {
+    empty_string = NewString("");
+    public_string = NewString("public");
+    protected_string = NewString("protected");
+    proxy_flag = true;
+    /* for now, multiple inheritance in directors is disabled */
+    director_multiple_inheritance = 0;
+    directorLanguage();
+  }
 
   public String getProxyName(SwigType t) => throw new NotImplementedException("CSHARP::getProxyName");
-  public override void main(int argc, string[] argv) => throw new NotImplementedException("CSHARP::main");
+  public override void main(int argc, string[] argv) {
+
+    SWIG_library_directory("csharp");
+
+    int doxygen_translator_flags = 0;
+
+    // Look for certain command line options
+    for (int i = 1; i < argc; i++) {
+      if (argv[i] != null) {
+        if (strcmp(argv[i], "-dllimport") == 0) {
+          if (argv[i + 1] != null) {
+            dllimport = NewString("");
+            Printf(dllimport, argv[i + 1]);
+            Swig_mark_arg(i);
+            Swig_mark_arg(i + 1);
+            i++;
+          } else {
+            Swig_arg_error();
+          }
+        } else if (strcmp(argv[i], "-namespace") == 0) {
+          if (argv[i + 1] != null) {
+            namespce = NewString("");
+            Printf(namespce, argv[i + 1]);
+            if (Len(namespce) == 0) {
+              Delete(namespce);
+              namespce = null;
+            }
+            Swig_mark_arg(i);
+            Swig_mark_arg(i + 1);
+            i++;
+          } else {
+            Swig_arg_error();
+          }
+        } else if ((strcmp(argv[i], "-noproxy") == 0)) {
+          Swig_mark_arg(i);
+          proxy_flag = false;
+        } else if (strcmp(argv[i], "-oldvarnames") == 0) {
+          Swig_mark_arg(i);
+          old_variable_names = true;
+        } else if (strcmp(argv[i], "-outfile") == 0) {
+          if (argv[i + 1] != null) {
+            output_file = NewString("");
+            Printf(output_file, argv[i + 1]);
+            Swig_mark_arg(i);
+            Swig_mark_arg(i + 1);
+            i++;
+          } else {
+            Swig_arg_error();
+          }
+        } else if (strcmp(argv[i], "-doxygen") == 0) {
+          doxygen = true;
+          scan_doxygen_comments = 1;
+          Swig_mark_arg(i);
+        } else if (strcmp(argv[i], "-debug-doxygen-translator") == 0) {
+          doxygen_translator_flags |= DoxygenTranslator.debug_translator;
+          Swig_mark_arg(i);
+        } else if (strcmp(argv[i], "-debug-doxygen-parser") == 0) {
+          doxygen_translator_flags |= DoxygenTranslator.debug_parser;
+          Swig_mark_arg(i);
+        } else if (strcmp(argv[i], "-help") == 0) {
+          Printf(stdout, "%s", usage);
+        }
+      }
+    }
+
+    if (doxygen)
+      doxygenTranslator = new CSharpDocConverter(doxygen_translator_flags);
+
+    // Add a symbol to the parser for conditional compilation
+    Preprocessor_define("SWIGCSHARP 1", 0);
+
+    SWIG_config_file("csharp.swg");
+
+    allow_overloading();
+    Swig_interface_feature_enable();
+  }
   public override int top(Node n) => throw new NotImplementedException("CSHARP::top");
   public void emitBanner(File f) => throw new NotImplementedException("CSHARP::emitBanner");
   public File getOutputFile(String dir, String name) => throw new NotImplementedException("CSHARP::getOutputFile");
@@ -141,7 +224,9 @@ public class CSHARP : Language {
   public bool have_docstring(Node n) => throw new NotImplementedException("CSHARP::have_docstring");
   public String docstring(Node n, string indent = "") => throw new NotImplementedException("CSHARP::docstring");
   public String indent_docstring(String code, string indent) => throw new NotImplementedException("CSHARP::indent_docstring");
-  public override NestedClassSupport nestedClassesSupport() => throw new NotImplementedException("CSHARP::nestedClassesSupport");
+  public override NestedClassSupport nestedClassesSupport() {
+    return NestedClassSupport.NCS_Full;
+  }
 }
 
 public static partial class csharp_cxx {
