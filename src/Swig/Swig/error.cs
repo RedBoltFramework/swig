@@ -45,8 +45,8 @@ private static ErrorMessageFormat msg_format = DEFAULT_ERROR_MSG_FORMAT;
 private static int silence = 0;    /* Silent operation */
 private static String filter = null; /* Warning filter */
 private static int warnall = 0;
-private static int nwarning = 0;
-private static int nerrors = 0;
+internal static int nwarning = 0;
+internal static int nerrors = 0;
 
 private static int init_fmt = 0;
 private static string wrn_wnum_fmt;

@@ -9,6 +9,7 @@ namespace Swig;
 public sealed class DohFile : Doh {
   public Stream filep;
   public bool closeondel;
+  public long written;
 
   // The character of ungetc, or EOF. C guarantees only one.
   private int pushback = EOF;
@@ -55,6 +56,7 @@ public sealed class DohFile : Doh {
       return -1;
     try {
       filep.Write(Encoding.Latin1.GetBytes(buffer.ToArray()));
+      written += buffer.Length;
       return buffer.Length;
     } catch (Exception e) when (e is IOException or NotSupportedException) {
       errno = errno_of(e);
@@ -67,6 +69,7 @@ public sealed class DohFile : Doh {
       return -1;
     try {
       filep.WriteByte((byte)ch);
+      written++;
       return (byte)ch;
     } catch (Exception e) when (e is IOException or NotSupportedException) {
       errno = errno_of(e);
@@ -129,6 +132,8 @@ public static partial class file_c {
   }
 
   public static Doh NewFile(Doh filename, string mode, Doh outfiles) {
+    if (mode[0] == 'w' && Shard.Open(Char(filename)) is Stream memory)
+      return new DohFile { filep = memory, closeondel = true };
     string path = to_os(Char(filename));
     Stream file;
     bool update = mode.Contains('+');

@@ -424,7 +424,14 @@ public partial class Language : Dispatcher {
        symtab = Swig_symbol_setscope(symtab);
        }
      */
-    ret = base.emit_one(n);
+    if (Shard.Enter(n, out bool unit)) {
+      ret = base.emit_one(n);
+      if (unit)
+        Shard.Leave();
+    } else {
+      SkipClass(n);
+      ret = SWIG_OK;
+    }
     /*
        if (symtab) {
        Swig_symbol_setscope(symtab);
@@ -432,6 +439,15 @@ public partial class Language : Dispatcher {
      */
     Extend = oldext;
     return ret;
+  }
+
+  // For a class that a different process emits. A derived class reads these attributes, see classDeclaration.
+  private void SkipClass(Node n) {
+    String name = Getattr(n, "name");
+    if (Strcmp(nodeType(n), "class") != 0 || CPlusPlus == 0 || name == null || !validIdentifier(Getattr(n, "sym:name")))
+      return;
+    Setattr(n, "classtypeobj", Copy(name));
+    Setattr(n, "classtype", SwigType_namestr(name));
   }
 
   /* -----------------------------------------------------------------------------
@@ -3140,6 +3156,7 @@ public partial class Language {
 
   public virtual bool addSymbol(String s, Node n, Doh scope) {
     // Printf( stdout, "addSymbol: %s %s %s:%d\n", s, scope, Getfile(n), Getline(n) );
+    Shard.Symbol(s, scope);
     Hash symbols = symbolScopeLookup(scope);
     if (symbols == null) {
       symbols = symbolAddScope(scope);
@@ -3248,6 +3265,7 @@ public partial class Language {
    * ----------------------------------------------------------------------------- */
 
   public virtual Node symbolLookup(String s, Doh scope) {
+    Shard.Symbol(s, scope);
     Hash symbols = Getattr(symtabs, scope != null ? scope : "");
     if (symbols == null) {
       return null;

@@ -1574,7 +1574,9 @@ private static void typemap_warning_issue(Node node, Doh warning) {
   if (typemap_warning_issue_issued == null)
     typemap_warning_issue_issued = NewHash();
   if (Getattr(typemap_warning_issue_issued, key) == null) {
+    Shard.Mark mark = Shard.Here(stderr);
     Swig_warning(0, Getfile(node), Getline(node), "%s\n", warning);
+    Shard.Once(stderr, "warning " + Char(key), mark);
     Setattr(typemap_warning_issue_issued, key, "1");
   }
   Delete(key);

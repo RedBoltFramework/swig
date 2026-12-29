@@ -144,6 +144,8 @@ public static void Swig_fragment_emit(Node n) {
         }
         nn = nextSibling(nn);
       }
+      if (section == null || Swig_filebyname(section) == null)
+        Shard.Unsafe("a fragment without a section");  // It stays in looking_fragments.
       if (section != null) {
         File f = Swig_filebyname(section);
         if (f == null) {
@@ -153,7 +155,9 @@ public static void Swig_fragment_emit(Node n) {
             Printf(stdout, "emitting subfragment %s %s\n", fname, section);
           if (debug != 0)
             Printf(f, "/* begin fragment %s */\n", fname);
+          Shard.Mark mark = Shard.Here(f);
           Printf(f, "%s\n", code);
+          Shard.Once(f, "fragment " + Char(fname), mark);
           if (debug != 0)
             Printf(f, "/* end fragment %s */\n\n", fname);
           Setattr(fragments, fname, "ignore");

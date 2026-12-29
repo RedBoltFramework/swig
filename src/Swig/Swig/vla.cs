@@ -456,8 +456,10 @@ private static void report_vla_size_use(Parm p, Hash tm, String what, String key
   if (report_vla_size_use_reported == null)
     report_vla_size_use_reported = NewHash();
   if (Getattr(report_vla_size_use_reported, reported_key) == null) {
+    Shard.Mark mark = Shard.Here(stderr);
     Swig_error(Getfile(p), Getline(p), "%s", message);
     Swig_error(Getfile(tm), Getline(tm), "the size is used in %%%s.\n", Getattr(tm, "source"));
+    Shard.Once(stderr, "vla " + Char(reported_key), mark);
     Setattr(report_vla_size_use_reported, reported_key, "1");
   }
   Delete(reported_key);

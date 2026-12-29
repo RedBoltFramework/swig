@@ -385,7 +385,10 @@ public class CSHARP : Language {
     Printf(f_wrappers, "#endif\n\n");
 
     /* Emit code */
+    Shard.Begin(n, f_begin, f_runtime, f_init, f_header, f_wrappers, f_directors_h, f_directors, imclass_class_code, module_class_code,
+                module_class_constants_code, imclass_cppcasts_code, upcasts_code);
     base.top(n);
+    Shard.End(swig_types_hash, filenames_list);
 
     if (Swig_directors_enabled()) {
       // Insert director runtime into the f_runtime file (make it occur before %header section)
@@ -3671,6 +3674,7 @@ public class CSHARP : Language {
           replacementname = NewStringf("SWIGTYPE%s", SwigType_manglestr(classnametype));
           Replace(replacementname, "enum ", "", DOH_REPLACE_ANY);
           Setattr(swig_types_hash, replacementname, classnametype);
+          Shard.Type(replacementname, classnametype);
         }
       }
     } else {
@@ -3683,6 +3687,7 @@ public class CSHARP : Language {
 
         // Add to hash table so that the type wrapper classes can be created later
         Setattr(swig_types_hash, replacementname, classnametype);
+        Shard.Type(replacementname, classnametype);
       }
     }
     Replaceall(tm, classnamespecialvariable, replacementname);

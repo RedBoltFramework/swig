@@ -15,6 +15,7 @@ public static partial class memory_c {
   public static void SetExitHandler(Action<int> new_handler) => doh_exit_handler = new_handler;
 
   public static void Exit(int status) {
+    Shard.AtExit();
     if (doh_exit_handler != null) {
       Action<int> handler = doh_exit_handler;
       // The handler can call Exit.

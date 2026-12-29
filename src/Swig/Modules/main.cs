@@ -24,10 +24,11 @@ internal static class Program {
 
   private static int Main(string[] args) {
     reexec(args);
+    Shard.Init(args);
     int status = 1;
     Thread thread = new Thread(() => {
       // An unhandled exception does not raise ProcessExit, thus flush here to keep the output.
-      try { status = run(args); } catch { fflush(null); throw; }
+      try { status = run(args); } catch { Shard.AtExit(); fflush(null); throw; }
     }, STACK_SIZE);
     thread.Start();
     thread.Join();
@@ -104,6 +105,7 @@ public static int ForceExtern = 0;  // Force extern mode
 public static int Verbose = 0;
 public static int AddExtern = 0;
 public static int NoExcept = 0;
+private static int jobs = 1;  // The option -jobs, see shard.cs
 public static int UseWrapperSuffix = 0;  // If 1, append suffix to non-overloaded functions too.
 
 /* Suppress warning messages for private inheritance, etc by default.
@@ -772,6 +774,19 @@ private static void getoptions(int argc, string[] argv) {
       } else if (argv[i] == "-debug-tmused") {
         Swig_typemap_used_debug_set();
         Swig_mark_arg(i);
+      } else if (argv[i] == "-jobs") {
+        Swig_mark_arg(i);
+        if (i + 1 < argc && argv[i + 1] != null) {
+          // More processes give no more speed, because each process runs the full front end.
+          if (argv[i + 1] == "auto")
+            jobs = Math.Min(Environment.ProcessorCount, 8);
+          else if (!int.TryParse(argv[i + 1], out jobs) || jobs < 1)
+            Swig_arg_error();
+          Swig_mark_arg(i + 1);
+          i++;
+        } else {
+          Swig_arg_error();
+        }
       } else if (argv[i] == "-module") {
         Swig_mark_arg(i);
         if (i + 1 < argc && argv[i + 1] != null) {
@@ -991,6 +1006,9 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
     Printf(stderr, "The -c++out option is for C input but C++ input has been requested via -c++\n");
     Exit(EXIT_FAILURE);
   }
+
+  if (tlm != null && help == 0)
+    Shard.Start(jobs, argv);
 
   // Set up some default symbols (available in both SWIG interface files
   // and C files).  Define all predefined symbols after option parsing so
