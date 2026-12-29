@@ -1,0 +1,143 @@
+# Porting rules
+
+This project is a port of the SWIG C# backend from C/C++ to C#.
+The generated output must be byte-identical to the output of the reference C++ `swig`.
+These rules are Contract 1. All increments obey them.
+
+## Contract
+
+- Only an engineer commit on `main` changes a contract signature.
+- A contract signature is a public type, field or function that a different file can use.
+- If a signature is wrong, stop and report it. Do not add a second version.
+- An unported function has the body `throw new NotImplementedException("<C name>")`.
+- The build has 0 errors and 0 warnings.
+
+## Layout
+
+- There is one project (`src/Swig`) and one namespace (`Swig`).
+- The directories are `DOH`, `Swig`, `Preprocessor`, `CParse`, `Modules` and `Doxygen`.
+
+| C/C++ source | C# file | Class for the free functions |
+|---|---|---|
+| `Source/X/name.c` | `src/Swig/X/name.cs` | `public static partial class name_c` |
+| `Source/X/name.cxx` | `src/Swig/X/name.cs` | `public static partial class name_cxx` |
+| `Source/CParse/parser.y` | `src/Swig/CParse/parser.cs` | `public static partial class parser_y` |
+| Header `name.h` | `src/Swig/X/name_h.cs` | `public static class name_h` |
+
+- A header class holds the macros and the constants, for example `swig_h`, `doh_h`, `swigwarn_h`, `cparse_h`.
+- A function belongs to the class of its `.c` file, not to the class of the header.
+- `libc_h` in `DOH/libc.cs` holds the C library functions.
+
+Each file imports its own class for the full project. The first line of the file is, for example:
+
+```csharp
+global using static Swig.name_c;
+
+namespace Swig;
+```
+
+Thus parallel increments do not edit `GlobalUsings.cs`. That file holds only the aliases and `System`.
+
+## Names
+
+- Functions keep the C name and the C parameter order.
+- A C++ class keeps its name: `Dispatcher`, `Language`, `CSHARP`, `TypePass`, `Allocate`, `Contracts`, `DoxygenParser`, `DoxygenTranslator`, `CSharpDocConverter`.
+- A file static is a `private static` member with the same name.
+- A function static is a `private static` field with the name `<function>_<variable>`.
+- An extern global is a `public static` field in the class of the file that defines it.
+- Use `@` for a name that is a C# keyword, for example `@out`.
+- A class member hides an imported function with the same name. In that case, write the class name: `base_c.Clear(x)`.
+
+`doh.h` gives most functions a short macro name. The port has only the short name: `DohGetattr` is `Getattr`.
+A function without a short macro keeps the prefix: `DohCheck`, `DohIntern`, `DohIncref`, `DohIsString`, `DohIsFile`, `DohIsMapping`, `DohIsSequence`, `DohEncoding`, `DohMemoryDebug`.
+There is no `Malloc`, `Realloc`, `Calloc` or `Free`. Use `new`, and remove the `Free` call.
+
+## Type aliases
+
+- `String`, `Hash`, `List`, `File`, `Node`, `SwigType`, `Parm`, `ParmList`, `Symtab`, `Typetab` and `DOH` are global aliases of `Doh`.
+- `Iterator` is a global alias of `DohIterator`.
+- An alias wins over a type from a `using` namespace. `String` is thus always `Doh`.
+- Write `string` for the .NET string. Write `string.Join`, not `String.Join`.
+- Write `System.IO.File` for the .NET class.
+- `List<T>` is the .NET list. It has no clash with `List`. The file needs `using System.Collections.Generic;`.
+- Do not declare a type with the name of an alias in namespace `Swig`. Such a type wins over the alias.
+
+## Types
+
+| C | C# |
+|---|---|
+| `DOH *` and its typedefs | `Doh` or the alias |
+| `const_String_or_char_ptr` | `Doh`. A `string` converts to a new `DohString`. |
+| `char *`, `const char *`, `std::string` | `string` |
+| `char *` that C changes in place | `char[]` or `StringBuilder` |
+| `void *` | `object` |
+| `long`, `long long` | `long` |
+| `unsigned long`, `size_t` in number calculations | `ulong` |
+| `int` or `bool` function that returns only 0 or 1 | `bool` |
+| A different `int` | `int` |
+| `FILE *` | `File`. `stdout` and `stderr` are `File` objects. |
+| Function pointer | `Func<...>`, `Action<...>` or `Comparison<Doh>` |
+
+- Arithmetic is `unchecked`. This is the project default.
+- `Doh` has no conversion to `bool`. Write `x != null`.
+
+## DOH objects
+
+- `Doh` is the abstract base. The subclasses are `DohString`, `DohHash`, `DohList`, `DohFile` and `DohVoid`.
+- The virtual functions `doh_*` are the C table `DohObjInfo`. Only `src/Swig/DOH` calls them.
+- An operation on the wrong type does not throw. It returns the value that `base.c` returns: null, 0 or -1.
+- `==` and `!=` on `Doh` are reference equality. Use `Equal`, `Cmp` or `Strcmp` for the text.
+- `Doh == string` does not compile. This is intentional.
+- `Delete(x)` does nothing, but for a `DohFile` it flushes and closes the file.
+- C closes a file only when the last reference goes away. Check each `Delete` of a file that a Hash or a List still holds.
+- `Exit` flushes the open files.
+- `%p` prints `0x` and the serial number of the object in hexadecimal. It prints `(nil)` for null.
+
+`DohHash`:
+
+- It copies `hash.c` exactly: initial size 7, resize rule, insert position in the chain and iteration order.
+- The hash value is the one of `String_hash`: djb2 over the first 50 bytes.
+- The hash holds the reference to the key. It does not copy the key.
+- Do not replace a Hash with `Dictionary` where C iterates it.
+
+## Text
+
+- The text is Latin-1. One `char` is one byte. All file input and output is Latin-1.
+- All text operations are ordinal and ASCII. Do not use a culture API.
+- Do not use `char.IsLetter`, `char.IsWhiteSpace`, `string.ToUpper` or `string.Trim()`. Use the `libc_h` functions.
+- Give `StringComparison.Ordinal` to `IndexOf(string)`, `StartsWith(string)` and `EndsWith(string)`. A `char` argument is always ordinal.
+- `Char(x)` returns a snapshot of the text. Do not use a snapshot after a change of its `DohString`. Call `Char(x)` again.
+- C code that writes through `Char(x)` needs a new DOH operation or a `char[]`. A snapshot is read-only.
+- A C# string has no terminating NUL. Use `At(s, i)` where C can read the NUL. `At` returns `'\0'` at the end and after it.
+- `Char(x) + n` becomes `Char(x).Substring(n)`.
+- For a loop over a `DohString`, take one snapshot before the loop, or use `At(x, i)`.
+
+A C function that returns a pointer into its argument returns an index. The value is -1 where C returns NULL.
+This applies to `Strstr`, `Strchr`, `strstr`, `strchr` and `strrchr`:
+
+```csharp
+if (Strstr(code, "$source") >= 0)   // C: if (Strstr(code, "$source"))
+```
+
+Do not compare the result with 0 or null as C does. Index 0 is a match.
+
+## Strings as arguments
+
+- The hot functions have `string` overloads: `Getattr`, `Setattr`, `GetFlag`, `GetFlagAttr`, `Equal`, `Cmp`, `Insert`, `Append`, `Push`, `Replace`, `Replaceall`, `Replaceid`.
+- The other functions accept a `string` through the implicit conversion.
+- A literal `null` selects the `string` overload. A null `string` has the same effect as a null `Doh`.
+- `DohCheck(x)` is false only for null. C also uses it to find a plain `char *`. Port such a test by hand, for example `symbol_lookup` in `symbol.c`. The DOH branch is then always correct.
+
+## Printf
+
+- `Printf`, `NewStringf` and `snprintf` accept `Doh`, `string`, `char`, `bool`, integers and `double`.
+- A `bool` prints as 0 or 1 with `%d`.
+- `%s` with null prints an empty text. `%s` stops at a NUL, as C does.
+- `format_arg` in `libc.cs` does all C number formats. Do not use a .NET format string.
+- `Printv` stops at the first null argument. Keep `NIL` at the end.
+- `Printf(f, "%s", null)` with a literal `null` gives a null array. Use a typed null or `NIL`.
+
+## Entry point
+
+- `Main` runs the program on a thread with a stack of 256 MB.
+- `Swig -selfcheck` tests the reference equality of `Doh`.
