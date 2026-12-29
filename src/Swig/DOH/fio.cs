@@ -53,8 +53,9 @@ public static partial class fio_c {
     int nbytes = 0;
     int plevel = 0;
     int next_arg = 0;
-    StringBuilder newformat = new StringBuilder();
-    StringBuilder encoder = new StringBuilder();
+    // Not static: an encoder calls Printf again.
+    StringBuilder newformat = null;
+    StringBuilder encoder = null;
 
     // A literal null as the only argument gives a null array.
     object va_arg() => ap == null ? null : ap[next_arg++];
@@ -66,11 +67,32 @@ public static partial class fio_c {
       switch (state) {
         case 0: // Ordinary text
           if (p != '%') {
-            Putc(p, so);
-            nbytes++;
+            int end = format.IndexOf('%', i);
+            if (end < 0)
+              end = format.Length;
+            ReadOnlySpan<char> run = format.AsSpan(i, end - i);
+            if (so is DohString ds) {
+              ds.putrun(run);
+            } else {
+              foreach (char c in run)
+                Putc(c, so);
+            }
+            nbytes += run.Length;
+            i = end - 1;
+          } else if (i + 1 < format.Length && format[i + 1] == 's' && next_arg < ap?.Length && ap[next_arg] is string or DohString) {
+            // Fast path for a plain "%s": the text to the first NUL, without a new string.
+            object a = va_arg();
+            ReadOnlySpan<char> text = a is DohString s ? s.str.AsSpan(0, s.len) : (string)a;
+            int nul = text.IndexOf('\0');
+            if (nul >= 0)
+              text = text.Slice(0, nul);
+            nbytes += text.Length;
+            if (Writen(so, text) < 0)
+              return -1;
+            i++;
           } else {
-            newformat.Clear().Append(p);
-            encoder.Clear();
+            (newformat ??= new StringBuilder()).Clear().Append(p);
+            encoder?.Clear();
             state = 10;
           }
           break;
@@ -90,7 +112,7 @@ public static partial class fio_c {
             state = 0;
           } else if (p == '(') {
             ++plevel;
-            encoder.Clear();
+            (encoder ??= new StringBuilder()).Clear();
             state = 60;
           } else {
             newformat.Append(p);
@@ -159,7 +181,7 @@ public static partial class fio_c {
           object arg = p == 'n' ? null : va_arg();
           string text = "";
           if (p == 's' || p == 'S') {
-            if (encoder.Length > 0) {
+            if (encoder?.Length > 0) {
               Doh s = arg as Doh;
               if (s == null) {
                 s = NewString((string)arg);

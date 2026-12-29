@@ -69,7 +69,27 @@ internal static class Program {
     String a = "x";
     String b = "x";
     Doh c = a;
-    return !(a == b) && a != b && a == c && (String)(string)null == null;
+    return !(a == b) && a != b && a == c && (String)(string)null == null && check_putrun();
+  }
+
+  // putrun must equal the Putc loop: at the end, in the text, across the end and after the end.
+  private static bool check_putrun() {
+    foreach (int pos in new[] { 0, 2, 5, 8 }) {
+      foreach (string run in new[] { "", "x", "a\n\u0141\u010a\0b\n" }) {
+        DohString x = new("ab\ncd"), y = new("ab\ncd");
+        if (pos > 5) {
+          x.doh_clear();
+          y.doh_clear();
+        }
+        x.sp = y.sp = pos;
+        x.putrun(run);
+        foreach (char c in run)
+          y.doh_putc(c);
+        if (x.len != y.len || x.sp != y.sp || x.line != y.line || !x.str.AsSpan(0, x.len + 1).SequenceEqual(y.str.AsSpan(0, y.len + 1)))
+          return false;
+      }
+    }
+    return true;
   }
 }
 

@@ -215,6 +215,26 @@ public sealed class DohString : Doh {
     return ch;
   }
 
+  // The same result as doh_putc for each character of `s`, also for a character above 0xFF.
+  internal void putrun(ReadOnlySpan<char> s) {
+    if (s.IsEmpty)
+      return;
+    changed();
+    reserve(sp + s.Length);
+    Span<char> dst = str.AsSpan(sp, s.Length);
+    s.CopyTo(dst);
+    if (s.ContainsAnyExceptInRange('\0', '\u00ff')) {
+      for (int i = 0; i < s.Length; i++)
+        dst[i] = (char)(byte)s[i];
+    }
+    line += count_newlines(s);
+    sp += s.Length;
+    if (sp > len) {
+      len = sp;
+      str[len] = '\0';
+    }
+  }
+
   public override int doh_getc() {
     if (sp >= len)
       return EOF;
