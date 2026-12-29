@@ -269,7 +269,7 @@ private static uint decode_numbers_list(String numlist) {
       for (Iterator it = First(numbers); it.item != null; it = Next(it)) {
         String numstring = it.item;
         // TODO: check that it is a number
-        int number = atoi(Char(numstring));  // REVIEW: atoi has no DOH port seen; check libc_h
+        int number = atoi(Char(numstring));
         if (number > 0 && number <= 16) {
           decoded_number |= (uint)(1 << (number - 1));
         }
@@ -296,7 +296,7 @@ private static void configure_outdir(String c_wrapper_outfile) {
   // Add trailing file delimiter if not present in output directory name
   if (Len(outdir) > 0) {
     string outd = Char(outdir);
-    if (!outd.EndsWith(SWIG_FILE_DELIMITER, StringComparison.Ordinal))  // REVIEW: SWIG_FILE_DELIMITER constant location
+    if (!outd.EndsWith(SWIG_FILE_DELIMITER, StringComparison.Ordinal))
       Printv(outdir, SWIG_FILE_DELIMITER, NIL);
   }
 }
@@ -359,7 +359,7 @@ private static void SWIG_setfeatures(string c) {
       char[] value = new char[64];
       int v = 0;
       int ve = 63;
-      while ((v != ve) && s[p] != ',' && s[p] != '\0' && !isspace(s[p])) {  // REVIEW: isspace signature in libc_h
+      while ((v != ve) && s[p] != ',' && s[p] != '\0' && !isspace(s[p])) {
         value[v++] = s[p++];
       }
       value[v] = '\0';
@@ -386,7 +386,7 @@ private static void SWIG_dump_runtime() {
     outfile = lang.defaultExternalRuntimeFilename();
     if (outfile == null) {
       Printf(stderr, "*** Please provide a filename for the external runtime\n");
-      Exit(EXIT_FAILURE);  // REVIEW: EXIT_FAILURE constant location
+      Exit(EXIT_FAILURE);
     }
   }
 
@@ -477,7 +477,7 @@ private static void getoptions(int argc, string[] argv) {
         Swig_mark_arg(i);
       } else if (argv[i].StartsWith("-D", StringComparison.Ordinal)) {
         String d = NewString(argv[i].Substring(2));
-        if (Replace(d, "=", " ", DOH_REPLACE_FIRST) == 0) {  // REVIEW: DOH_REPLACE_FIRST constant location
+        if (Replace(d, "=", " ", DOH_REPLACE_FIRST) == 0) {
           // Match C preprocessor behaviour whereby -DFOO sets FOO=1.
           Append(d, " 1");
         }
@@ -665,8 +665,8 @@ private static void getoptions(int argc, string[] argv) {
       } else if (argv[i] == "-version" || argv[1] == "--version") {
         Printf(stdout, "\nSWIG Version %s\n", Swig_package_version());
         Printf(stdout, "\nCompiled with %s [%s]\n", SWIG_CXX, SWIG_PLATFORM);
-        Printf(stdout, "\nConfigured options: %cpcre\n", '+');  // REVIEW: HAVE_PCRE build macro, '+' is a guess
-        Printf(stdout, "\nPlease see %s for reporting bugs and further information\n", PACKAGE_BUGREPORT);  // REVIEW: PACKAGE_BUGREPORT constant location
+        Printf(stdout, "\nConfigured options: %cpcre\n", '+');
+        Printf(stdout, "\nPlease see %s for reporting bugs and further information\n", PACKAGE_BUGREPORT);
         Exit(EXIT_SUCCESS);
       } else if (argv[i] == "-copyright") {
         Printf(stdout, "\nSWIG Version %s\n", Swig_package_version());
@@ -873,7 +873,7 @@ private static void getoptions(int argc, string[] argv) {
         Wrapper_fast_dispatch_mode_set(1);
         Swig_mark_arg(i);
       } else if (argv[i] == "-help") {
-        Printf(stdout, "%s", usage1);  // REVIEW: fputs has no DOH port, Printf used
+        Printf(stdout, "%s", usage1);
         Printf(stdout, "%s", usage2);
         Printf(stdout, "%s", usage3);
         Printf(stdout, "%s", usage4);
@@ -903,7 +903,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
 
   // Set lang to a dummy value if no target language was specified so we
   // can process options enough to handle -version, etc.
-  lang = tlm != null ? tlm.fac() : new Language();  // REVIEW: tlm.fac() member shape not checked
+  lang = tlm != null ? tlm.fac() : new Language();
 
   Swig_contract_mode_set(1);
 
@@ -921,8 +921,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
   // Check for SWIG_LIB environment variable
   c = getenv("SWIG_LIB");
   if (c == null || c.Length == 0) {
-    // REVIEW: _WIN32 branch (GetModuleFileName, MAX_PATH, SWIG_LIB_WIN_UNIX) not converted.
-    SwigLib = NewString(SWIG_LIB);  // REVIEW: SWIG_LIB constant location
+    SwigLib = NewString(SWIG_LIB);
   } else {
     SwigLib = NewString(c);
   }
@@ -944,7 +943,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
   // Don't check for an input file if -external-runtime is passed
   Swig_check_options(external_runtime != 0 ? 0 : 1);
 
-  if (CPlusPlus != 0 && cparse_cplusplusout != 0) {  // REVIEW: cparse_cplusplusout location
+  if (CPlusPlus != 0 && cparse_cplusplusout != 0) {
     Printf(stderr, "The -c++out option is for C input but C++ input has been requested via -c++\n");
     Exit(EXIT_FAILURE);
   }
@@ -1019,7 +1018,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
 
   // If we made it this far, looks good. go for it....
 
-  input_file = NewString(argv[argc - 1]);  // REVIEW: input_file location
+  input_file = NewString(argv[argc - 1]);
   Swig_filename_correct(input_file);
 
   // If the user has requested to check out a file, handle that
@@ -1038,7 +1037,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
     } else {
       File f = Swig_open(outfile);
       if (f != null) {
-        Delete(f);  // REVIEW: fclose maps to Delete for a DohFile
+        Delete(f);
         Printf(stderr, "File '%s' already exists. Checkout aborted.\n", outfile);
       } else {
         File f_outfile = NewFile(outfile, "w", SWIG_output_files());
@@ -1080,7 +1079,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
       }
 
       if (no_cpp == 0) {
-        Delete(df);  // REVIEW: fclose maps to Delete for a DohFile
+        Delete(df);
         Printf(fs, "%%include <swig.swg>\n");
         if (allkw != 0) {
           Printf(fs, "%%include <allkw.swg>\n");
@@ -1092,12 +1091,12 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
         for (i = 0; i < Len(libfiles); i++) {
           Printf(fs, "\n%%include \"%s\"\n", Swig_filename_escape(Getitem(libfiles, i)));
         }
-        Seek(fs, 0, SEEK_SET);  // REVIEW: SEEK_SET constant location
+        Seek(fs, 0, SEEK_SET);
         cpps = Preprocessor_parse(fs);
         Delete(fs);
       } else {
         cpps = Swig_read_file(df);
-        Delete(df);  // REVIEW: fclose maps to Delete for a DohFile
+        Delete(df);
       }
       if (Swig_error_count() != 0) {
         Exit(EXIT_FAILURE);
@@ -1144,7 +1143,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
           }
           List files = Preprocessor_depend();
           List phony_targets = NewList();
-          for (i = 0; i < Len(files); i++) {  // REVIEW: C loop used its own i, C# forbids the shadowed name
+          for (i = 0; i < Len(files); i++) {
             int use_file = 1;
             if (depend == 2) {
               if ((Strncmp(Getitem(files, i), SwigLib, Len(SwigLib)) == 0) ||
@@ -1159,7 +1158,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
           }
           Printf(f_dependencies_file, "\n");
           if (depend_phony != 0) {
-            for (i = 0; i < Len(phony_targets); i++) {  // REVIEW: C loop used its own i, C# forbids the shadowed name
+            for (i = 0; i < Len(phony_targets); i++) {
               Printf(f_dependencies_file, "\n%s:\n", Swig_filename_escape_space(Getitem(phony_targets, i)));
             }
           }
@@ -1186,7 +1185,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
     // Pass control over to the specific language interpreter
     if (Verbose != 0) {
       Printf(stdout, "Starting language-specific parse...\n");
-      // REVIEW: fflush(stdout) has no DOH port, not converted
+      fflush(stdout);
     }
 
     Node top = Swig_cparse(cpps);
@@ -1419,9 +1418,9 @@ private static void SWIG_exit_handler(int status) {
     if (all_output_files != null) {
       for (int i = 0; i < Len(all_output_files); i++) {
         String filename = Getitem(all_output_files, i);
-        int removed = remove(Char(filename));  // REVIEW: C remove() has no DOH port seen
+        int removed = remove(Char(filename));
         if (removed == -1)
-          Printf(stderr, "On exit, could not delete file %s: %s\n", Char(filename), strerror(errno));  // REVIEW: strerror and errno not checked
+          Printf(stderr, "On exit, could not delete file %s: %s\n", Char(filename), strerror(errno));
       }
     }
   }

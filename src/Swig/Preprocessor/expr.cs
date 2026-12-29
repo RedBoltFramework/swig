@@ -2,7 +2,6 @@ global using static Swig.expr_c;
 
 namespace Swig;
 
-// REVIEW: Add `global using static` lines for base_c, string_c, fio_c, memory_c, libc_h and doh_h. PORTING.md allows only the own class.
 /* -----------------------------------------------------------------------------
  * This file is part of SWIG, which is licensed as a whole under version 3
  * (or any later version) of the GNU General Public License. Some additional
@@ -54,7 +53,7 @@ public static partial class expr_c {
   private const int OP_UMINUS = 100;
   private const int OP_UPLUS = 101;
 
-  private static Scanner scan = null; // REVIEW: Scanner and its Scanner_* functions are not ported yet.
+  private static Scanner scan = null;
   private static ExprVal[] stack = new ExprVal[256];     /* Parsing stack       */
   private static int sp = 0;             /* Stack pointer       */
   private static int[] prec = new int[256];          /* Precedence rules    */
@@ -88,14 +87,13 @@ public static partial class expr_c {
     expr_init = 1;
   }
 
-  // REVIEW: The SWIG_TOKEN_* constants have no ported class yet. Check the home class.
   private static bool UNARY_OP(long token) => (token == SWIG_TOKEN_NOT) || (token == SWIG_TOKEN_LNOT) || (token == OP_UMINUS) || (token == OP_UPLUS);
 
   /* Reduce a single operator on the stack */
   /* return 0 on failure, 1 on success */
   private static bool reduce_op() {
     long op_token = stack[sp - 1].value;
-    System.Diagnostics.Trace.Assert(sp > 0); // REVIEW: assert is not ported. Every assert call in this file uses it.
+    System.Diagnostics.Trace.Assert(sp > 0);
     System.Diagnostics.Trace.Assert(stack[sp - 1].op == EXPR_OP);
     /* do some basic checking first: */
     if (stack[sp].op != EXPR_VALUE) {
@@ -298,7 +296,7 @@ public static partial class expr_c {
     System.Diagnostics.Trace.Assert(s != null);
     System.Diagnostics.Trace.Assert(scan != null);
 
-    Seek(s, 0, SEEK_SET); // REVIEW: SEEK_SET is not defined in C#. The value 0 is the C value.
+    Seek(s, 0, SEEK_SET);
     /* Printf(stdout,"evaluating : '%s'\n", s); */
     error = 0;
     Scanner_clear(scan);
@@ -336,7 +334,7 @@ public static partial class expr_c {
           string c = Char(Scanner_text(scan));
           if (c.Length > 1 && c[0] == '0' && (c[1] == 'b' || c[1] == 'B')) { // C reads the NUL after a one-character c; the length test gives the same result.
             /* strtol() doesn't handle binary constants */
-            stack[sp].value = (long)strtol(c.Substring(2), out _, 2); // REVIEW: strtol takes out int end in libc_h. The end pointer is discarded.
+            stack[sp].value = (long)strtol(c.Substring(2), out _, 2);
           } else {
             stack[sp].value = (long)strtol(c, out _, 0);
           }
@@ -476,7 +474,7 @@ public static partial class expr_c {
 
       default:
         Printf(stderr, "Internal error in expression evaluator.\n");
-        Exit(EXIT_FAILURE); // REVIEW: EXIT_FAILURE is not defined in C#. Exit does not return, the break is for the C# compiler.
+        Exit(EXIT_FAILURE);
         break;
       }
     }

@@ -17,7 +17,6 @@ namespace Swig;
  * are provided.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: fopen, fread, fseek, fclose, assert, SWIG_FILE_DELIMITER and Swig_filebyname are not in src/Swig/DOH. Check their owner and signature.
 public static partial class include_c {
 
 private static List directories = null;  /* List of include directories */

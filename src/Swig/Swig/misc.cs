@@ -19,7 +19,6 @@ namespace Swig;
  * Miscellaneous functions that don't really fit anywhere else.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: SWIG_FILE_DELIMITER, PACKAGE_VERSION, stat, S_ISDIR, mkdir, errno and EEXIST are not in src/Swig. The _WIN32 and __CYGWIN__ blocks are kept as C# #if blocks.
 public static partial class misc_c {
 
 private static string fake_version = null;
@@ -55,7 +54,7 @@ public static void Swig_set_fakeversion(string version) {
  * ----------------------------------------------------------------------------- */
 
 public static string Swig_package_version() {
-  return fake_version != null ? fake_version : PACKAGE_VERSION; // REVIEW: PACKAGE_VERSION is a config.h macro with no port yet.
+  return fake_version != null ? fake_version : PACKAGE_VERSION;
 }
 
 /* -----------------------------------------------------------------------------
@@ -132,7 +131,7 @@ public static void Swig_banner_target_lang(File f, Doh commentchar) {
 public static String Swig_strip_c_comments(String s) {
   string text = Char(s);
   int c = 0;
-  int comment_begin = -1; // REVIEW: C pointers into the text are indexes here, -1 is NULL.
+  int comment_begin = -1;
   int comment_end = -1;
   String stripped = null;
 
@@ -186,7 +185,6 @@ private static bool continues_number(char last, char next) {
  * argument lists, and there C++11 reads '>>' as two '>' too. */
 private static readonly string[] tokens_run_together_punctuators = new string[] {"::", "->", ".*", "..", "++", "--", "<<", "<=", ">=", "==", "!=", "&&",
                                                                                  "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "//", "/*"};
-// REVIEW: 'next' is an index into 'text' here, as C passes a pointer into the text.
 private static bool tokens_run_together(char last, bool number, string text, int next) {
   if (number && continues_number(last, At(text, next)))
     return true;
@@ -205,7 +203,6 @@ private static bool tokens_run_together(char last, bool number, string text, int
 
 /* Copy the string or character literal starting at quote 'c' to 'out' as written, taking it to be a raw string literal
  * R"delimiter(...)delimiter" if 'raw', and return the position after it. */
-// REVIEW: the pointers 'c', 'open' and 'end' are indexes into 'text' here, and -1 is NULL.
 private static int copy_literal(String @out, string text, int c, bool raw) {
   int open = raw ? text.IndexOf('(', c) : -1;
   int end;
@@ -242,7 +239,7 @@ private static int copy_literal(String @out, string text, int c, bool raw) {
 
 public static String Swig_squeeze_c_whitespace(String s) {
   String @out = NewStringEmpty();
-  string text = Char(s); // REVIEW: C pointer walk over the text is an index walk here.
+  string text = Char(s);
   int c = 0;
   char last = '\0';   /* the last character copied, 0 before the first */
   bool number = false;  /* whether 'last' is part of a number */
@@ -283,7 +280,6 @@ public static String Swig_squeeze_c_whitespace(String s) {
 /* -----------------------------------------------------------------------------
  * is_directory()
  * ----------------------------------------------------------------------------- */
-// REVIEW: stat, struct stat, S_ISDIR and SWIG_FILE_DELIMITER are not in src/Swig. The directory text is a char[] because C writes into it.
 private static bool is_directory(String directory) {
   return System.IO.Directory.Exists(to_os(Char(directory)));
 }
@@ -306,7 +302,7 @@ public static String Swig_new_subdirectory(String basedirectory, String subdirec
 
     for (it = First(subdirs); it.item != null; it = Next(it)) {
       int result;
-      String subdirectory_item = it.item; // REVIEW: C shadows the parameter 'subdirectory' here, C# does not allow that.
+      String subdirectory_item = it.item;
       Printf(dir, "%s", subdirectory_item);
       try {
         System.IO.Directory.CreateDirectory(to_os(Char(dir)));
@@ -505,7 +501,6 @@ public static void Swig_utf8_encode(String s, ulong code_point) {
  *   C0 A2                  0     0         not set, as C0 A2 is an overlong encoding of a '"'
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: 'code_point' is 'ref' because C writes through a pointer, and the 'u' pointer is an index into the text here.
 public static int Swig_utf8_decode(String s, int pos, out ulong code_point) {
   code_point = 0;
   string text = Char(s);
@@ -643,7 +638,7 @@ public static bool Swig_contains_identifier(String s, Doh id) {
  * ----------------------------------------------------------------------------- */
 
 public static int Swig_replace_expression_identifier(String s, Doh id, Doh rep) {
-  string text = Char(s); // REVIEW: C pointer walk over the text is an index walk here.
+  string text = Char(s);
   int c = 0;
   string idstr = Char(id);
   int idlen = idstr.Length;
@@ -943,7 +938,6 @@ public static String Swig_string_title(String s) {
 }
 
 
-// REVIEW: Swig_error, Swig_symbol_isvalid, Swig_name_mangle_string, Swig_typemap_init, Swig_symbol_init, SwigType_typesystem_init and SwigType_template_init are not in src/Swig/DOH. Check their owner classes and signatures.
 public static partial class misc_c {
 
 /* -----------------------------------------------------------------------------
@@ -1409,7 +1403,7 @@ public static bool Swig_scopename_isvalid(String s) {
     String subscope = si.item;
     valid = subscope != null && Len(subscope) > 0;
     if (valid)
-      valid = Swig_symbol_isvalid(subscope); // REVIEW: Swig_symbol_isvalid return type is not known. Check that it returns bool.
+      valid = Swig_symbol_isvalid(subscope);
     if (!valid)
       break;
   }
@@ -1523,8 +1517,7 @@ private static String Swig_string_rstrip(String s) {
       String fmt = NewStringf("%%.%ds", ce - 1);
       String suffix = NewStringf(fmt, cs.Substring(1));
       int suffix_len = Len(suffix);
-      // REVIEW: C reads before the start of the string when suffix is longer than s. Substring throws here.
-      if (0 == Strncmp(cs.Substring(len - suffix_len), suffix, suffix_len)) {
+      if (suffix_len <= len && 0 == Strncmp(cs.Substring(len - suffix_len), suffix, suffix_len)) {
         int copy_len = len - suffix_len - (ce + 1);
         ns = NewStringWithSize(cs.Substring(ce + 1), copy_len);
       } else {

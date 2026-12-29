@@ -307,7 +307,6 @@ public static partial class cpp_c {
     int dots;
 
     s = Char(str);
-    // REVIEW: libc_h.strchr assumed to return an index, or -1 when the character is absent.
     dots = libc_h.strchr(s, '.');
     if (dots < 0) {
       return null;
@@ -337,7 +336,6 @@ public static partial class cpp_c {
     System.Diagnostics.Trace.Assert(_str != null);
 
     /* First make sure that string is actually a string */
-    // REVIEW: A C string argument has no location in C. Here it takes the DOH branch.
     s = Copy(_str);
     copy_location(_str, s);
     str = s;
@@ -691,7 +689,6 @@ another_star:
                   goto another_star;
               }
             }
-            // REVIEW: Tell(s) is assumed to index the text returned by Char(s).
             locator = locator_comment(Char(s).Substring((int)start), Tell(s) - start);
             if (locator != LocatorComment.LOCATOR_NONE) {
               String comment = NewStringWithSize(Char(s).Substring((int)start), (int)(Tell(s) - start));
@@ -1475,7 +1472,6 @@ public static partial class cpp_c {
 
     Scanner_clear(scan);
     s = Copy(s);
-    // REVIEW: C argument order kept. Seek(s, SEEK_SET, 0) looks swapped in the C source.
     Seek(s, SEEK_SET, 0);
     Scanner_push(scan, s);
     while ((c = Scanner_token(scan)) != 0) {

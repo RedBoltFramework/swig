@@ -65,11 +65,11 @@ public static partial class getopt_c {
     }
     if (error != 0) {
       Printf(stderr, "Use 'swig -help' for available options.\n");
-      Exit(EXIT_FAILURE); // REVIEW: C macro EXIT_FAILURE, not defined in the project
+      Exit(EXIT_FAILURE);
     }
     if (check_input != 0 && marked[numargs - 1] != 0) {
       Printf(stderr, "Must specify an input file. Use -help for available options.\n");
-      Exit(EXIT_FAILURE); // REVIEW: C macro EXIT_FAILURE, not defined in the project
+      Exit(EXIT_FAILURE);
     }
   }
 
@@ -82,6 +82,6 @@ public static partial class getopt_c {
   public static void Swig_arg_error() {
     Printf(stderr, "SWIG : Unable to parse command line options.\n");
     Printf(stderr, "Use 'swig -help' for available options.\n");
-    Exit(EXIT_FAILURE); // REVIEW: C macro EXIT_FAILURE, not defined in the project
+    Exit(EXIT_FAILURE);
   }
 }

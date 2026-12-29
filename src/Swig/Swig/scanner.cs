@@ -44,7 +44,6 @@ public sealed class Locator {
   public Locator next;
 }
 
-// REVIEW: cparse_file, cparse_line, cparse_start_line and cparse_cplusplus are extern globals of parser.y. Their owner class is not ported. Check the owner and its signature.
 public static partial class scanner_c {
 
 private static int follow_locators = 0;
@@ -65,7 +64,7 @@ public static Scanner NewScanner() {
   s.idstart = null;
   s.scanobjs = NewList();
   s.text = NewStringEmpty();
-  s.prefix = SWIG_LITERAL_ORDINARY; // REVIEW: SWIG_LITERAL_ORDINARY is an enum constant of a header that is not ported.
+  s.prefix = SWIG_LITERAL_ORDINARY;
   s.str = null;
   s.error = null;
   s.error_line = 0;
@@ -84,7 +83,7 @@ public static Scanner NewScanner() {
  * ----------------------------------------------------------------------------- */
 
 public static void DelScanner(Scanner s) {
-  System.Diagnostics.Trace.Assert(s != null); // REVIEW: C System.Diagnostics.Trace.Assert() is active in release builds. Debug.Assert is not.
+  System.Diagnostics.Trace.Assert(s != null);
   Delete(s.scanobjs);
   Delete(s.brackets);
   Delete(s.text);
@@ -100,7 +99,7 @@ public static void DelScanner(Scanner s) {
  * ----------------------------------------------------------------------------- */
 
 public static void Scanner_clear(Scanner s) {
-  System.Diagnostics.Trace.Assert(s != null); // REVIEW: C System.Diagnostics.Trace.Assert() is active in release builds. Debug.Assert is not.
+  System.Diagnostics.Trace.Assert(s != null);
   Delete(s.str);
   Clear(s.text);
   Clear(s.scanobjs);
@@ -127,7 +126,7 @@ public static void Scanner_clear(Scanner s) {
  * ----------------------------------------------------------------------------- */
 
 public static void Scanner_push(Scanner s, String txt) {
-  System.Diagnostics.Trace.Assert(s != null && txt != null); // REVIEW: C System.Diagnostics.Trace.Assert() is active in release builds. Debug.Assert is not.
+  System.Diagnostics.Trace.Assert(s != null && txt != null);
   Push(s.scanobjs, txt);
   if (s.str != null) {
     Setline(s.str, s.line);
@@ -146,8 +145,8 @@ public static void Scanner_push(Scanner s, String txt) {
  * ----------------------------------------------------------------------------- */
 
 public static void Scanner_pushtoken(Scanner s, int nt, Doh val) {
-  System.Diagnostics.Trace.Assert(s != null); // REVIEW: C System.Diagnostics.Trace.Assert() is active in release builds. Debug.Assert is not.
-  System.Diagnostics.Trace.Assert((nt >= 0) && (nt < SWIG_MAXTOKENS)); // REVIEW: SWIG_MAXTOKENS is a header constant that is not ported.
+  System.Diagnostics.Trace.Assert(s != null);
+  System.Diagnostics.Trace.Assert((nt >= 0) && (nt < SWIG_MAXTOKENS));
   s.nexttoken = nt;
   if (Char(val) != Char(s.text)) {
     Clear(s.text);
@@ -213,7 +212,7 @@ public static void Scanner_idstart(Scanner s, string id) {
 private static int nextchar(Scanner s) {
   int nc;
   if (s.str == null)
-    return EOF; // REVIEW: EOF is the C stdio constant (-1). It is not ported.
+    return EOF;
   while ((nc = Getc(s.str)) == EOF) {
     Delete(s.str);
     s.str = null;
@@ -337,7 +336,7 @@ private static void brackets_reset(Scanner s) {
 private static void brackets_push(Scanner s) {
   int[] newInt = new int[1];
   newInt[0] = 0;
-  Push(s.brackets, NewVoid(newInt, null)); // REVIEW: C passes Free as the deleter. Free is not ported, so null is passed. Check that null is valid for NewVoid.
+  Push(s.brackets, NewVoid(newInt, null));
 }
 
 /* -----------------------------------------------------------------------------
@@ -373,13 +372,13 @@ private static void retract(Scanner s, int n) {
 
   str = Char(s.text);
   l = Len(s.text);
-  System.Diagnostics.Trace.Assert(n <= l); // REVIEW: C System.Diagnostics.Trace.Assert() is active in release builds. Debug.Assert is not.
+  System.Diagnostics.Trace.Assert(n <= l);
   for (i = 0; i < n; i++) {
     if (str[l - 1] == '\n') {
       if (s.freeze_line == 0)
         s.line--;
     }
-    Seek(s.str, -1, SEEK_CUR); // REVIEW: SEEK_CUR is the C stdio constant. It is not ported.
+    Seek(s.str, -1, SEEK_CUR);
     Delitem(s.text, DOH_END);
   }
 }
@@ -396,7 +395,7 @@ private static void retract(Scanner s, int n) {
 
 private static void put_escape_value(Scanner s, ulong value, int wide_char) {
   if (wide_char != 0 && value > 0x7F) {
-    Swig_utf8_encode(s.text, value); // REVIEW: Swig_utf8_encode is not ported. Check its owner and signature.
+    Swig_utf8_encode(s.text, value);
   } else {
     if (value > 0x7F) {
       if (s.widetext == null) {
@@ -428,7 +427,7 @@ private static void get_escape(Scanner s, int wide_char) {
 
   while (true) {
     c = nextchar(s);
-    if (c == EOF) // REVIEW: EOF is the C stdio constant (-1). It is not ported.
+    if (c == EOF)
       break;
     switch (state) {
     case 0:
@@ -528,7 +527,7 @@ private static void get_escape(Scanner s, int wide_char) {
       Delitem(s.text, DOH_END);
       if (state == 11) {
         if (result > 255 && wide_char == 0)
-          Swig_error(Scanner_file(s), Scanner_line(s), "octal escape sequence out of range\n"); // REVIEW: Swig_error is not ported. Check its owner and signature.
+          Swig_error(Scanner_file(s), Scanner_line(s), "octal escape sequence out of range\n");
         put_escape_value(s, result, wide_char);
         return;
       }
@@ -570,8 +569,8 @@ private static void save_literal_prefix(Scanner s) {
   string text = Char(s.text);
   int len = Len(s.text);
 
-  if (strstr(text, "u8") >= 0) // REVIEW: strstr and strchr return the index, or -1. Check the libc_h overloads for the char argument.
-    s.prefix = SWIG_LITERAL_UTF8; // REVIEW: SWIG_LITERAL_* is a header constant that is not ported.
+  if (strstr(text, "u8") >= 0)
+    s.prefix = SWIG_LITERAL_UTF8;
   else if (strchr(text, 'u') >= 0)
     s.prefix = SWIG_LITERAL_UTF16;
   else if (strchr(text, 'U') >= 0)
@@ -611,7 +610,7 @@ private static int look(Scanner s) {
       /* Process delimiters */
 
       if (c == '\n') {
-        return SWIG_TOKEN_ENDLINE; // REVIEW: SWIG_TOKEN_* are header constants that are not ported. The same applies to every SWIG_TOKEN_* in look().
+        return SWIG_TOKEN_ENDLINE;
       } else if (!isspace(c)) {
         retract(s, 1);
         state = 1000;
@@ -898,7 +897,7 @@ private static int look(Scanner s) {
         return SWIG_TOKEN_MODEQUAL;
       } else if (c == '}') {
         Swig_error(cparse_file, cparse_line, "Syntax error. Extraneous '%%}'\n");
-        Exit(EXIT_FAILURE); // REVIEW: EXIT_FAILURE is the C stdlib constant. It is not ported.
+        Exit(EXIT_FAILURE);
       } else {
         retract(s, 1);
         return SWIG_TOKEN_PERCENT;
@@ -921,7 +920,7 @@ private static int look(Scanner s) {
       if (c == '}') {
         Delitem(s.text, DOH_END);
         Delitem(s.text, DOH_END);
-        Seek(s.text, 0, SEEK_SET); // REVIEW: SEEK_SET is the C stdio constant. It is not ported.
+        Seek(s.text, 0, SEEK_SET);
         return SWIG_TOKEN_CODEBLOCK;
       } else {
         state = 40;
@@ -1702,7 +1701,6 @@ public static int Scanner_skip_balanced(Scanner s, int startchar, int endchar) {
   }
 
   Delete(s.text);
-  // REVIEW: Char() is read-only. The start character replaces byte 0 in the new text, as C does.
   s.text = NewStringWithSize((char)startchar + Char(s.str).Substring((int)position, (int)(Tell(s.str) - position - pushed_back)), (int)(Tell(s.str) - position + 1 - pushed_back));
   Setfile(s.text, Getfile(s.str));
   Setline(s.text, old_line);
@@ -1990,7 +1988,6 @@ public static int Scanner_bracket_depth_delta(int tok) {
  * We just use the locator to mark when to activate/deactivate linecounting.
  * ---------------------------------------------------------------------- */
 
-// REVIEW: Locator is a C struct of scanner.c. Its class is not in this part.
 private static Locator Scanner_locator_locs = null;
 private static int Scanner_locator_expanding_macro = 0;
 

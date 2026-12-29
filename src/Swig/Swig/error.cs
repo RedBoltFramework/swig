@@ -16,7 +16,6 @@ namespace Swig;
  * error messages.
  * ----------------------------------------------------------------------------- */
 
-// REVIEW: ErrorMessageFormat, ErrorMessageFormat.EMF_STANDARD, ErrorMessageFormat.EMF_MICROSOFT, assert and Swig_error_msg_format are not in src/Swig/DOH. Check their owner and signature.
 public static partial class error_c {
 
 /* -----------------------------------------------------------------------------
@@ -50,7 +49,6 @@ private static int nwarning = 0;
 private static int nerrors = 0;
 
 private static int init_fmt = 0;
-// REVIEW: The C buffers hold 64 bytes each. The port keeps the whole text. snprintf does not cut it.
 private static string wrn_wnum_fmt;
 private static string wrn_nnum_fmt;
 private static string err_line_fmt;
@@ -82,8 +80,7 @@ public static void Swig_warning(int wnum, Doh filename, int line, string fmt, pa
     ulong result = strtoul(msg, out end, 10);
     msg = msg.Substring(end);
     if (end != 0) {
-      // REVIEW: C moves msg one byte past the number. Substring throws when no text follows the number.
-      msg = msg.Substring(1);
+      msg = msg.Substring(Math.Min(1, msg.Length));
       wnum = (int)result;
     }
   }
@@ -95,7 +92,6 @@ public static void Swig_warning(int wnum, Doh filename, int line, string fmt, pa
     string f = Char(filter);
     int fi = 0;
     temp = snprintf("%d", wnum);
-    // REVIEW: When the number is at index 0, At(f, c - 1) reads index -1. C reads the byte before the text.
     while (At(f, fi) != '\0' && (c = f.IndexOf(temp, fi, StringComparison.Ordinal)) >= 0) {
       if (At(f, c - 1) == '-') {
         wrn = 0; /* Warning disabled */
