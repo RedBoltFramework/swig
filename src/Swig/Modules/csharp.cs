@@ -1301,6 +1301,13 @@ public class CSHARP : Language {
     return SWIG_OK;
   }
 
+  // C++ deletes the result of enumValue(), which can be the borrowed %csconstvalue string.
+  // That frees it, and the next "view" string of Swig_require gets its memory. -debug-top 4 shows this.
+  private void deleteEnumValue(Node n, String value) {
+    if (value == Getattr(n, "feature:cs:constvalue"))
+      Setattr(n, "feature:cs:constvalue", "enumvalueDeclaration");
+  }
+
   /* ----------------------------------------------------------------------
    * enumvalueDeclaration()
    * ---------------------------------------------------------------------- */
@@ -1417,7 +1424,7 @@ public class CSHARP : Language {
           if (Getattr(n, "enumvalue") != null) {
             String enum_value = enumValue(n);
             Printf(enum_code, "  %s static readonly %s %s = new %s(\"%s\", %s);\n", methodmods, return_type, symname, return_type, symname, enum_value);
-            Delete(enum_value);
+            deleteEnumValue(n, enum_value);
           } else {
             Printf(enum_code, "  %s static readonly %s %s = new %s(\"%s\");\n", methodmods, return_type, symname, return_type, symname);
           }
@@ -1432,7 +1439,7 @@ public class CSHARP : Language {
           string const_readonly = const_feature_flag ? "const" : "static readonly";
           String enum_value = enumValue(n);
           Printf(enum_code, "  %s %s %s %s = %s;\n", methodmods, const_readonly, return_type, symname, enum_value);
-          Delete(enum_value);
+          deleteEnumValue(n, enum_value);
         }
         Delete(return_type);
       }
