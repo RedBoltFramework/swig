@@ -3,11 +3,31 @@ global using static Swig.symbol_c;
 namespace Swig;
 
 public static partial class symbol_c {
+  private static Hash current;
+  private static Hash ccurrent;
+  private static Hash current_symtab;
+  private static Hash symtabs;
+  private static Hash global_scope;
   public static void Swig_symbol_print_tables(Symtab symtab) => throw new NotImplementedException("Swig_symbol_print_tables");
   public static void Swig_symbol_print_tables_summary() => throw new NotImplementedException("Swig_symbol_print_tables_summary");
   public static void Swig_symbol_print_symbols() => throw new NotImplementedException("Swig_symbol_print_symbols");
   public static void Swig_symbol_print_csymbols() => throw new NotImplementedException("Swig_symbol_print_csymbols");
-  public static void Swig_symbol_init() => throw new NotImplementedException("Swig_symbol_init");
+  public static void Swig_symbol_init() {
+    current = NewHash();
+    current_symtab = NewHash();
+    ccurrent = NewHash();
+    set_nodeType(current_symtab, "symboltable");
+    Setattr(current_symtab, "symtab", current);
+    Delete(current);
+    Setattr(current_symtab, "csymtab", ccurrent);
+    Delete(ccurrent);
+
+    /* Set the global scope */
+    symtabs = NewHash();
+    Setattr(symtabs, "", current_symtab);
+    Delete(current_symtab);
+    global_scope = current_symtab;
+  }
   public static void Swig_symbol_setscopename(Doh name) => throw new NotImplementedException("Swig_symbol_setscopename");
   public static String Swig_symbol_getscopename() => throw new NotImplementedException("Swig_symbol_getscopename");
   public static Symtab Swig_symbol_getscope(Doh name) => throw new NotImplementedException("Swig_symbol_getscope");

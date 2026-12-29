@@ -13,7 +13,9 @@ public static partial class cscanner_c {
   public static int scan_doxygen_comments;
   public static String scanner_ccode;
 
-  public static void Swig_cparse_cplusplus(int v) => throw new NotImplementedException("Swig_cparse_cplusplus");
+  public static void Swig_cparse_cplusplus(int v) {
+    cparse_cplusplus = v;
+  }
   public static void Swig_cparse_cplusplusout(int v) => throw new NotImplementedException("Swig_cparse_cplusplusout");
   public static void scanner_file(File f) => throw new NotImplementedException("scanner_file");
   public static void scanner_start_inline(String text, int line) => throw new NotImplementedException("scanner_start_inline");
