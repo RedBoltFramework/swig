@@ -3,3 +3,4 @@ ref/
 bin/
 obj/
 .claude/
+Lib/swigwarn.swg

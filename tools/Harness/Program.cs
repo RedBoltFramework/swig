@@ -11,14 +11,14 @@ const string SdkVersion = "10.0.403", RefVersion = "10.0.14";
 var root = Directory.GetCurrentDirectory();
 while (!File.Exists(Path.Combine(root, "tests/manifest.tsv")))
     root = Path.GetDirectoryName(root) ?? throw new Exception("tests/manifest.tsv not found");
-// ref/ is not in git, so a worktree uses the ref/build of a parent directory.
+// ref/ is not in git, so a worktree uses the ref/build of a parent directory. Only diff needs it.
 var home = root;
-while (!Directory.Exists(Path.Combine(home, "ref/build")))
-    home = Path.GetDirectoryName(home) ?? throw new Exception("ref/build not found");
+while (home is not null && !Directory.Exists(Path.Combine(home, "ref/build")))
+    home = Path.GetDirectoryName(home);
 
 var suite = root + "/Examples/test-suite";
 var csDir = suite + "/csharp";
-var overlay = root + "/ref/Lib-overlay";
+var lib = root + "/Lib";
 var boost = home + "/ref/boost/boost_1_90_0";
 
 var dotnetRoot = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "../../.."));
@@ -28,7 +28,7 @@ var refDir = Path.Combine(dotnetRoot, "packs/Microsoft.NETCore.App.Ref", RefVers
 
 var mode = args.Length > 0 ? args[0] : "";
 var stage = mode == "diff" && args.Length > 1 ? args[1] : "";
-string[]? swig = [home + "/ref/build/swig"], port = null;
+string[]? swig = null, port = null;
 int jobs = 16, timeout = 600;
 var names = new List<string>();
 for (var i = mode == "diff" ? 2 : 1; i < args.Length; i++)
@@ -56,6 +56,11 @@ if (mode != "e2e" && (mode != "diff" || stageArgs is null || port is null))
     return 2;
 }
 
+// The default swig is the port for e2e, and the reference for diff.
+swig ??= mode == "e2e" ? ["dotnet", root + "/src/Swig/bin/Release/net10.0/Swig.dll"]
+    : home is not null ? [home + "/ref/build/swig"] : throw new Exception("ref/build not found");
+if (!File.Exists(lib + "/swigwarn.swg")) { Console.Error.WriteLine("Lib/swigwarn.swg not found: build swig.slnx first"); return 2; }
+
 var tests = File.ReadLines(Path.Combine(root, "tests/manifest.tsv"))
     .Select(l => l.Replace("@UP@", root).Split('\t'))
     .Select(f => new Test(f[0], f[1], Words(f[2]), Words(f[3]), Words(f[4])))
@@ -64,7 +69,6 @@ var unknown = names.Except(tests.Select(t => t.Name)).ToList();
 if (unknown.Count > 0) { Console.Error.WriteLine("unknown test: " + string.Join(" ", unknown)); return 2; }
 if (names.Count > 0) tests = tests.Where(t => names.Contains(t.Name)).ToList();
 
-CreateOverlay();
 var work = Path.Combine(root, ".work");
 Directory.CreateDirectory(work);
 File.WriteAllText(Path.Combine(work, ".gitignore"), "*\n");
@@ -102,22 +106,6 @@ static string[] Words(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEn
 // The working directory changes for each test, so make file arguments absolute.
 static string[] Command(string s) => Words(s).Select(w => File.Exists(w) ? Path.GetFullPath(w) : w).ToArray();
 
-// shortcut: an existing overlay stays; delete ref/Lib-overlay after a change in Lib/.
-void CreateOverlay()
-{
-    if (Directory.Exists(overlay)) return;
-    var tmp = overlay + "." + Environment.ProcessId;
-    foreach (var f in Directory.EnumerateFiles(root + "/Lib", "*", SearchOption.AllDirectories))
-    {
-        var to = Path.Combine(tmp, Path.GetRelativePath(root + "/Lib", f));
-        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        File.Copy(f, to);
-    }
-    File.Copy(home + "/ref/build/swigwarn.swg", Path.Combine(tmp, "swigwarn.swg"), true);
-    try { Directory.Move(tmp, overlay); }
-    catch (IOException) when (Directory.Exists(overlay)) { } // another run created it first
-}
-
 // Modules of a test: the names in the .list file for a multi-module test.
 string[] Modules(Test t) => t.Kind == "multicpptest"
     ? File.ReadAllText($"{suite}/{t.Name}.list").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
@@ -142,7 +130,7 @@ static string Fresh(params string[] parts)
 async Task<(int Code, byte[] Out, byte[] Err)> Exec(string cwd, string[] cmd, CancellationToken ct, string? libPath = null)
 {
     var psi = new ProcessStartInfo(cmd[0], cmd[1..]) { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true };
-    psi.Environment["SWIG_LIB"] = overlay;
+    psi.Environment["SWIG_LIB"] = lib;
     if (libPath is not null) psi.Environment["LD_LIBRARY_PATH"] = libPath;
     using var p = Process.Start(psi)!;
     var o = new MemoryStream();

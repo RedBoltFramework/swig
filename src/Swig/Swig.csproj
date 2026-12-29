@@ -7,4 +7,12 @@
   <ItemGroup>
     <InternalsVisibleTo Include="parser_fixture" />
   </ItemGroup>
+  <!-- Lib/swigwarn.swg from swigwarn.h, with the replacement of the upstream CMakeLists.txt. %25 is a literal %. -->
+  <Target Name="SwigWarn" BeforeTargets="BeforeBuild" Inputs="Swig/swigwarn.h" Outputs="../../Lib/swigwarn.swg">
+    <PropertyGroup>
+      <_SwigWarn>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Swig/swigwarn.h').TrimEnd())</_SwigWarn>
+      <_SwigWarn>$([System.Text.RegularExpressions.Regex]::Replace($(_SwigWarn), '#define WARN([^ \t]*)[ \t]*([0-9]+)', '%25define SWIGWARN$1 $2 %25enddef'))</_SwigWarn>
+    </PropertyGroup>
+    <WriteLinesToFile File="../../Lib/swigwarn.swg" Lines="$([MSBuild]::Escape($(_SwigWarn)))" Overwrite="true" />
+  </Target>
 </Project>
