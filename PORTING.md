@@ -22,13 +22,14 @@ These rules are Contract 1. All increments obey them.
 | `Source/X/name.c` | `src/Swig/X/name.cs` | `public static partial class name_c` |
 | `Source/X/name.cxx` | `src/Swig/X/name.cs` | `public static partial class name_cxx` |
 | `Source/CParse/parser.y` | `src/Swig/CParse/parser.cs` | `public static partial class parser_y` |
+| `Source/CParse/parser.y`, the rules | `src/Swig/CParse/parser.y`, which generates `Parser.g.cs` | `parser_y` |
 | Header `name.h` | `src/Swig/X/name_h.cs` | `public static class name_h` |
 | `Source/Include/name.h` | `src/Swig/Swig/name_h.cs` | `public static class name_h` |
 
 - A header class holds the macros and the constants, for example `swig_h`, `doh_h`, `swigwarn_h`, `cparse_h`.
 - A function belongs to the class of its `.c` file, not to the class of the header.
 - A header type that has a `.c` file is in the C# file of that `.c` file, for example `Wrapper` in `wrapfunc.cs`.
-- `parser_h` has no global import, because its tokens have short names. Only `parser.cs` and `cscanner.cs` import it.
+- `parser_h` has no global import, because its tokens have short names. Only `parser.cs`, `cscanner.cs`, `ParserDriver.cs` and `Parser.g.cs` import it.
 - `libc_h` in `DOH/libc.cs` holds the C library functions.
 
 Each file imports its own class for the full project. The first line of the file is, for example:
@@ -157,6 +158,50 @@ Do not compare the result with 0 or null as C does. Index 0 is a match.
 - `format_arg` in `libc.cs` does all C number formats. Do not use a .NET format string.
 - `Printv` stops at the first null argument. Keep `NIL` at the end.
 - `Printf(f, "%s", null)` with a literal `null` gives a null array. It counts as one null argument.
+
+## Parser
+
+- `src/Swig/CParse/parser.y` holds the upstream declarations and rules with C# actions. Do not change a rule or a declaration.
+- `%union` keeps its C text, but nothing uses it. `YYSTYPE` in `parser_h.cs` is the C# type.
+- `Parser.g.cs` holds the tokens, the tables and the actions. Do not edit it. Commit it together with `parser.y`.
+- `ParserDriver.cs` is the port of `yyparse`. `parser.cs` holds the prologue and the epilogue of the upstream file.
+
+Generate `Parser.g.cs` again after each change of `parser.y`. The version of bison must be 3.8.2:
+
+```sh
+bison -Wall -Wno-midrule-values -Werror --no-lines -o /tmp/parser.tab.c src/Swig/CParse/parser.y
+dotnet run --project tools/BisonToCs -- /tmp/parser.tab.c src/Swig/CParse/Parser.g.cs
+```
+
+After a merge conflict in `Parser.g.cs`, merge `parser.y` and generate `Parser.g.cs` again.
+
+To write an action, find the stub `throw new NotImplementedException("parser.y:<line>")`.
+The line is the start of the C action in the upstream file. Replace the text between the braces with the C# code.
+The stub of a typed mid-rule action also has `$$ = default;`. Replace that too, but set `$$` in the new action.
+When there are no stubs, remove `-Wno-midrule-values` from the command.
+
+| In the action | Meaning | In `Parser.g.cs` |
+|---|---|---|
+| `$$` | The result | `yyval.<tag>` |
+| `$1`, `$2` | A value by position | `yyvs[yyvsp + (N)].<tag>` |
+| `$parms`, `$in` for `interface[in]` | A value by name | `yyvs[yyvsp + (N)].<tag>` |
+| `$$.last`, `$declarator.id` | A field of a struct value | `yyval.<tag>.last` |
+| `ref $$`, `ref $declarator` | The C text `&$$`, `&$declarator` | `ref yyval.<tag>` |
+
+- Keep the names that the C action uses. The tag comes from `%token` and `%type`.
+- Keep `<tag>` before the `{` and `[name]` after the `}` of a mid-rule action.
+- Each action is one method. Thus `return;` ends the action, and a local variable is visible only in that action.
+- For `yyclearin;` write `yyclearin();`. `yychar`, `yylval` and `yynerrs` are static fields. Compare `yychar` with a token name.
+- There is no `YYERROR`, `YYABORT`, `YYACCEPT` or `yyerrok`, because no upstream action uses them.
+- Do not write `$"..."`, `@"..."`, `"""` or `@name` in an action. Bison reads `$` and `@` outside of a string as a reference. Use `NewStringf`.
+- `$` in an ordinary string is safe, for example `"$file"`.
+- Do not start a parse in an action. The parser is not reentrant, as in C.
+- `yyval` starts as a copy of `$1`, as in C. In an empty rule it is an old stack slot. Set all of `$$` before you read a field of it.
+- In C, the members of the union share storage. If a path does not set `$$`, C gives it the bytes of `$1`. Set `$$` by hand there.
+- A rule without an action copies `$1`. If the tags are different, bison reports a type clash. No upstream rule has this problem.
+
+`dotnet run --project tools/reffix/parser_fixture -- tools/reffix/parser_fixture` compares the reductions with a trace of the C tables.
+It does not run the actions.
 
 ## Not ported
 

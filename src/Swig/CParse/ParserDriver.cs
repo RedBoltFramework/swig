@@ -1,0 +1,145 @@
+using static Swig.parser_h;
+
+namespace Swig;
+
+// The port of yyparse from the bison skeleton yacc.c. Parser.g.cs holds the tables and the actions.
+public static partial class parser_y {
+  public static int yychar;
+  public static YYSTYPE yylval;
+  public static int yynerrs;
+
+  // yyparse is not reentrant: the parses share this stack. No action starts a parse.
+  // yyparse does not clear the popped slots, because an empty rule reads such a slot.
+  private static readonly YYSTYPE[] yyvs = new YYSTYPE[YYMAXDEPTH];
+  private static int yyvsp;
+  internal static YYSTYPE yyval;
+
+  internal static void yyclearin() => yychar = YYEMPTY;
+
+  public static int yyparse() => yyparse(yylex, yyreduce);
+
+  // The test gives its own scanner and actions.
+  internal static int yyparse(Func<int> yylex, Action<int> yyaction) {
+    int yystate = 0;
+    int yyerrstatus = 0;
+    int[] yyss = new int[YYMAXDEPTH];
+    int yyssp = 0;
+    int yyn;
+    int yytoken;
+    int yylen;
+
+    Array.Clear(yyvs);   // Thus a parse does not depend on the values of the parse before it.
+    yyvsp = 0;
+    yychar = YYEMPTY;
+    goto yysetstate;
+
+  yynewstate:
+    yyssp++;
+
+  yysetstate:
+    yyss[yyssp] = yystate;
+    if (YYMAXDEPTH - 1 <= yyssp) {
+      yyerror("memory exhausted");
+      return 2;
+    }
+    if (yystate == YYFINAL)
+      return 0;
+
+    yyn = yypact[yystate];
+    if (yypact_value_is_default(yyn))
+      goto yydefault;
+
+    if (yychar == YYEMPTY)
+      yychar = yylex();
+
+    if (yychar <= END) {
+      yychar = END;
+      yytoken = END;
+    } else if (yychar == YYerror) {
+      yychar = YYUNDEF;
+      goto yyerrlab1;
+    } else {
+      yytoken = yychar;
+    }
+
+    yyn += yytoken;
+    if (yyn < 0 || YYLAST < yyn || yycheck[yyn] != yytoken)
+      goto yydefault;
+    yyn = yytable[yyn];
+    if (yyn <= 0) {
+      if (yytable_value_is_error(yyn))
+        goto yyerrlab;
+      yyn = -yyn;
+      goto yyreduce;
+    }
+
+    if (yyerrstatus != 0)
+      yyerrstatus--;
+
+    yystate = yyn;
+    yyvs[++yyvsp] = yylval;
+    yychar = YYEMPTY;
+    goto yynewstate;
+
+  yydefault:
+    yyn = yydefact[yystate];
+    if (yyn == 0)
+      goto yyerrlab;
+
+  yyreduce:
+    yylen = yyr2[yyn];
+    yyval = yyvs[yyvsp + 1 - yylen];
+    yyaction(yyn);
+
+    yyvsp -= yylen;
+    yyssp -= yylen;
+    yyvs[++yyvsp] = yyval;
+
+    {
+      int yylhs = yyr1[yyn] - YYNTOKENS;
+      int yyi = yypgoto[yylhs] + yyss[yyssp];
+      yystate = 0 <= yyi && yyi <= YYLAST && yycheck[yyi] == yyss[yyssp] ? yytable[yyi] : yydefgoto[yylhs];
+    }
+    goto yynewstate;
+
+  yyerrlab:
+    if (yyerrstatus == 0) {
+      ++yynerrs;
+      yyerror("syntax error");
+    }
+
+    if (yyerrstatus == 3) {
+      // The parser did not use the lookahead token after an error, thus discard it.
+      if (yychar <= END) {
+        if (yychar == END)
+          return 1;
+      } else {
+        yychar = YYEMPTY;
+      }
+    }
+
+  yyerrlab1:
+    yyerrstatus = 3;
+
+    for (;;) {
+      yyn = yypact[yystate];
+      if (!yypact_value_is_default(yyn)) {
+        yyn += YYerror;
+        if (0 <= yyn && yyn <= YYLAST && yycheck[yyn] == YYerror) {
+          yyn = yytable[yyn];
+          if (0 < yyn)
+            break;
+        }
+      }
+      if (yyssp == 0)
+        return 1;
+      yyvsp--;
+      yyssp--;
+      yystate = yyss[yyssp];
+    }
+
+    yyvs[++yyvsp] = yylval;
+    yystate = yyn;
+    goto yynewstate;
+  }
+}
