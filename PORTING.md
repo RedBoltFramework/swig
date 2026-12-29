@@ -176,3 +176,7 @@ Do not compare the result with 0 or null as C does. Index 0 is a match.
 - The repository contains no C code. The C fixtures and their scripts are in `ref/reffix`, which git ignores.
 - `ref/reffix/run_doh_fixture.sh <checkout>` compares the DOH port with the C code (gate G0).
 - `ref/reffix/doh_fixture.c` and `tools/reffix/doh_fixture/doh_fixture.cs` have the same content. Change both files together.
+
+## Assert
+
+C `assert` is `System.Diagnostics.Trace.Assert`, so it stays active in release builds. Do not use `Debug.Assert`.
