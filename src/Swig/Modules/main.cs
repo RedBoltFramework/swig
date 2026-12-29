@@ -23,7 +23,10 @@ internal static class Program {
 
   private static int Main(string[] args) {
     int status = 1;
-    Thread thread = new Thread(() => status = run(args), STACK_SIZE);
+    Thread thread = new Thread(() => {
+      // An unhandled exception does not raise ProcessExit, thus flush here to keep the output.
+      try { status = run(args); } catch { fflush(null); throw; }
+    }, STACK_SIZE);
     thread.Start();
     thread.Join();
     return status;
