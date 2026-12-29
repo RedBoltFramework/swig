@@ -3883,7 +3883,7 @@ public class CSHARP : Language {
         Delete(newdir_error);
         Exit(EXIT_FAILURE);
       }
-      Printv(output_directory, nspace_subdirectory, SWIG_FILE_DELIMITER, 0);
+      Printv(output_directory, nspace_subdirectory, SWIG_FILE_DELIMITER, NIL);
       Delete(nspace_subdirectory);
     }
     return output_directory;
