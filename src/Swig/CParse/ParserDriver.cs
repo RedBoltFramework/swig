@@ -8,10 +8,12 @@ public static partial class parser_y {
   public static YYSTYPE yylval;
   public static int yynerrs;
 
-  // yyparse is not reentrant: the parses share this stack. No action starts a parse.
+  // yyparse is not reentrant: the parses share the stacks. No action starts a parse.
   // yyparse does not clear the popped slots, because an empty rule reads such a slot.
   private static readonly YYSTYPE[] yyvs = new YYSTYPE[YYMAXDEPTH];
   private static int yyvsp;
+  private static readonly int[] yyss = new int[YYMAXDEPTH];
+  private static int yyhigh;   // The highest used slot of the two stacks, for all parses.
   internal static YYSTYPE yyval;
 
   internal static void yyclearin() => yychar = YYEMPTY;
@@ -22,13 +24,12 @@ public static partial class parser_y {
   internal static int yyparse(Func<int> yylex, Action<int> yyaction) {
     int yystate = 0;
     int yyerrstatus = 0;
-    int[] yyss = new int[YYMAXDEPTH];
     int yyssp = 0;
     int yyn;
     int yytoken;
     int yylen;
 
-    Array.Clear(yyvs);   // Thus a parse does not depend on the values of the parse before it.
+    Array.Clear(yyvs, 0, yyhigh + 1);   // Thus a parse does not depend on the values of the parse before it.
     yyvsp = 0;
     yychar = YYEMPTY;
     goto yysetstate;
@@ -38,6 +39,7 @@ public static partial class parser_y {
 
   yysetstate:
     yyss[yyssp] = yystate;
+    yyhigh = Math.Max(yyhigh, yyssp);
     if (YYMAXDEPTH - 1 <= yyssp) {
       yyerror("memory exhausted");
       return 2;
