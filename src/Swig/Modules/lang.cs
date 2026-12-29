@@ -71,7 +71,8 @@ public class Language : Dispatcher {
   }
   public override int emit_one(Node n) => throw new NotImplementedException("Language::emit_one");
   public String directorClassName(Node n) => throw new NotImplementedException("Language::directorClassName");
-  public virtual void main(int argc, string[] argv) => throw new NotImplementedException("Language::main");
+  public virtual void main(int argc, string[] argv) {
+  }
   public override int top(Node n) => throw new NotImplementedException("Language::top");
   public override int applyDirective(Node n) => throw new NotImplementedException("Language::applyDirective");
   public override int clearDirective(Node n) => throw new NotImplementedException("Language::clearDirective");
