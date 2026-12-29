@@ -14,7 +14,7 @@ These rules are Contract 1. All increments obey them.
 
 ## Layout
 
-- There is one project (`src/Swig`) and one namespace (`Swig`).
+- There is one project for the port (`src/Swig`) and one namespace (`Swig`). `tools/reffix` holds the test projects.
 - The directories are `DOH`, `Swig`, `Preprocessor`, `CParse`, `Modules` and `Doxygen`.
 
 | C/C++ source | C# file | Class for the free functions |
@@ -108,6 +108,8 @@ There is no `Malloc`, `Realloc`, `Calloc` or `Free`. Use `new`, and remove the `
 - Give `StringComparison.Ordinal` to `IndexOf(string)`, `StartsWith(string)` and `EndsWith(string)`. A `char` argument is always ordinal.
 - `Char(x)` returns a snapshot of the text. Do not use a snapshot after a change of its `DohString`. Call `Char(x)` again.
 - C code that writes through `Char(x)` needs a new DOH operation or a `char[]`. A snapshot is read-only.
+- `Main` and each .NET call for a path use UTF-16. `from_os` changes such text to the Latin-1 form, and `to_os` changes it back.
+- `NewFile`, `getenv` and `remove` do this conversion. Do it by hand for the program arguments and for `System.IO`.
 - A C# string has no terminating NUL. Use `At(s, i)` where C can read the NUL. `At` returns `'\0'` at the end and after it.
 - `Char(x) + n` becomes `Char(x).Substring(n)`.
 - For a loop over a `DohString`, take one snapshot before the loop, or use `At(x, i)`.
@@ -132,12 +134,21 @@ Do not compare the result with 0 or null as C does. Index 0 is a match.
 
 - `Printf`, `NewStringf` and `snprintf` accept `Doh`, `string`, `char`, `bool`, integers and `double`.
 - A `bool` prints as 0 or 1 with `%d`.
+- A `char` has a sign in a number format, as in C. Use `(byte)c` for the C cast `(unsigned char)c`.
 - `%s` with null prints an empty text. `%s` stops at a NUL, as C does.
 - `format_arg` in `libc.cs` does all C number formats. Do not use a .NET format string.
 - `Printv` stops at the first null argument. Keep `NIL` at the end.
-- `Printf(f, "%s", null)` with a literal `null` gives a null array. Use a typed null or `NIL`.
+- `Printf(f, "%s", null)` with a literal `null` gives a null array. It counts as one null argument.
 
 ## Entry point
 
 - `Main` runs the program on a thread with a stack of 256 MB.
+- The exit of the process flushes `stdout` and the open files, with or without `Exit`.
+- The reference `swig` has no asserts (`NDEBUG`). Do not port an `assert` that can fail in normal use.
 - `Swig -selfcheck` tests the reference equality of `Doh`.
+
+## Reference fixtures
+
+- The repository contains no C code. The C fixtures and their scripts are in `ref/reffix`, which git ignores.
+- `ref/reffix/run_doh_fixture.sh <checkout>` compares the DOH port with the C code (gate G0).
+- `ref/reffix/doh_fixture.c` and `tools/reffix/doh_fixture/doh_fixture.cs` have the same content. Change both files together.
