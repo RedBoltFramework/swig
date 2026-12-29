@@ -64,7 +64,7 @@ public partial class Language : Dispatcher {
     return Getattr(symtabs, scope != null ? scope : new DohString(""));
   }
   public void directorLanguage(int val = 1) {
-    director_language = val;
+    lang_cxx.director_language = val;
   }
   protected void allow_overloading(int val = 1) {
     overloading = val;
@@ -84,7 +84,6 @@ public partial class Language : Dispatcher {
   private int overloading;
   private int multiinput;
   private int cplus_runtime;
-  private static int director_language;
   private static Language this_;
 }
 
