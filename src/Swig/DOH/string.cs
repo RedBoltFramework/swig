@@ -1,5 +1,7 @@
 global using static Swig.string_c;
 
+using System.Runtime.CompilerServices;
+
 namespace Swig;
 
 public sealed class DohString : Doh {
@@ -12,7 +14,10 @@ public sealed class DohString : Doh {
   // Null until the first change: `snapshot` then holds the text. Read through `text`.
   public char[] str;
 
-  internal ReadOnlySpan<char> text => str != null ? str.AsSpan(0, len) : snapshot;
+  internal ReadOnlySpan<char> text {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    get => str != null ? str.AsSpan(0, len) : snapshot;
+  }
 
   // The string that Char returns. Each change of the text sets it to null.
   public string snapshot;
@@ -559,7 +564,7 @@ public static partial class string_c {
   public static Doh NewStringEmpty() => new DohString("");
 
   // All characters of `s`, without a string or a DohString for the source.
-  public static Doh NewStringSpan(ReadOnlySpan<char> s) => new DohString(s);
+  public static Doh NewStringSpan(ReadOnlySpan<char> s) => DohString.share(new string(s));
 
   public static Doh NewStringWithSize(Doh c, int len) {
     if (c == null)
