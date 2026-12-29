@@ -190,10 +190,10 @@ public class CSHARP : Language {
           scan_doxygen_comments = 1;
           Swig_mark_arg(i);
         } else if (strcmp(argv[i], "-debug-doxygen-translator") == 0) {
-          doxygen_translator_flags |= DoxygenTranslator.debug_translator; // REVIEW: DoxygenTranslator flag names are assumed to be static members of a class of that name.
+          doxygen_translator_flags |= DoxygenTranslator.debug_translator;
           Swig_mark_arg(i);
         } else if (strcmp(argv[i], "-debug-doxygen-parser") == 0) {
-          doxygen_translator_flags |= DoxygenTranslator.debug_parser; // REVIEW: DoxygenTranslator flag names are assumed to be static members of a class of that name.
+          doxygen_translator_flags |= DoxygenTranslator.debug_parser;
           Swig_mark_arg(i);
         } else if (strcmp(argv[i], "-help") == 0) {
           Printf(stdout, "%s", usage);
@@ -1384,14 +1384,14 @@ public class CSHARP : Language {
 
         // Translate documentation comments
         if (have_docstring(n)) {
-          String ds = docstring(n, tab2); // REVIEW: tab2 is assumed to be a string constant. Check its type in the port.
+          String ds = docstring(n, tab2);
           Printv(enum_code, ds, NIL);
           Delete(ds);
         }
         Printf(enum_code, "  %s", symname);
 
         // Check for the %csconstvalue feature
-        String constvalue = Getattr(n, "feature:cs:constvalue"); // REVIEW: renamed from 'value' in C#, which cannot shadow the outer local 'value'.
+        String constvalue = Getattr(n, "feature:cs:constvalue");
 
         // Note that the enum value must be a true constant and cannot be set from a PINVOKE call, thus no support for %csconst(0)
         constvalue = constvalue != null ? constvalue : Getattr(n, "enumvalue");
@@ -1415,7 +1415,7 @@ public class CSHARP : Language {
         if ((enum_feature == EnumFeature.TypesafeEnum) && parent_name != null && !unnamedinstance) {
           // Wrap (non-anonymous) enum using the typesafe enum pattern
           if (Getattr(n, "enumvalue") != null) {
-            String enum_value = enumValue(n); // REVIEW: renamed from 'value' in C#, which cannot shadow the outer local 'value'.
+            String enum_value = enumValue(n);
             Printf(enum_code, "  %s static readonly %s %s = new %s(\"%s\", %s);\n", methodmods, return_type, symname, return_type, symname, enum_value);
             Delete(enum_value);
           } else {
@@ -1430,7 +1430,7 @@ public class CSHARP : Language {
           bool const_feature_flag = GetFlag(n, "feature:cs:const");
 
           string const_readonly = const_feature_flag ? "const" : "static readonly";
-          String enum_value = enumValue(n); // REVIEW: renamed from 'value' in C#, which cannot shadow the outer local 'value'.
+          String enum_value = enumValue(n);
           Printf(enum_code, "  %s %s %s %s = %s;\n", methodmods, const_readonly, return_type, symname, enum_value);
           Delete(enum_value);
         }
@@ -1561,7 +1561,7 @@ public class CSHARP : Language {
 
     // Translate documentation comments
     if (have_docstring(n)) {
-      String ds = docstring(n, tab2); // REVIEW: tab2 is assumed to be a string constant. Check its type in the port.
+      String ds = docstring(n, tab2);
       Printv(constants_code, ds, NIL);
       Delete(ds);
     }
@@ -1819,7 +1819,7 @@ public class CSHARP : Language {
                "    return jarg1 ? new ",
                bsmartnamestr,
                "(*jarg1) : 0;\n" +
-               "}\n" +
+               "}\n",
                "\n",
                NIL);
 
@@ -1841,7 +1841,7 @@ public class CSHARP : Language {
              "    return (",
              baseclassname,
              " *)jarg1;\n" +
-             "}\n" +
+             "}\n",
              "\n",
              NIL);
 
@@ -2049,7 +2049,7 @@ public class CSHARP : Language {
 
       int i;
       for (i = first_class_dmethod; i < curr_class_dmethod; ++i) {
-        Doh udata = Getitem(dmethods_seq, i);  // REVIEW: UpcallData is not ported, use Doh
+        Doh udata = Getitem(dmethods_seq, i);
         String method = Getattr(udata, "method");
         String methid = Getattr(udata, "class_methodidx");
         String overname = Getattr(udata, "overname");
@@ -2059,7 +2059,7 @@ public class CSHARP : Language {
       String director_connect_method_name = Swig_name_member(getNSpace(), getClassPrefix(), "director_connect");
       Printf(proxy_class_code, "    %s.%s(swigCPtr", imclass_name, director_connect_method_name);
       for (i = first_class_dmethod; i < curr_class_dmethod; ++i) {
-        Doh udata = Getitem(dmethods_seq, i);  // REVIEW: UpcallData is not ported, use Doh
+        Doh udata = Getitem(dmethods_seq, i);
         String methid = Getattr(udata, "class_methodidx");
         Printf(proxy_class_code, ", swigDelegate%s", methid);
       }
@@ -2264,12 +2264,12 @@ public class CSHARP : Language {
         full_imclass_name = NewStringf("%s", imclass_name);
         if (Cmp(proxy_class_name, imclass_name) == 0) {
           Printf(stderr, "Class name cannot be equal to intermediary class name: %s\n", proxy_class_name);
-          Exit(EXIT_FAILURE);  // REVIEW: EXIT_FAILURE is not ported, check the constant
+          Exit(EXIT_FAILURE);
         }
 
         if (Cmp(proxy_class_name, module_class_name) == 0) {
           Printf(stderr, "Class name cannot be equal to module class name: %s\n", proxy_class_name);
-          Exit(EXIT_FAILURE);  // REVIEW: EXIT_FAILURE is not ported, check the constant
+          Exit(EXIT_FAILURE);
         }
       } else {
         if (namespce != null) {
@@ -2297,7 +2297,7 @@ public class CSHARP : Language {
         interface_class_code = NewString("");
         String output_directory = outputDirectory(nspace);
         f_interface = getOutputFile(output_directory, interface_name);
-        emitInterfaceDeclaration(n, interface_name, interface_class_code);  // REVIEW: C passes a String as File
+        emitInterfaceDeclaration(n, interface_name, interface_class_code);
         Delete(output_directory);
       }
     }
@@ -2727,7 +2727,7 @@ public class CSHARP : Language {
         Replaceall(imcall, "$imfuncname", intermediary_function_name);
         String excode = NewString("");
         Node directorNode = Getattr(n, "directorNode");
-        Doh udata = directorNode != null ? Getattr(directorNode, "upcalldata") : null;  // REVIEW: UpcallData is not ported, use Doh
+        Doh udata = directorNode != null ? Getattr(directorNode, "upcalldata") : null;
         if (udata != null) {
           String methid = Getattr(udata, "class_methodidx");
 
@@ -2758,7 +2758,7 @@ public class CSHARP : Language {
         // Get the C# variable type - obtained differently depending on whether a setter is required.
         String variable_type = return_type;
         if (setter_flag) {
-          System.Diagnostics.Debug.Assert(last_parm != null);  // REVIEW: C assert, check the project mapping (last parameter is the only parameter for properties)
+          System.Diagnostics.Trace.Assert(last_parm != null);
           /* Get variable type - ensure the variable name is fully resolved during typemap lookup via the symbol table set in NewParmNode */
           SwigType cvariable_type = Getattr(last_parm, "type");
           Parm variable_parm = NewParmNode(cvariable_type, n);
@@ -2772,10 +2772,10 @@ public class CSHARP : Language {
             Swig_warning(WARN_CSHARP_TYPEMAP_CSOUT_UNDEF, input_file, line_number, "No cstype typemap defined for %s\n", SwigType_str(cvariable_type, null));
           }
         }
-        csattributes = Getattr(n, "feature:cs:attributes");  // REVIEW: C declares a new local here, same name as the outer one
+        csattributes = Getattr(n, "feature:cs:attributes");
         if (csattributes != null)
           Printf(proxy_class_code, "  %s\n", csattributes);
-        methodmods = Getattr(n, "feature:cs:methodmodifiers");  // REVIEW: C declares a new local here, same name as the outer one
+        methodmods = Getattr(n, "feature:cs:methodmodifiers");
         if (methodmods == null)
           methodmods = (is_public(n) ? public_string : protected_string);
 
@@ -2791,7 +2791,7 @@ public class CSHARP : Language {
 
       if (setter_flag) {
         // Setter method
-        System.Diagnostics.Debug.Assert(last_parm != null);  // REVIEW: C assert, check the project mapping (last parameter is the only parameter for properties)
+        System.Diagnostics.Trace.Assert(last_parm != null);
         SwigType cvariable_type = Getattr(last_parm, "type");
         Parm variable_parm = NewParmNode(cvariable_type, n);
         if ((tm = Swig_typemap_lookup("csvarin", variable_parm, "", null)) != null) {
@@ -3375,10 +3375,10 @@ public class CSHARP : Language {
             Swig_warning(WARN_CSHARP_TYPEMAP_CSOUT_UNDEF, input_file, line_number, "No csvarin typemap defined for %s\n", SwigType_str(pt, null));
           }
         }
-        csattributes = Getattr(n, "feature:cs:attributes");  // REVIEW: C declares a new local here, same name as the outer one
+        csattributes = Getattr(n, "feature:cs:attributes");
         if (csattributes != null)
           Printf(module_class_code, "  %s\n", csattributes);
-        methodmods = Getattr(n, "feature:cs:methodmodifiers");  // REVIEW: C declares a new local here, same name as the outer one
+        methodmods = Getattr(n, "feature:cs:methodmodifiers");
         if (methodmods == null)
           methodmods = (is_public(n) ? public_string : protected_string);
         Printf(module_class_code, "  %s static %s %s {", methodmods, variable_type, variable_name);
@@ -4610,10 +4610,10 @@ public class CSHARP : Language {
    * ------------------------------------------------------------ */
 
   public override int classDirectorInit(Node n) {
-    Delete(none_comparison);  // REVIEW: none_comparison is not a field in the skeleton.
+    Delete(none_comparison);
     none_comparison = NewString("");  // not used
 
-    Delete(director_ctor_code);  // REVIEW: director_ctor_code is not a field in the skeleton.
+    Delete(director_ctor_code);
     director_ctor_code = NewString("$director_new");
 
     directorDeclaration(n);
@@ -4800,7 +4800,7 @@ public class CSHARP : Language {
         || (doxygen && doxygenTranslator->hasDocumentation(n))
         );
     */
-    return doxygen && doxygenTranslator.hasDocumentation(n);  // REVIEW: doxygenTranslator is not a field in the skeleton.
+    return doxygen && doxygenTranslator.hasDocumentation(n);
   }
 
   /* ------------------------------------------------------------
