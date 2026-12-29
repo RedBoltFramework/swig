@@ -8,6 +8,7 @@ public sealed class DohString : Doh {
   public int len;
   public int hashkey = -1;
   public int sp;
+  // The length of the array is more than `len`, and `str[len]` is NUL.
   public char[] str;
 
   // The string that Char returns. Each change of the text sets it to null.
@@ -15,52 +16,521 @@ public sealed class DohString : Doh {
 
   // `s` stops at the first NUL, as a C string does.
   public DohString(string s) {
-    int nul = s.IndexOf('\0');
-    snapshot = nul < 0 ? s : s.Substring(0, nul);
-    str = snapshot.ToCharArray();
-    len = str.Length;
+    snapshot = cstr(s);
+    len = sp = snapshot.Length;
+    str = new char[len + 1];
+    snapshot.CopyTo(str);
+  }
+
+  // Copies all characters, also NUL.
+  internal DohString(ReadOnlySpan<char> s) {
+    len = sp = s.Length;
+    str = new char[len + 1];
+    s.CopyTo(str);
   }
 
   public override string objname => "String";
 
-  public override Doh doh_copy() => throw new NotImplementedException("CopyString");
-  public override void doh_clear() => throw new NotImplementedException("String_clear");
-  public override Doh doh_str() => throw new NotImplementedException("String_str");
-  public override object doh_data() => throw new NotImplementedException("String_data");
-  public override int doh_dump(Doh @out) => throw new NotImplementedException("String_dump");
-  public override int doh_len() => throw new NotImplementedException("String_len");
-  public override int doh_hashval() => throw new NotImplementedException("String_hash");
-  public override int doh_cmp(Doh obj2) => throw new NotImplementedException("String_cmp");
-  public override bool doh_equal(Doh obj2) => throw new NotImplementedException("String_equal");
-  public override void doh_setfile(Doh file) => throw new NotImplementedException("String_setfile");
-  public override Doh doh_getfile() => throw new NotImplementedException("String_getfile");
-  public override void doh_setline(int line) => throw new NotImplementedException("String_setline");
-  public override int doh_getline() => throw new NotImplementedException("String_getline");
-  public override int doh_delitem(int index) => throw new NotImplementedException("String_delitem");
-  public override int doh_insitem(int index, Doh value) => throw new NotImplementedException("String_insert");
-  public override int doh_delslice(int sindex, int eindex) => throw new NotImplementedException("String_delslice");
-  public override int doh_read(Span<char> buffer) => throw new NotImplementedException("String_read");
-  public override int doh_write(ReadOnlySpan<char> buffer) => throw new NotImplementedException("String_write");
-  public override int doh_putc(int ch) => throw new NotImplementedException("String_putc");
-  public override int doh_getc() => throw new NotImplementedException("String_getc");
-  public override int doh_ungetc(int ch) => throw new NotImplementedException("String_ungetc");
-  public override int doh_seek(long offset, int whence) => throw new NotImplementedException("String_seek");
-  public override long doh_tell() => throw new NotImplementedException("String_tell");
-  public override int doh_replace(Doh token, Doh rep, int flags) => throw new NotImplementedException("String_replace");
-  public override void doh_chop() => throw new NotImplementedException("String_chop");
+  // Each function that changes the text calls this.
+  private void changed() {
+    hashkey = -1;
+    snapshot = null;
+  }
+
+  // Makes sure that the array holds `length` characters and the NUL.
+  private void reserve(int length) {
+    if (length >= str.Length)
+      Array.Resize(ref str, Math.Max(2 * str.Length, length + 1));
+  }
+
+  private static int count_newlines(ReadOnlySpan<char> s) => s.Count('\n');
+
+  public override Doh doh_copy() =>
+    new DohString(str.AsSpan(0, len)) { hashkey = hashkey, sp = sp, line = line, file = file, snapshot = snapshot };
+
+  public override void doh_clear() {
+    changed();
+    len = 0;
+    str[0] = '\0';
+    sp = 0;
+  }
+
+  public override Doh doh_str() => new DohString((string)doh_data());
+  public override object doh_data() => snapshot ??= new string(str, 0, len);
+  public override int doh_dump(Doh @out) {
+    int nsent = 0;
+    while (nsent < len) {
+      int ret = Write(@out, str.AsSpan(nsent), len - nsent);
+      if (ret < 0)
+        return ret;
+      nsent += ret;
+    }
+    return nsent;
+  }
+
+  public override int doh_len() => len;
+
+  // The C type `char` has a sign on the reference platform.
+  public override int doh_hashval() {
+    if (hashkey < 0) {
+      uint h = 0;
+      foreach (char c in str.AsSpan(0, Math.Min(len, 50)))
+        h = h * 33 + (uint)(sbyte)c;
+      hashkey = (int)(h & 0x7fffffff);
+    }
+    return hashkey;
+  }
+
+  public override int doh_cmp(Doh obj2) {
+    DohString s2 = (DohString)obj2;
+    int i = str.AsSpan(0, len).CommonPrefixLength(s2.str.AsSpan(0, s2.len));
+    if (i < len && i < s2.len)
+      return (sbyte)str[i] < (sbyte)s2.str[i] ? -1 : 1;
+    return len.CompareTo(s2.len);
+  }
+
+  public override bool doh_equal(Doh obj2) {
+    DohString s2 = (DohString)obj2;
+    return str.AsSpan(0, len).SequenceEqual(s2.str.AsSpan(0, s2.len));
+  }
+
+  // C makes an empty string from a null file name.
+  public override void doh_setfile(Doh file) => this.file = file ?? NewString((string)null);
+  public override Doh doh_getfile() => file;
+  public override void doh_setline(int line) => this.line = line;
+  public override int doh_getline() => line;
+
+  public override int doh_delitem(int index) {
+    changed();
+    if (index == DOH_END)
+      index = len - 1;
+    if (index == DOH_BEGIN)
+      index = 0;
+    if (len == 0)
+      return 0;
+    if (sp > index) {
+      sp--;
+      if (str[index] == '\n')
+        line--;
+    }
+    Array.Copy(str, index + 1, str, index, len - 1 - index);
+    str[--len] = '\0';
+    return 0;
+  }
+
+  public override int doh_insitem(int index, Doh value) {
+    if (value == null)
+      return 0;
+    DohString s = (DohString)value;
+    // The insert moves the text of this object. Thus an insert of the object in itself needs a copy.
+    return insert(index, s == this ? (string)s.doh_data() : s.str.AsSpan(0, s.len));
+  }
+
+  internal int insert(int pos, ReadOnlySpan<char> data) {
+    changed();
+    bool append = pos == DOH_END;
+    pos = append ? len : Math.Clamp(pos, 0, len);
+    reserve(len + data.Length);
+    Array.Copy(str, pos, str, pos + data.Length, len - pos);
+    data.CopyTo(str.AsSpan(pos));
+    len += data.Length;
+    str[len] = '\0';
+    if (append) {
+      if (sp >= pos) {
+        if (sp < len)
+          line += count_newlines(str.AsSpan(sp, len - sp));
+        sp = len;
+      }
+    } else if (sp >= pos) {
+      line += count_newlines(data);
+      sp += data.Length;
+    }
+    return 0;
+  }
+
+  public override int doh_delslice(int sindex, int eindex) {
+    if (len == 0)
+      return 0;
+    changed();
+    if (eindex == DOH_END)
+      eindex = len;
+    if (sindex == DOH_BEGIN)
+      sindex = 0;
+    int size = eindex - sindex;
+    if (sp > sindex) {
+      int end;
+      if (sp > eindex) {
+        end = eindex;
+        sp -= size;
+      } else {
+        end = sp;
+        sp = sindex;
+      }
+      for (int i = sindex; i < end; i++) {
+        if (str[i] == '\n')
+          line--;
+      }
+    }
+    Array.Copy(str, eindex, str, sindex, len - eindex);
+    len -= size;
+    str[len] = '\0';
+    return 0;
+  }
+
+  // The result is 0 at the end of the text.
+  public override int doh_read(Span<char> buffer) {
+    int reallen = Math.Min(buffer.Length, len - sp);
+    if (reallen > 0) {
+      str.AsSpan(sp, reallen).CopyTo(buffer);
+      sp += reallen;
+    }
+    return reallen;
+  }
+
+  public override int doh_write(ReadOnlySpan<char> buffer) {
+    changed();
+    if (sp > len)
+      sp = len;
+    reserve(sp + buffer.Length);
+    buffer.CopyTo(str.AsSpan(sp));
+    sp += buffer.Length;
+    if (sp > len)
+      len = sp;
+    str[len] = '\0';
+    return buffer.Length;
+  }
+
+  public override int doh_putc(int ch) {
+    changed();
+    if (sp >= len) {
+      reserve(sp + 1);
+      str[sp] = (char)(byte)ch;
+      len = ++sp;
+      str[len] = '\0';
+    } else {
+      str[sp++] = (char)(byte)ch;
+    }
+    if (ch == '\n')
+      line++;
+    return ch;
+  }
+
+  public override int doh_getc() {
+    if (sp >= len)
+      return EOF;
+    // Replace can make `sp` negative. C then reads before its buffer.
+    int c = sp < 0 ? 0 : str[sp];
+    sp++;
+    if (c == '\n')
+      line++;
+    return c;
+  }
+
+  public override int doh_ungetc(int ch) {
+    if (ch == EOF)
+      return ch;
+    if (sp <= 0)
+      return EOF;
+    sp--;
+    if (ch == '\n')
+      line--;
+    return ch;
+  }
+
+  // As in C, SEEK_END subtracts the offset, and a forward seek counts the characters after each step.
+  public override int doh_seek(long offset, int whence) {
+    int pos = whence switch {
+      SEEK_SET => 0,
+      SEEK_END => len,
+      _ => sp,
+    };
+    if (whence == SEEK_END)
+      offset = -offset;
+    int nsp = Math.Max((int)(pos + offset), 0);
+    if (len > 0 && nsp > len)
+      nsp = len;
+    if (nsp > sp) {
+      while (sp != nsp) {
+        if (is_newline(++sp))
+          ++line;
+      }
+    } else {
+      while (sp != nsp) {
+        if (is_newline(--sp))
+          --line;
+      }
+    }
+    return 0;
+  }
+
+  // The position can be out of the text. C then reads memory that is not a part of the text.
+  private bool is_newline(int i) => i >= 0 && i <= len && str[i] == '\n';
+
+  public override long doh_tell() => sp;
+
+  public override int doh_replace(Doh token, Doh rep, int flags) => replace(Char(token), Char(rep), flags);
+
+  internal int replace(string token, string rep, int flags) {
+    token = cstr(token);
+    rep = cstr(rep);
+    if (token.Length == 0)
+      return 0;
+    return new replace_simple(this, token, rep, flags).run();
+  }
+
+  public override void doh_chop() {
+    while (len > 0 && isspace(str[len - 1])) {
+      if (sp >= len) {
+        sp--;
+        if (str[len - 1] == '\n')
+          line--;
+      }
+      len--;
+    }
+    str[len] = '\0';
+    changed();
+  }
+
+  // The C function replace_simple with its four copies of the quote and comment search in one function.
+  // All pointers are indexes in `text`, and -1 is NULL.
+  private ref struct replace_simple {
+    private readonly DohString s;
+    private readonly char[] text;
+    private readonly int nul;  // The C string functions stop here
+    private readonly string token;
+    private readonly string rep;
+    private readonly int flags;
+    private bool noquote;
+    private bool nocomment;
+
+    public replace_simple(DohString s, string token, string rep, int flags) {
+      this.s = s;
+      text = s.str;
+      nul = Array.IndexOf(text, '\0');
+      this.token = token;
+      this.rep = rep;
+      this.flags = flags;
+      noquote = (flags & DOH_REPLACE_NOQUOTE) != 0;
+      nocomment = (flags & DOH_REPLACE_NOCOMMENT) != 0;
+    }
+
+    private int find(int from, string what) {
+      int i = text.AsSpan(from, nul - from).IndexOf(what);
+      return i < 0 ? -1 : from + i;
+    }
+
+    private int find_quote(int from) {
+      int i = text.AsSpan(from, nul - from).IndexOfAny('"', '\'');
+      return i < 0 ? -1 : from + i;
+    }
+
+    private static bool is_id(char c) => isalnum(c) || c == '_';
+
+    private int match(int from) {
+      // The C order of the tests.
+      bool number_end = false, id_begin = false, id_end = false;
+      if ((flags & DOH_REPLACE_ID_END) != 0)
+        id_end = true;
+      else if ((flags & DOH_REPLACE_ID_BEGIN) != 0)
+        id_begin = true;
+      else if ((flags & DOH_REPLACE_ID) != 0)
+        id_begin = id_end = true;
+      else if ((flags & DOH_REPLACE_NUMBER_END) != 0)
+        number_end = true;
+
+      while (true) {
+        int m = find(from, token);
+        if (m < 0)
+          return -1;
+        char after = text[m + token.Length];
+        if ((id_begin && m > 0 && is_id(text[m - 1])) || (id_end && is_id(after)) || (number_end && isdigit(after)))
+          from = m + 1;
+        else
+          return m;
+      }
+    }
+
+    private int end_quote(int from) {
+      int qs = from;
+      char qc = text[from];
+      while (true) {
+        int q = find_quote(from + 1);
+        int nl = find(from + 1, "\n");
+        if (nl >= 0 && nl < q) {
+          // A new line is before the end of the string
+          if (text[nl - 1] == '\\') {
+            from = nl + 1;
+            continue;
+          }
+          return qs;
+        }
+        if (q < 0)
+          return nl >= 0 ? qs : -1;
+        if (text[q] == qc && text[q - 1] != '\\')
+          return q;
+        from = q;
+      }
+    }
+
+    private int end_comment(int from) {
+      int end = find(from, "*/");
+      return end < 0 ? -1 : end + 1;
+    }
+
+    // Moves the match `c` out of quotes and comments. The search for them starts at `from`.
+    // The first pass of `expand` stops at the last quote or comment, but does not clear the flag.
+    private int skip(int from, int c, bool counting = false) {
+      if (noquote) {
+        int q = find_quote(from);
+        if (q < 0) {
+          if (counting)
+            return -1;
+          noquote = false;
+        }
+        while (q >= 0 && q < c) {
+          int q2 = end_quote(q);
+          if (q2 < 0)
+            return -1;
+          if (q2 > c) {
+            c = match(q2 + 1);
+            if (c < 0)
+              return -1;
+          }
+          q = find_quote(q2 + 1);
+          if (q < 0)
+            noquote = false;
+        }
+      }
+      if (nocomment) {
+        int q = find(from, "/*");
+        if (q < 0) {
+          if (counting)
+            return -1;
+          nocomment = false;
+        }
+        while (q >= 0 && q < c) {
+          int q2 = end_comment(q);
+          if (q2 < 0)
+            return -1;
+          if (q2 > c) {
+            c = match(q2 + 1);
+            if (c < 0)
+              return -1;
+          }
+          q = find(q2 + 1, "/*");
+          if (q < 0)
+            nocomment = false;
+        }
+      }
+      return c;
+    }
+
+    public int run() {
+      int from = match(0);
+      if (from < 0)
+        return 0;
+      s.changed();
+      from = skip(0, from);
+      if (from < 0)
+        return 0;
+      int count = (flags & DOH_REPLACE_FIRST) != 0 ? 1 : -1;
+      return rep.Length <= token.Length ? shrink(from, count) : expand(from, count);
+    }
+
+    // The text becomes shorter or keeps its length. The replacement is in place.
+    // The test of the character before a match can thus see the new text, as in C.
+    private int shrink(int from, int count) {
+      int delta = rep.Length - token.Length;
+      int rcount = 0;
+      int t = from;
+      while (true) {
+        rep.CopyTo(text.AsSpan(t));
+        t += rep.Length;
+        rcount++;
+        from += token.Length;
+        int c = --count == 0 ? -1 : skip(from, match(from));
+        int end = c >= 0 ? c : s.len + 1;
+        Array.Copy(text, from, text, t, end - from);
+        t += end - from;
+        if (c < 0)
+          break;
+        from = c;
+      }
+      s.len += delta * rcount;
+      text[s.len] = '\0';
+      if (s.sp >= s.len)
+        s.sp += delta * rcount;
+      return rcount;
+    }
+
+    private int expand(int first, int count) {
+      // C counts first and then copies. The two passes can find different matches,
+      // because the first pass can clear `noquote` and `nocomment` for the second pass.
+      int rcount = 1;
+      int from = first + token.Length;
+      for (int ic = count - 1; ic != 0; ic--) {
+        int c = match(from);
+        if (c >= 0)
+          c = skip(from, c, true);
+        if (c < 0)
+          break;
+        rcount++;
+        from = c + token.Length;
+      }
+
+      int growth = (rep.Length - token.Length) * rcount;
+      char[] ns = new char[Math.Max(text.Length, s.len + growth + 1)];
+      Array.Copy(text, ns, first);
+      int t = first;
+      from = first;
+      for (int i = 0; i < rcount; i++) {
+        rep.CopyTo(ns.AsSpan(t));
+        t += rep.Length;
+        from += token.Length;
+        int c = i < rcount - 1 ? skip(from, match(from)) : s.len;
+        Array.Copy(text, from, ns, t, c - from);
+        t += c - from;
+        from = c;
+      }
+      s.str = ns;
+      if (s.sp >= s.len)
+        s.sp += growth;
+      s.len += growth;
+      ns[s.len] = '\0';
+      return rcount;
+    }
+  }
 }
 
 public static partial class string_c {
-  public static Doh NewString(Doh c) => throw new NotImplementedException("DohNewString");
-  public static Doh NewString(string c) => throw new NotImplementedException("DohNewString");
-  public static Doh NewStringEmpty() => throw new NotImplementedException("DohNewStringEmpty");
-  public static Doh NewStringWithSize(Doh c, int len) => throw new NotImplementedException("DohNewStringWithSize");
-  public static Doh NewStringf(Doh fmt, params object[] ap) => throw new NotImplementedException("DohNewStringf");
-  public static Doh NewStringf(string fmt, params object[] ap) => throw new NotImplementedException("DohNewStringf");
+  public static Doh NewString(Doh c) =>
+    c is null ? NewStringEmpty() : new DohString(((DohString)c).str.AsSpan(0, ((DohString)c).len)) { hashkey = ((DohString)c).hashkey };
+  public static Doh NewString(string c) => new DohString(c ?? "");
+  public static Doh NewStringEmpty() => new DohString("");
 
-  public static int Strcmp(Doh s1, Doh s2) => throw new NotImplementedException("DohStrcmp");
-  public static int Strncmp(Doh s1, Doh s2, int n) => throw new NotImplementedException("DohStrncmp");
+  public static Doh NewStringWithSize(Doh c, int len) {
+    if (c == null)
+      return NewStringEmpty();
+    char[] text = new char[len];
+    DohString s = (DohString)c;
+    s.str.AsSpan(0, Math.Min(len, s.len)).CopyTo(text);
+    return new DohString(text.AsSpan());
+  }
+
+  public static Doh NewStringf(Doh fmt, params object[] ap) => NewStringf(Char(fmt), ap);
+  public static Doh NewStringf(string fmt, params object[] ap) {
+    Doh r = NewStringEmpty();
+    vPrintf(r, fmt, ap);
+    return r;
+  }
+
+  public static int Strcmp(Doh s1, Doh s2) => strcmp(Char(s1), Char(s2));
+  public static int Strncmp(Doh s1, Doh s2, int n) => strncmp(Char(s1), Char(s2), n);
   // The result is an index in Char(s1), or -1 for a NULL result in C.
-  public static int Strstr(Doh s1, Doh s2) => throw new NotImplementedException("DohStrstr");
-  public static int Strchr(Doh s1, int ch) => throw new NotImplementedException("DohStrchr");
+  public static int Strstr(Doh s1, Doh s2) {
+    string p1 = Char(s1);
+    string p2 = Char(s2);
+    return p1 == null ? -1 : p2 == null ? 0 : strstr(p1, p2);
+  }
+  public static int Strchr(Doh s1, int ch) => strchr(Char(s1), ch);
 }

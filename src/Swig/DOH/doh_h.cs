@@ -42,5 +42,5 @@ public static class doh_h {
 
   // Not in doh.h: s[i] with the terminating NUL. The Doh form does not make a snapshot.
   public static char At(string s, int i) => i < s.Length ? s[i] : '\0';
-  public static char At(Doh s, int i) => throw new NotImplementedException("At");
+  public static char At(Doh s, int i) => i < ((DohString)s).len ? ((DohString)s).str[i] : '\0';
 }

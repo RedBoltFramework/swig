@@ -79,80 +79,125 @@ public struct DohIterator {
 }
 
 public static partial class base_c {
-  public static void Delete(Doh obj) => throw new NotImplementedException("DohDelete");
-  public static Doh Copy(Doh obj) => throw new NotImplementedException("DohCopy");
-  public static void DohIncref(Doh obj) => throw new NotImplementedException("DohIncref");
-  public static void Clear(Doh obj) => throw new NotImplementedException("DohClear");
-  public static Doh Str(Doh obj) => throw new NotImplementedException("DohStr");
-  public static int Dump(Doh obj, Doh @out) => throw new NotImplementedException("DohDump");
-  public static int Len(Doh obj) => throw new NotImplementedException("DohLen");
-  public static int Hashval(Doh obj) => throw new NotImplementedException("DohHashval");
-  public static object Data(Doh obj) => throw new NotImplementedException("DohData");
-  public static int Cmp(Doh obj1, Doh obj2) => throw new NotImplementedException("DohCmp");
-  public static int Cmp(Doh obj1, string obj2) => throw new NotImplementedException("DohCmp");
-  public static bool Equal(Doh obj1, Doh obj2) => throw new NotImplementedException("DohEqual");
-  public static bool Equal(Doh obj1, string obj2) => throw new NotImplementedException("DohEqual");
+  public static void Delete(Doh obj) {
+    if (obj is DohFile && !obj.flag_intern)
+      obj.doh_del();
+  }
+  public static Doh Copy(Doh obj) {
+    if (obj == null)
+      return null;
+    Doh bc = obj.doh_copy();
+    if (bc != null && obj.meta != null)
+      bc.meta = Copy(obj.meta);
+    return bc;
+  }
+  public static void DohIncref(Doh obj) { }
+  public static void Clear(Doh obj) => obj.doh_clear();
+  public static Doh Str(Doh obj) => obj == null ? NewStringEmpty() : obj.doh_str();
+  public static int Dump(Doh obj, Doh @out) => obj.doh_dump(@out);
+  public static int Len(Doh obj) => obj == null ? 0 : obj.doh_len();
+  public static int Hashval(Doh obj) => obj.doh_hashval();
+  public static object Data(Doh obj) => obj?.doh_data();
+  public static int Cmp(Doh obj1, Doh obj2) {
+    if (obj1 == null || obj2 == null)
+      return obj1 == obj2 ? 0 : obj1 != null ? 1 : -1;
+    if (obj1.GetType() == obj2.GetType())
+      return obj1.doh_cmp(obj2);
+    return obj1.serial.CompareTo(obj2.serial);
+  }
+  public static int Cmp(Doh obj1, string obj2) {
+    if (obj1 == null || obj2 == null)
+      return obj1 != null ? 1 : obj2 != null ? -1 : 0;
+    return Char(obj1) is string text ? strcmp(text, obj2) : 1;
+  }
+  public static bool Equal(Doh obj1, Doh obj2) {
+    if (obj1 == null || obj2 == null)
+      return obj1 == obj2;
+    return obj1.GetType() == obj2.GetType() && obj1.doh_equal(obj2);
+  }
+  public static bool Equal(Doh obj1, string obj2) {
+    if (obj1 == null || obj2 == null)
+      return obj1 == null && obj2 == null;
+    return obj1 is DohString s && s.str.AsSpan(0, s.len).SequenceEqual(cstr(obj2));
+  }
 
-  public static DohIterator First(Doh obj) => throw new NotImplementedException("DohFirst");
-  public static DohIterator Next(DohIterator iter) => throw new NotImplementedException("DohNext");
+  public static DohIterator First(Doh obj) => obj == null ? default : obj.doh_first();
+  public static DohIterator Next(DohIterator iter) => iter.@object == null ? iter : iter.@object.doh_next(iter);
 
-  public static bool DohIsMapping(Doh obj) => throw new NotImplementedException("DohIsMapping");
-  public static Doh Getattr(Doh obj, Doh name) => throw new NotImplementedException("DohGetattr");
-  public static Doh Getattr(Doh obj, string name) => throw new NotImplementedException("DohGetattr");
-  public static int Setattr(Doh obj, Doh name, Doh value) => throw new NotImplementedException("DohSetattr");
-  public static int Setattr(Doh obj, string name, Doh value) => throw new NotImplementedException("DohSetattr");
-  public static int Setattr(Doh obj, string name, string value) => throw new NotImplementedException("DohSetattr");
-  public static int Delattr(Doh obj, Doh name) => throw new NotImplementedException("DohDelattr");
-  public static bool Checkattr(Doh obj, Doh name, Doh value) => throw new NotImplementedException("DohCheckattr");
-  public static Doh Keys(Doh obj) => throw new NotImplementedException("DohKeys");
-  public static Doh SortedKeys(Doh obj, Comparison<Doh> cmp) => throw new NotImplementedException("DohSortedKeys");
-  public static int GetInt(Doh obj, Doh name) => throw new NotImplementedException("DohGetInt");
-  public static double GetDouble(Doh obj, Doh name) => throw new NotImplementedException("DohGetDouble");
-  public static string GetChar(Doh obj, Doh name) => throw new NotImplementedException("DohGetChar");
-  public static Doh GetFlagAttr(Doh obj, Doh name) => throw new NotImplementedException("DohGetFlagAttr");
-  public static Doh GetFlagAttr(Doh obj, string name) => throw new NotImplementedException("DohGetFlagAttr");
-  public static bool GetFlag(Doh obj, Doh name) => throw new NotImplementedException("DohGetFlag");
-  public static bool GetFlag(Doh obj, string name) => throw new NotImplementedException("DohGetFlag");
-  public static object GetVoid(Doh obj, Doh name) => throw new NotImplementedException("DohGetVoid");
-  public static void SetInt(Doh obj, Doh name, int value) => throw new NotImplementedException("DohSetInt");
-  public static void SetDouble(Doh obj, Doh name, double value) => throw new NotImplementedException("DohSetDouble");
-  public static void SetFlagAttr(Doh obj, Doh name, Doh attr) => throw new NotImplementedException("DohSetFlagAttr");
-  public static void SetFlag(Doh obj, Doh name) => throw new NotImplementedException("DohSetFlag");
-  public static void SetVoid(Doh obj, Doh name, object value) => throw new NotImplementedException("DohSetVoid");
+  public static bool DohIsMapping(Doh obj) => obj is DohHash;
+  public static Doh Getattr(Doh obj, Doh name) {
+    Doh r = obj.doh_getattr(name);
+    return r == None ? null : r;
+  }
+  public static Doh Getattr(Doh obj, string name) => obj is DohHash ? Getattr(obj, find_key(name)) : null;
+  public static int Setattr(Doh obj, Doh name, Doh value) => obj.doh_setattr(name, value);
+  public static int Setattr(Doh obj, string name, Doh value) => obj is DohHash ? obj.doh_setattr(find_key(name), value) : 0;
+  public static int Setattr(Doh obj, string name, string value) => Setattr(obj, name, (Doh)value);
+  public static int Delattr(Doh obj, Doh name) => obj.doh_delattr(name);
+  public static bool Checkattr(Doh obj, Doh name, Doh value) {
+    Doh attr = Getattr(obj, name);
+    return attr != null && Equal(attr, value);
+  }
+  public static Doh Keys(Doh obj) => obj.doh_keys();
+  public static Doh SortedKeys(Doh obj, Comparison<Doh> cmp) {
+    Doh keys = Keys(obj);
+    if (keys != null)
+      SortList(keys, cmp);
+    return keys;
+  }
+  public static int GetInt(Doh obj, Doh name) => GetChar(obj, name) is string val ? atoi(val) : 0;
+  public static double GetDouble(Doh obj, Doh name) => GetChar(obj, name) is string val ? atof(val) : 0;
+  public static string GetChar(Doh obj, Doh name) => Getattr(obj, name) is DohString val ? Char(val) : null;
+  public static Doh GetFlagAttr(Doh obj, Doh name) => flag_value(Getattr(obj, name));
+  public static Doh GetFlagAttr(Doh obj, string name) => flag_value(Getattr(obj, name));
+  private static Doh flag_value(Doh val) => val is DohString && strcmp(Char(val), "0") == 0 ? null : val;
+  public static bool GetFlag(Doh obj, Doh name) => GetFlagAttr(obj, name) != null;
+  public static bool GetFlag(Doh obj, string name) => GetFlagAttr(obj, name) != null;
+  public static object GetVoid(Doh obj, Doh name) => Data(Getattr(obj, name));
+  public static void SetInt(Doh obj, Doh name, int value) => Setattr(obj, name, NewStringf("%d", value));
+  public static void SetDouble(Doh obj, Doh name, double value) => Setattr(obj, name, NewStringf("%0.17f", value));
+  public static void SetFlagAttr(Doh obj, Doh name, Doh attr) => Setattr(obj, name, attr ?? "0");
+  public static void SetFlag(Doh obj, Doh name) => Setattr(obj, name, "1");
+  public static void SetVoid(Doh obj, Doh name, object value) => Setattr(obj, name, NewVoid(value, null));
 
-  public static bool DohIsSequence(Doh obj) => throw new NotImplementedException("DohIsSequence");
-  public static Doh Getitem(Doh obj, int index) => throw new NotImplementedException("DohGetitem");
-  public static int Setitem(Doh obj, int index, Doh value) => throw new NotImplementedException("DohSetitem");
-  public static int Delitem(Doh obj, int index) => throw new NotImplementedException("DohDelitem");
-  public static int Insert(Doh obj, int index, Doh value) => throw new NotImplementedException("DohInsertitem");
-  public static int Insert(Doh obj, int index, string value) => throw new NotImplementedException("DohInsertitem");
-  public static int Delslice(Doh obj, int sindex, int eindex) => throw new NotImplementedException("DohDelslice");
+  public static bool DohIsSequence(Doh obj) => obj is DohList or DohString;
+  public static Doh Getitem(Doh obj, int index) => obj.doh_getitem(index);
+  public static int Setitem(Doh obj, int index, Doh value) => obj.doh_setitem(index, value);
+  public static int Delitem(Doh obj, int index) => obj.doh_delitem(index);
+  public static int Insert(Doh obj, int index, Doh value) => obj.doh_insitem(index, value);
+  public static int Insert(Doh obj, int index, string value) => obj is DohString s ? s.insert(index, cstr(value)) : obj.doh_insitem(index, value);
+  public static int Delslice(Doh obj, int sindex, int eindex) => obj.doh_delslice(sindex, eindex);
 
   // True also for a DohString.
-  public static bool DohIsFile(Doh obj) => throw new NotImplementedException("DohIsFile");
-  public static int Read(Doh obj, Span<char> buffer, int length) => throw new NotImplementedException("DohRead");
-  public static int Write(Doh obj, ReadOnlySpan<char> buffer, int length) => throw new NotImplementedException("DohWrite");
-  public static int Seek(Doh obj, long offset, int whence) => throw new NotImplementedException("DohSeek");
-  public static long Tell(Doh obj) => throw new NotImplementedException("DohTell");
-  public static int Getc(Doh obj) => throw new NotImplementedException("DohGetc");
-  public static int Putc(int ch, Doh obj) => throw new NotImplementedException("DohPutc");
-  public static int Ungetc(int ch, Doh obj) => throw new NotImplementedException("DohUngetc");
+  public static bool DohIsFile(Doh obj) => obj is DohFile or DohString;
+  public static int Read(Doh obj, Span<char> buffer, int length) => obj.doh_read(buffer.Slice(0, length));
+  public static int Write(Doh obj, ReadOnlySpan<char> buffer, int length) => obj.doh_write(buffer.Slice(0, length));
+  public static int Seek(Doh obj, long offset, int whence) => obj.doh_seek(offset, whence);
+  public static long Tell(Doh obj) => obj.doh_tell();
+  public static int Getc(Doh obj) => obj.doh_getc();
+  public static int Putc(int ch, Doh obj) => obj.doh_putc(ch);
+  public static int Ungetc(int ch, Doh obj) => obj.doh_ungetc(ch);
 
-  public static bool DohIsString(Doh obj) => throw new NotImplementedException("DohIsString");
-  public static int Replace(Doh src, Doh token, Doh rep, int flags) => throw new NotImplementedException("DohReplace");
-  public static int Replace(Doh src, string token, Doh rep, int flags) => throw new NotImplementedException("DohReplace");
-  public static int Replace(Doh src, string token, string rep, int flags) => throw new NotImplementedException("DohReplace");
-  public static void Chop(Doh src) => throw new NotImplementedException("DohChop");
+  public static bool DohIsString(Doh obj) => obj is DohString;
+  public static int Replace(Doh src, Doh token, Doh rep, int flags) => src is DohString && token != null ? src.doh_replace(token, rep ?? "", flags) : 0;
+  public static int Replace(Doh src, string token, Doh rep, int flags) => Replace(src, token, rep == null ? "" : Char(rep), flags);
+  public static int Replace(Doh src, string token, string rep, int flags) => src is DohString s && token != null ? s.replace(token, rep ?? "", flags) : 0;
+  public static void Chop(Doh src) => src?.doh_chop();
 
-  public static void Setfile(Doh ho, Doh file) => throw new NotImplementedException("DohSetfile");
-  public static Doh Getfile(Doh ho) => throw new NotImplementedException("DohGetfile");
-  public static void Setline(Doh ho, int l) => throw new NotImplementedException("DohSetline");
-  public static int Getline(Doh ho) => throw new NotImplementedException("DohGetline");
+  public static void Setfile(Doh ho, Doh file) => ho?.doh_setfile(file);
+  public static Doh Getfile(Doh ho) => ho?.doh_getfile();
+  public static void Setline(Doh ho, int l) => ho?.doh_setline(l);
+  public static int Getline(Doh ho) => ho == null ? 0 : ho.doh_getline();
 
-  public static Doh Getmeta(Doh ho, Doh name) => throw new NotImplementedException("DohGetmeta");
-  public static int Setmeta(Doh ho, Doh name, Doh value) => throw new NotImplementedException("DohSetmeta");
-  public static int Delmeta(Doh ho, Doh name) => throw new NotImplementedException("DohDelmeta");
-  public static void Setmark(Doh ho, int x) => throw new NotImplementedException("DohSetmark");
-  public static int Getmark(Doh ho) => throw new NotImplementedException("DohGetmark");
-  public static Doh Call(Doh func, Doh args) => throw new NotImplementedException("DohCall");
+  public static Doh Getmeta(Doh ho, Doh name) => ho?.meta == null ? null : Getattr(ho.meta, name);
+  public static int Setmeta(Doh ho, Doh name, Doh value) {
+    if (ho == null)
+      return 0;
+    ho.meta ??= NewHash();
+    return Setattr(ho.meta, name, value);
+  }
+  public static int Delmeta(Doh ho, Doh name) => ho?.meta == null ? 0 : Delattr(ho.meta, name);
+  public static void Setmark(Doh ho, int x) => ho.flag_usermark = x;
+  public static int Getmark(Doh ho) => ho.flag_usermark;
+  public static Doh Call(Doh func, Doh args) => GetVoid(func, "builtin") is Func<Doh, Doh> builtin ? builtin(args) : null;
 }
