@@ -416,28 +416,88 @@
  * or normal C declarations.
  * ====================================================================== */
 
-program        :  interface { throw new NotImplementedException("parser.y:3880"); }
-               | PARSETYPE parm END { throw new NotImplementedException("parser.y:3892"); }
-               | PARSETYPE error { throw new NotImplementedException("parser.y:3896"); }
-               | PARSEPARM parm END { throw new NotImplementedException("parser.y:3899"); }
-               | PARSEPARM error { throw new NotImplementedException("parser.y:3902"); }
-               | PARSEPARMS LPAREN parms RPAREN END { throw new NotImplementedException("parser.y:3905"); }
-               | PARSEPARMS error { throw new NotImplementedException("parser.y:3909"); }
+program        :  interface {
+                   if (classes == null) classes = NewHash();
+		   Setattr($interface,"classes",classes);
+		   Setattr($interface,"name",ModuleName);
+
+		   if ((module_node == null) && ModuleName != null) {
+		     module_node = new_node("module");
+		     Setattr(module_node,"name",ModuleName);
+		   }
+		   Setattr($interface,"module",module_node);
+	           top = $interface;
+               }
+               | PARSETYPE parm END {
+                 top = Copy(Getattr($parm,"type"));
+		 Delete($parm);
+               }
+               | PARSETYPE error {
+                 top = null;
+               }
+               | PARSEPARM parm END {
+                 top = $parm;
+               }
+               | PARSEPARM error {
+                 top = null;
+               }
+               | PARSEPARMS LPAREN parms RPAREN END {
+                 Swig_vla_unsize_parms($parms);
+                 top = $parms;
+               }
+               | PARSEPARMS error {
+                 top = null;
+               }
                ;
 
-interface      : interface[in] declaration { throw new NotImplementedException("parser.y:3914"); }
-               | interface[in] DOXYGENSTRING { throw new NotImplementedException("parser.y:3923"); }
-               | interface[in] DOXYGENPOSTSTRING { throw new NotImplementedException("parser.y:3928"); }
-               | %empty { throw new NotImplementedException("parser.y:3937"); }
+interface      : interface[in] declaration {
+                   /* add declaration to end of linked list (the declaration isn't always a single declaration, sometimes it is a linked list itself) */
+                   if (currentDeclComment != null) {
+		     set_comment($declaration, currentDeclComment);
+		     currentDeclComment = null;
+                   }
+                   appendChild($in,$declaration);
+                   $$ = $in;
+               }
+               | interface[in] DOXYGENSTRING {
+		   Delete(currentDeclComment);
+                   currentDeclComment = $DOXYGENSTRING;
+                   $$ = $in;
+               }
+               | interface[in] DOXYGENPOSTSTRING {
+                   Node node = lastChild($in);
+                   if (node != null) {
+		     set_comment(node, $DOXYGENPOSTSTRING);
+		   } else {
+		     Delete($DOXYGENPOSTSTRING);
+		   }
+                   $$ = $in;
+               }
+               | %empty {
+                   $$ = new_node("top");
+               }
                ;
 
 declaration    : swig_directive
                | c_declaration
                | cpp_declaration
-               | SEMI { throw new NotImplementedException("parser.y:3945"); }
-               | error { throw new NotImplementedException("parser.y:3946"); }
+               | SEMI { $$ = null; }
+               | error {
+		  if (cparse_unknown_directive != null) {
+		      Swig_error(cparse_file, cparse_line, "Unknown directive '%s'.\n", cparse_unknown_directive);
+		  } else {
+		      Swig_error(cparse_file, cparse_line, "Syntax error in input(1).\n");
+		  }
+		  Exit(EXIT_FAILURE);
+               }
 /* Out of class constructor/destructor declarations */
-               | c_constructor_decl { throw new NotImplementedException("parser.y:3955"); }              
+               | c_constructor_decl {
+                  if ($$ != null) {
+   		      add_symbols($$);
+                      default_arguments($$);
+                  }
+                  $$ = $c_constructor_decl;
+	       }              
 
 /* Out of class conversion operator.  For example:
      inline A::operator char *() const { ... }.
@@ -448,7 +508,11 @@ declaration    : swig_directive
 
  */
 
-               | error CONVERSIONOPERATOR { throw new NotImplementedException("parser.y:3972"); }
+               | error CONVERSIONOPERATOR {
+                  $$ = null;
+		  Delete($CONVERSIONOPERATOR);
+                  skip_decl();
+               }
                ;
 
 /* ======================================================================
@@ -480,20 +544,102 @@ swig_directive : extend_directive
    %extend classname { ... } 
    ------------------------------------------------------------ */
 
-extend_directive : EXTEND options classkeyopt idcolon LBRACE { throw new NotImplementedException("parser.y:4008"); } cpp_members RBRACE { throw new NotImplementedException("parser.y:4048"); }
+extend_directive : EXTEND options classkeyopt idcolon LBRACE {
+               Node cls;
+	       String clsname;
+	       extendmode = 1;
+	       cplus_mode = CPLUS_PUBLIC;
+	       if (classes == null) classes = NewHash();
+	       if (classes_typedefs == null) classes_typedefs = NewHash();
+	       clsname = make_class_name($idcolon);
+	       cls = Getattr(classes,clsname);
+	       if (cls == null) {
+	         cls = Getattr(classes_typedefs, clsname);
+		 if (cls == null) {
+		   /* No previous definition. Create a new scope */
+		   Node am = Getattr(Swig_extend_hash(),clsname);
+		   if (am == null) {
+		     Swig_symbol_newscope();
+		     Swig_symbol_setscopename($idcolon);
+		     prev_symtab = null;
+		   } else {
+		     prev_symtab = Swig_symbol_setscope(Getattr(am,"symtab"));
+		   }
+		   current_class = null;
+		 } else {
+		   /* Previous typedef class definition.  Use its symbol table.
+		      Deprecated, just the real name should be used.
+		      Note that %extend before the class typedef never worked, only %extend after the class typedef. */
+		   prev_symtab = Swig_symbol_setscope(Getattr(cls, "symtab"));
+		   current_class = cls;
+		   var warnfilter = SWIG_WARN_NODE_BEGIN(cls);
+		   Swig_warning(WARN_PARSE_EXTEND_NAME, cparse_file, cparse_line, "Deprecated %%extend name used - the %s name '%s' should be used instead of the typedef name '%s'.\n", Getattr(cls, "kind"), SwigType_namestr(Getattr(cls, "name")), $idcolon);
+		   SWIG_WARN_NODE_END(warnfilter);
+		 }
+	       } else {
+		 /* Previous class definition.  Use its symbol table */
+		 prev_symtab = Swig_symbol_setscope(Getattr(cls,"symtab"));
+		 current_class = cls;
+	       }
+	       Classprefix = NewString($idcolon);
+	       Namespaceprefix= Swig_symbol_qualifiedscopename(null);
+	       Delete(clsname);
+	     } cpp_members RBRACE {
+               String clsname;
+	       extendmode = 0;
+               $$ = new_node("extend");
+	       Setattr($$,"symtab",Swig_symbol_popscope());
+	       if (prev_symtab != null) {
+		 Swig_symbol_setscope(prev_symtab);
+	       }
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+               clsname = make_class_name($idcolon);
+	       Setattr($$,"name",clsname);
+
+	       mark_nodes_as_extend($cpp_members);
+	       if (current_class != null) {
+		 /* We add the extension to the previously defined class */
+		 appendChild($$, $cpp_members);
+		 appendChild(current_class,$$);
+	       } else {
+		 /* We store the extensions in the extensions hash */
+		 Node am = Getattr(Swig_extend_hash(),clsname);
+		 if (am != null) {
+		   /* Append the members to the previous extend methods */
+		   appendChild(am, $cpp_members);
+		 } else {
+		   appendChild($$, $cpp_members);
+		   Setattr(Swig_extend_hash(),clsname,$$);
+		 }
+	       }
+	       current_class = null;
+	       Delete(Classprefix);
+	       Delete(clsname);
+	       Classprefix = null;
+	       prev_symtab = null;
+	       $$ = null;
+
+	     }
              ;
 
 /* ------------------------------------------------------------
    %apply
    ------------------------------------------------------------ */
 
-apply_directive : APPLY typemap_parm LBRACE tm_list RBRACE { throw new NotImplementedException("parser.y:4090"); };
+apply_directive : APPLY typemap_parm LBRACE tm_list RBRACE {
+                    $$ = new_node("apply");
+                    Setattr($$,"pattern",Getattr($typemap_parm,"pattern"));
+		    appendChild($$,$tm_list);
+               };
 
 /* ------------------------------------------------------------
    %clear
    ------------------------------------------------------------ */
 
-clear_directive : CLEAR tm_list SEMI { throw new NotImplementedException("parser.y:4100"); }
+clear_directive : CLEAR tm_list SEMI {
+		 $$ = new_node("clear");
+		 appendChild($$,$tm_list);
+               }
                ;
 
 /* ------------------------------------------------------------
@@ -504,13 +650,71 @@ clear_directive : CLEAR tm_list SEMI { throw new NotImplementedException("parser
    each `#define X Y` so that's handled here too.
    ------------------------------------------------------------ */
 
-constant_directive :  CONSTANT identifier EQUAL definetype SEMI { throw new NotImplementedException("parser.y:4114"); }
-               | CONSTANT type declarator def_args SEMI { throw new NotImplementedException("parser.y:4132"); }
+constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
+		 SwigType type = NewSwigType($definetype.type);
+		 if (Len(type) > 0) {
+		   $$ = new_node("constant");
+		   Setattr($$, "name", $identifier);
+		   Setattr($$, "type", type);
+		   Setattr($$, "value", $definetype.val);
+		   if ($definetype.stringval != null) Setattr($$, "stringval", $definetype.stringval);
+		   if ($definetype.numval != null) Setattr($$, "numval", $definetype.numval);
+		   Setattr($$, "storage", "%constant");
+		   SetFlag($$, "feature:immutable");
+		   add_symbols($$);
+		   Delete(type);
+		 } else {
+		   Swig_warning(WARN_PARSE_UNSUPPORTED_VALUE, cparse_file, cparse_line, "Unsupported constant value (ignored)\n");
+		   $$ = null;
+		 }
+	       }
+               | CONSTANT type declarator def_args SEMI {
+                 check_parameter_only_array(ref $declarator);
+		 SwigType_push($type, $declarator.type);
+		 /* Sneaky callback function trick */
+		 if (SwigType_isfunction($type)) {
+		   SwigType_add_pointer($type);
+		 }
+		 $$ = new_node("constant");
+		 Setattr($$, "name", $declarator.id);
+		 Setattr($$, "type", $type);
+		 Setattr($$, "value", $def_args.val);
+		 if ($def_args.stringval != null) Setattr($$, "stringval", $def_args.stringval);
+		 if ($def_args.numval != null) Setattr($$, "numval", $def_args.numval);
+		 Setattr($$, "storage", "%constant");
+		 SetFlag($$, "feature:immutable");
+		 add_symbols($$);
+               }
 	       /* Member function pointers with qualifiers. eg.
 	         %constant short (Funcs::*pmf)(bool) const = &Funcs::F; */
-               | CONSTANT type direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier def_args SEMI { throw new NotImplementedException("parser.y:4151"); }
-               | CONSTANT error SEMI { throw new NotImplementedException("parser.y:4171"); }
-	       | CONSTANT error END { throw new NotImplementedException("parser.y:4175"); }
+               | CONSTANT type direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier def_args SEMI {
+                 reject_explicit_object_parameter($fn_parms);
+                 Swig_vla_unsize_parms($fn_parms);
+                 SwigType_add_function($type, $fn_parms);
+		 SwigType_push($type, $cv_ref_qualifier.qualifier);
+		 SwigType_push($type, $direct_declarator.type);
+		 /* Sneaky callback function trick */
+		 if (SwigType_isfunction($type)) {
+		   SwigType_add_pointer($type);
+		 }
+		 $$ = new_node("constant");
+		 Setattr($$, "name", $direct_declarator.id);
+		 Setattr($$, "type", $type);
+		 Setattr($$, "value", $def_args.val);
+		 if ($def_args.stringval != null) Setattr($$, "stringval", $def_args.stringval);
+		 if ($def_args.numval != null) Setattr($$, "numval", $def_args.numval);
+		 Setattr($$, "storage", "%constant");
+		 SetFlag($$, "feature:immutable");
+		 add_symbols($$);
+	       }
+               | CONSTANT error SEMI {
+		 Swig_warning(WARN_PARSE_BAD_VALUE,cparse_file,cparse_line,"Bad constant value (ignored).\n");
+		 $$ = null;
+	       }
+	       | CONSTANT error END {
+		 Swig_error(cparse_file,cparse_line,"Missing semicolon (';') after %%constant.\n");
+		 Exit(EXIT_FAILURE);
+	       }
                ;
 
 /* ------------------------------------------------------------
@@ -518,15 +722,39 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI { throw new NotI
    %echo %{ ... %}
    ------------------------------------------------------------ */
 
-echo_directive : ECHO HBLOCK { throw new NotImplementedException("parser.y:4186"); }
-               | ECHO string { throw new NotImplementedException("parser.y:4195"); }
+echo_directive : ECHO HBLOCK {
+		 string temp;
+		 Replace($HBLOCK,"$file",cparse_file, DOH_REPLACE_ANY);
+		 temp = snprintf("%d", cparse_line);
+		 Replace($HBLOCK,"$line",temp,DOH_REPLACE_ANY);
+		 Printf(stderr,"%s\n", $HBLOCK);
+		 Delete($HBLOCK);
+                 $$ = null;
+	       }
+               | ECHO string {
+		 string temp;
+		 String s = $string;
+		 Replace(s,"$file",cparse_file, DOH_REPLACE_ANY);
+		 temp = snprintf("%d", cparse_line);
+		 Replace(s,"$line",temp,DOH_REPLACE_ANY);
+		 Printf(stderr,"%s\n", s);
+		 Delete(s);
+                 $$ = null;
+               }
                ;
 
 /* fragment keyword arguments */
-stringtype    : string LBRACE parm RBRACE { throw new NotImplementedException("parser.y:4208"); }
+stringtype    : string LBRACE parm RBRACE {
+                 $$ = NewHash();
+                 Setattr($$,"value",$string);
+		 Setattr($$,"type",Getattr($parm,"type"));
+               }
                ;
 
-fname         : string { throw new NotImplementedException("parser.y:4215"); }
+fname         : string {
+                 $$ = NewHash();
+                 Setattr($$,"value",$string);
+              }
               | stringtype
               ;
 
@@ -538,9 +766,37 @@ fname         : string { throw new NotImplementedException("parser.y:4215"); }
    %fragment("name");
    ------------------------------------------------------------ */
 
-fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK { throw new NotImplementedException("parser.y:4230"); }
-                 | FRAGMENT LPAREN fname COMMA kwargs RPAREN LBRACE { throw new NotImplementedException("parser.y:4240"); }
-                 | FRAGMENT LPAREN fname RPAREN SEMI { throw new NotImplementedException("parser.y:4255"); }
+fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK {
+                   Hash p = $kwargs;
+		   $$ = new_node("fragment");
+		   Setattr($$,"value",Getattr($fname,"value"));
+		   Setattr($$,"type",Getattr($fname,"type"));
+		   Setattr($$,"section",Getattr(p,"name"));
+		   Setattr($$,"kwargs",nextSibling(p));
+		   Setattr($$,"code",$HBLOCK);
+		   Delete($HBLOCK);
+                 }
+                 | FRAGMENT LPAREN fname COMMA kwargs RPAREN LBRACE {
+		   Hash p = $kwargs;
+		   String code;
+		   if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		   $$ = new_node("fragment");
+		   Setattr($$,"value",Getattr($fname,"value"));
+		   Setattr($$,"type",Getattr($fname,"type"));
+		   Setattr($$,"section",Getattr(p,"name"));
+		   Setattr($$,"kwargs",nextSibling(p));
+		   Delitem(scanner_ccode,0);
+		   Delitem(scanner_ccode,DOH_END);
+		   code = Copy(scanner_ccode);
+		   Setattr($$,"code",code);
+		   Delete(code);
+                 }
+                 | FRAGMENT LPAREN fname RPAREN SEMI {
+		   $$ = new_node("fragment");
+		   Setattr($$,"value",Getattr($fname,"value"));
+		   Setattr($$,"type",Getattr($fname,"type"));
+		   Setattr($$,"emitonly","1");
+		 }
                  ;
 
 /* ------------------------------------------------------------
@@ -548,19 +804,115 @@ fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK { throw new
    %importfile(option1="xyz", ...) "filename" [ declarations ]
    ------------------------------------------------------------ */
 
-include_directive: includetype options string BEGINFILE <loc>{ $$ = default; throw new NotImplementedException("parser.y:4268"); }[loc] interface ENDOFFILE { throw new NotImplementedException("parser.y:4277"); }
+include_directive: includetype options string BEGINFILE <loc>{
+		     $$.filename = Copy(cparse_file);
+		     $$.line = cparse_line;
+		     scanner_set_location($string,1);
+                     if ($options != null) {
+		       String maininput = Getattr($options, "maininput");
+		       if (maininput != null)
+		         scanner_set_main_input_file(NewString(maininput));
+		     }
+               }[loc] interface ENDOFFILE {
+                     String mname = null;
+                     $$ = $interface;
+		     scanner_set_location($loc.filename, $loc.line + 1);
+		     Delete($loc.filename);
+		     switch ($includetype) {
+		       case INCLUDE_INCLUDE:
+			 set_nodeType($$, "include");
+			 break;
+		       case INCLUDE_IMPORT:
+			 mname = $options != null ? Getattr($options, "module") : null;
+			 set_nodeType($$, "import");
+			 if (import_mode != 0) --import_mode;
+			 break;
+		     }
+
+		     Setattr($$,"name",$string);
+		     /* Search for the module (if any) */
+		     {
+			 Node n = firstChild($$);
+			 while (n != null) {
+			     if (Strcmp(nodeType(n),"module") == 0) {
+			         if (mname != null) {
+				   Setattr(n,"name", mname);
+				   mname = null;
+				 }
+				 Setattr($$,"module",Getattr(n,"name"));
+				 break;
+			     }
+			     n = nextSibling(n);
+			 }
+			 if (mname != null) {
+			   /* There is no module node in the import
+			      node, ie, you imported a .h file
+			      directly.  We are forced then to create
+			      a new import node with a module node.
+			   */
+			   Node nint = new_node("import");
+			   Node mnode = new_node("module");
+			   Setattr(mnode,"name", mname);
+                           Setattr(mnode,"options",$options);
+			   appendChild(nint,mnode);
+			   Delete(mnode);
+			   appendChild(nint,firstChild($$));
+			   $$ = nint;
+			   Setattr($$,"module",mname);
+			 }
+		     }
+		     Setattr($$,"options",$options);
+               }
                ;
 
-includetype    : INCLUDE { throw new NotImplementedException("parser.y:4329"); }
-	       | IMPORT  { throw new NotImplementedException("parser.y:4330"); }
+includetype    : INCLUDE { $$ = INCLUDE_INCLUDE; }
+	       | IMPORT  { $$ = INCLUDE_IMPORT; ++import_mode;}
 	       ;
 
 /* ------------------------------------------------------------
    %inline %{ ... %}
    ------------------------------------------------------------ */
 
-inline_directive : INLINE HBLOCK { throw new NotImplementedException("parser.y:4337"); }
-               | INLINE LBRACE { throw new NotImplementedException("parser.y:4355"); }
+inline_directive : INLINE HBLOCK {
+                 String cpps;
+		 if (Namespaceprefix != null) {
+		   Swig_error(cparse_file, cparse_start_line, "%%inline directive inside a namespace is disallowed.\n");
+		   $$ = null;
+		 } else {
+		   $$ = new_node("insert");
+		   Setattr($$,"code",$HBLOCK);
+		   /* Need to run through the preprocessor */
+		   Seek($HBLOCK,0,SEEK_SET);
+		   Setline($HBLOCK,cparse_start_line);
+		   Setfile($HBLOCK,cparse_file);
+		   cpps = Preprocessor_parse($HBLOCK);
+		   scanner_start_inline(cpps, cparse_start_line);
+		   Delete(cpps);
+		 }
+		 Delete($HBLOCK);
+	       }
+               | INLINE LBRACE {
+                 String cpps;
+		 int start_line = cparse_line;
+		 if (Namespaceprefix != null) {
+		   Swig_error(cparse_file, cparse_start_line, "%%inline directive inside a namespace is disallowed.\n");
+		 }
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 if (Namespaceprefix != null) {
+		   $$ = null;
+		 } else {
+		   String code;
+                   $$ = new_node("insert");
+		   Delitem(scanner_ccode,0);
+		   Delitem(scanner_ccode,DOH_END);
+		   code = Copy(scanner_ccode);
+		   Setattr($$,"code", code);
+		   Delete(code);
+		   cpps=Copy(scanner_ccode);
+		   scanner_start_inline(cpps, start_line);
+		   Delete(cpps);
+		 }
+               }
                 ;
 
 /* ------------------------------------------------------------
@@ -573,10 +925,38 @@ inline_directive : INLINE HBLOCK { throw new NotImplementedException("parser.y:4
    %insert("section") { ... }
    ------------------------------------------------------------ */
 
-insert_directive : HBLOCK { throw new NotImplementedException("parser.y:4389"); }
-               | INSERT LPAREN idstring RPAREN string { throw new NotImplementedException("parser.y:4394"); }
-               | INSERT LPAREN idstring RPAREN HBLOCK { throw new NotImplementedException("parser.y:4404"); }
-               | INSERT LPAREN idstring RPAREN LBRACE { throw new NotImplementedException("parser.y:4410"); }
+insert_directive : HBLOCK {
+                 $$ = new_node("insert");
+		 Setattr($$,"code",$HBLOCK);
+		 Delete($HBLOCK);
+	       }
+               | INSERT LPAREN idstring RPAREN string {
+		 String code = NewStringEmpty();
+		 $$ = new_node("insert");
+		 Setattr($$,"section",$idstring);
+		 Setattr($$,"code",code);
+		 if (Swig_insert_file($string,code) < 0) {
+		   Swig_error(cparse_file, cparse_line, "Couldn't find '%s'.\n", $string);
+		   $$ = null;
+		 }
+               }
+               | INSERT LPAREN idstring RPAREN HBLOCK {
+		 $$ = new_node("insert");
+		 Setattr($$,"section",$idstring);
+		 Setattr($$,"code",$HBLOCK);
+		 Delete($HBLOCK);
+               }
+               | INSERT LPAREN idstring RPAREN LBRACE {
+		 String code;
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 $$ = new_node("insert");
+		 Setattr($$,"section",$idstring);
+		 Delitem(scanner_ccode,0);
+		 Delitem(scanner_ccode,DOH_END);
+		 code = Copy(scanner_ccode);
+		 Setattr($$,"code", code);
+		 Delete(code);
+	       }
                ;
       
 /* ------------------------------------------------------------
@@ -584,7 +964,42 @@ insert_directive : HBLOCK { throw new NotImplementedException("parser.y:4389"); 
     %module "modname"
    ------------------------------------------------------------ */
 
-module_directive: MODULE options idstring { throw new NotImplementedException("parser.y:4428"); }
+module_directive: MODULE options idstring {
+                 $$ = new_node("module");
+		 if ($options != null) {
+		   Setattr($$,"options",$options);
+		   if (Getattr($options,"directors") != null) {
+		     Wrapper_director_mode_set(1);
+		     if (cparse_cplusplus == 0) {
+		       Swig_error(cparse_file, cparse_line, "Directors are not supported for C code and require the -c++ option\n");
+		     }
+		   }
+		   if (Getattr($options,"dirprot") != null) {
+		     Wrapper_director_protected_mode_set(1);
+		   }
+		   if (Getattr($options,"allprotected") != null) {
+		     Wrapper_all_protected_mode_set(1);
+		   }
+		   if (Getattr($options,"templatereduce") != null) {
+		     template_reduce = 1;
+		   }
+		   if (Getattr($options,"notemplatereduce") != null) {
+		     template_reduce = 0;
+		   }
+		 }
+		 if (ModuleName == null) ModuleName = NewString($idstring);
+		 if (import_mode == 0) {
+		   /* first module included, we apply global
+		      ModuleName, which can be modify by -module */
+		   String mname = Copy(ModuleName);
+		   Setattr($$,"name",mname);
+		   Delete(mname);
+		 } else {
+		   /* import mode, we just pass the idstring */
+		   Setattr($$,"name",$idstring);
+		 }
+		 if (module_node == null) module_node = $$;
+	       }
                ;
 
 /* ------------------------------------------------------------
@@ -592,8 +1007,31 @@ module_directive: MODULE options idstring { throw new NotImplementedException("p
    %native(scriptname) type name (parms);
    ------------------------------------------------------------ */
 
-native_directive : NATIVE LPAREN identifier[name] RPAREN storage_class identifier[wrap_name] SEMI { throw new NotImplementedException("parser.y:4471"); }
-               | NATIVE LPAREN identifier RPAREN storage_class type declarator SEMI { throw new NotImplementedException("parser.y:4478"); }
+native_directive : NATIVE LPAREN identifier[name] RPAREN storage_class identifier[wrap_name] SEMI {
+                 $$ = new_node("native");
+		 Setattr($$,"name",$name);
+		 Setattr($$,"wrap:name",$wrap_name);
+		 Delete($storage_class);
+	         add_symbols($$);
+	       }
+               | NATIVE LPAREN identifier RPAREN storage_class type declarator SEMI {
+		 if (!SwigType_isfunction($declarator.type)) {
+		   Swig_error(cparse_file,cparse_line,"%%native declaration '%s' is not a function.\n", $declarator.id);
+		   $$ = null;
+		 } else {
+		     Delete(SwigType_pop_function($declarator.type));
+		     /* Need check for function here */
+		     SwigType_push($type,$declarator.type);
+		     $$ = new_node("native");
+	             Setattr($$,"name",$identifier);
+		     Setattr($$,"wrap:name",$declarator.id);
+		     Setattr($$,"type",$type);
+		     Setattr($$,"parms",$declarator.parms);
+		     Setattr($$,"decl",$declarator.type);
+		 }
+		 Delete($storage_class);
+	         add_symbols($$);
+	       }
                ;
 
 /* ------------------------------------------------------------
@@ -603,8 +1041,17 @@ native_directive : NATIVE LPAREN identifier[name] RPAREN storage_class identifie
    %pragma name
    ------------------------------------------------------------ */
 
-pragma_directive : PRAGMA pragma_lang identifier EQUAL pragma_arg { throw new NotImplementedException("parser.y:4505"); }
-              | PRAGMA pragma_lang identifier { throw new NotImplementedException("parser.y:4511"); }
+pragma_directive : PRAGMA pragma_lang identifier EQUAL pragma_arg {
+                 $$ = new_node("pragma");
+		 Setattr($$,"lang",$pragma_lang);
+		 Setattr($$,"name",$identifier);
+		 Setattr($$,"value",$pragma_arg);
+	       }
+              | PRAGMA pragma_lang identifier {
+		$$ = new_node("pragma");
+		Setattr($$,"lang",$pragma_lang);
+		Setattr($$,"name",$identifier);
+	      }
               ;
 
 pragma_arg    : string
@@ -612,20 +1059,123 @@ pragma_arg    : string
               ;
 
 pragma_lang   : LPAREN identifier RPAREN { $$ = $identifier; }
-              | %empty { throw new NotImplementedException("parser.y:4523"); }
+              | %empty { $$ = "swig"; }
               ;
 
 /* ------------------------------------------------------------
    %rename(newname) identifier;
    ------------------------------------------------------------ */
 
-rename_directive : rename_namewarn declarator idstring SEMI { throw new NotImplementedException("parser.y:4530"); }
-              | rename_namewarn LPAREN kwargs RPAREN declarator cpp_const SEMI { throw new NotImplementedException("parser.y:4576"); }
-              | rename_namewarn LPAREN kwargs RPAREN string SEMI { throw new NotImplementedException("parser.y:4623"); }
+rename_directive : rename_namewarn declarator idstring SEMI {
+                SwigType t = $declarator.type;
+		Hash kws = NewHash();
+		String fixname;
+		fixname = feature_identifier_fix($declarator.id);
+		Setattr(kws,"name",$idstring);
+		if (Len(t) == 0) t = null;
+		/* Special declarator check */
+		if (t != null) {
+		  if (SwigType_isfunction(t)) {
+		    SwigType decl = SwigType_pop_function(t);
+		    if (SwigType_ispointer(t)) {
+		      String nname = NewStringf("*%s",fixname);
+		      if ($rename_namewarn != 0) {
+			Swig_name_rename_add(Namespaceprefix, nname,decl,kws,$declarator.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,nname,decl,kws);
+		      }
+		      Delete(nname);
+		    } else {
+		      if ($rename_namewarn != 0) {
+			Swig_name_rename_add(Namespaceprefix,(fixname),decl,kws,$declarator.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,(fixname),decl,kws);
+		      }
+		    }
+		    Delete(decl);
+		  } else if (SwigType_ispointer(t)) {
+		    String nname = NewStringf("*%s",fixname);
+		    if ($rename_namewarn != 0) {
+		      Swig_name_rename_add(Namespaceprefix,(nname),null,kws,$declarator.parms);
+		    } else {
+		      Swig_name_namewarn_add(Namespaceprefix,(nname),null,kws);
+		    }
+		    Delete(nname);
+		  }
+		} else {
+		  if ($rename_namewarn != 0) {
+		    Swig_name_rename_add(Namespaceprefix,(fixname),null,kws,$declarator.parms);
+		  } else {
+		    Swig_name_namewarn_add(Namespaceprefix,(fixname),null,kws);
+		  }
+		}
+                $$ = null;
+		scanner_clear_rename();
+              }
+              | rename_namewarn LPAREN kwargs RPAREN declarator cpp_const SEMI {
+		String fixname;
+		Hash kws = $kwargs;
+		SwigType t = $declarator.type;
+		fixname = feature_identifier_fix($declarator.id);
+		if (Len(t) == 0) t = null;
+                directive_constraint_check(t, $cpp_const.constraint_node);
+		/* Special declarator check */
+		if (t != null) {
+		  if ($cpp_const.qualifier != null) SwigType_push(t,$cpp_const.qualifier);
+		  if (SwigType_isfunction(t)) {
+                    SwigType decl = directive_decl(SwigType_pop_function(t), $cpp_const.constraint_node);
+		    if (SwigType_ispointer(t)) {
+		      String nname = NewStringf("*%s",fixname);
+		      if ($rename_namewarn != 0) {
+			Swig_name_rename_add(Namespaceprefix, nname,decl,kws,$declarator.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,nname,decl,kws);
+		      }
+		      Delete(nname);
+		    } else {
+		      if ($rename_namewarn != 0) {
+			Swig_name_rename_add(Namespaceprefix,(fixname),decl,kws,$declarator.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,(fixname),decl,kws);
+		      }
+		    }
+		    Delete(decl);
+		  } else if (SwigType_ispointer(t)) {
+		    String nname = NewStringf("*%s",fixname);
+		    if ($rename_namewarn != 0) {
+		      Swig_name_rename_add(Namespaceprefix,(nname),null,kws,$declarator.parms);
+		    } else {
+		      Swig_name_namewarn_add(Namespaceprefix,(nname),null,kws);
+		    }
+		    Delete(nname);
+		  }
+		} else {
+		  if ($rename_namewarn != 0) {
+		    Swig_name_rename_add(Namespaceprefix,(fixname),null,kws,$declarator.parms);
+		  } else {
+		    Swig_name_namewarn_add(Namespaceprefix,(fixname),null,kws);
+		  }
+		}
+                $$ = null;
+		scanner_clear_rename();
+              }
+              | rename_namewarn LPAREN kwargs RPAREN string SEMI {
+		if ($rename_namewarn != 0) {
+		  Swig_name_rename_add(Namespaceprefix,$string,null,$kwargs,null);
+		} else {
+		  Swig_name_namewarn_add(Namespaceprefix,$string,null,$kwargs);
+		}
+		$$ = null;
+		scanner_clear_rename();
+              }
               ;
 
-rename_namewarn : RENAME { throw new NotImplementedException("parser.y:4634"); } 
-                | NAMEWARN { throw new NotImplementedException("parser.y:4637"); };
+rename_namewarn : RENAME {
+		    $$ = 1;
+                } 
+                | NAMEWARN {
+                    $$ = 0;
+                };
 
 
 /* ------------------------------------------------------------
@@ -650,29 +1200,113 @@ rename_namewarn : RENAME { throw new NotImplementedException("parser.y:4634"); }
    ------------------------------------------------------------ */
 
                   /* Non-global feature */
-feature_directive : FEATURE LPAREN idstring featattr RPAREN declarator cpp_const stringbracesemi { throw new NotImplementedException("parser.y:4664"); }
-                  | FEATURE LPAREN idstring COMMA stringnum featattr RPAREN declarator cpp_const SEMI { throw new NotImplementedException("parser.y:4670"); }
+feature_directive : FEATURE LPAREN idstring featattr RPAREN declarator cpp_const stringbracesemi {
+                    String val = $stringbracesemi != null ? NewString($stringbracesemi) : NewString("1");
+                    new_feature($idstring, val, $featattr, $declarator.id, $declarator.type, $declarator.parms, $cpp_const.qualifier, $cpp_const.constraint_node);
+                    $$ = null;
+                    scanner_clear_rename();
+                  }
+                  | FEATURE LPAREN idstring COMMA stringnum featattr RPAREN declarator cpp_const SEMI {
+                    String val = Len($stringnum) != 0 ? $stringnum : null;
+                    new_feature($idstring, val, $featattr, $declarator.id, $declarator.type, $declarator.parms, $cpp_const.qualifier, $cpp_const.constraint_node);
+                    $$ = null;
+                    scanner_clear_rename();
+                  }
 
                   /* Global feature */
-                  | FEATURE LPAREN idstring featattr RPAREN stringbracesemi { throw new NotImplementedException("parser.y:4678"); }
-                  | FEATURE LPAREN idstring COMMA stringnum featattr RPAREN SEMI { throw new NotImplementedException("parser.y:4684"); }
+                  | FEATURE LPAREN idstring featattr RPAREN stringbracesemi {
+                    String val = $stringbracesemi != null ? NewString($stringbracesemi) : NewString("1");
+                    new_feature($idstring, val, $featattr, null, null, null, null, null);
+                    $$ = null;
+                    scanner_clear_rename();
+                  }
+                  | FEATURE LPAREN idstring COMMA stringnum featattr RPAREN SEMI {
+                    String val = Len($stringnum) != 0 ? $stringnum : null;
+                    new_feature($idstring, val, $featattr, null, null, null, null, null);
+                    $$ = null;
+                    scanner_clear_rename();
+                  }
                   ;
 
 stringbracesemi : stringbrace
-                | SEMI { throw new NotImplementedException("parser.y:4693"); }
+                | SEMI { $$ = null; }
                 | PARMS LPAREN parms RPAREN SEMI { $$ = $parms; } 
                 ;
 
-featattr        : COMMA idstring EQUAL stringnum featattr[in] { throw new NotImplementedException("parser.y:4697"); }
-		| %empty { throw new NotImplementedException("parser.y:4703"); }
+featattr        : COMMA idstring EQUAL stringnum featattr[in] {
+		  $$ = NewHash();
+		  Setattr($$,"name",$idstring);
+		  Setattr($$,"value",$stringnum);
+		  if ($in != null) set_nextSibling($$, $in);
+		}
+		| %empty {
+		  $$ = null;
+		}
 		;
 
 /* %varargs() directive. */
 
-varargs_directive : VARARGS LPAREN varargs_parms RPAREN declarator cpp_const SEMI { throw new NotImplementedException("parser.y:4710"); };
+varargs_directive : VARARGS LPAREN varargs_parms RPAREN declarator cpp_const SEMI {
+                 Parm val;
+		 String name;
+		 SwigType t;
+		 if (Namespaceprefix != null) name = NewStringf("%s::%s", Namespaceprefix, $declarator.id);
+		 else name = NewString($declarator.id);
+		 val = $varargs_parms;
+		 if ($declarator.parms != null) {
+		   Setmeta(val,"parms",$declarator.parms);
+		 }
+		 t = $declarator.type;
+		 if (Len(t) == 0) t = null;
+		 if (t != null) {
+		   if ($cpp_const.qualifier != null) SwigType_push(t,$cpp_const.qualifier);
+		   if (SwigType_isfunction(t)) {
+		     SwigType decl = SwigType_pop_function(t);
+		     if (SwigType_ispointer(t)) {
+		       String nname = NewStringf("*%s",name);
+		       Swig_feature_set(Swig_cparse_features(), nname, decl, "feature:varargs", val, null);
+		       Delete(nname);
+		     } else {
+		       Swig_feature_set(Swig_cparse_features(), name, decl, "feature:varargs", val, null);
+		     }
+		     Delete(decl);
+		   } else if (SwigType_ispointer(t)) {
+		     String nname = NewStringf("*%s",name);
+		     Swig_feature_set(Swig_cparse_features(),nname,null,"feature:varargs",val, null);
+		     Delete(nname);
+		   }
+		 } else {
+		   Swig_feature_set(Swig_cparse_features(),name,null,"feature:varargs",val, null);
+		 }
+		 Delete(name);
+		 $$ = null;
+              };
 
 varargs_parms   : parms
-                | NUM_INT COMMA parm { throw new NotImplementedException("parser.y:4747"); }
+                | NUM_INT COMMA parm {
+		  int i;
+		  int n;
+		  Parm p;
+		  n = atoi(Char($NUM_INT.val));
+		  if (n <= 0) {
+		    Swig_error(cparse_file, cparse_line,"Argument count in %%varargs must be positive.\n");
+		    $$ = null;
+		  } else {
+		    String name = Getattr($parm, "name");
+		    $$ = Copy($parm);
+		    if (name != null)
+		      Setattr($$, "name", NewStringf("%s%d", name, n));
+		    for (i = 1; i < n; i++) {
+		      p = Copy($parm);
+		      name = Getattr(p, "name");
+		      if (name != null)
+		        Setattr(p, "name", NewStringf("%s%d", name, n-i));
+		      set_nextSibling(p,$$);
+		      Delete($$);
+		      $$ = p;
+		    }
+		  }
+                }
                ;
 
 
@@ -683,26 +1317,124 @@ varargs_parms   : parms
    %typemap(method) type1,type2,... = type;    - typemap copy
    ------------------------------------------------------------ */
 
-typemap_directive :  TYPEMAP LPAREN typemap_type RPAREN tm_list stringbrace { throw new NotImplementedException("parser.y:4781"); }
-               | TYPEMAP LPAREN typemap_type RPAREN tm_list SEMI { throw new NotImplementedException("parser.y:4802"); }
-               | TYPEMAP LPAREN typemap_type RPAREN tm_list EQUAL typemap_parm SEMI { throw new NotImplementedException("parser.y:4814"); }
+typemap_directive :  TYPEMAP LPAREN typemap_type RPAREN tm_list stringbrace {
+		   $$ = null;
+		   if ($typemap_type.method != null) {
+		     String code = null;
+		     $$ = new_node("typemap");
+                     Setfile($$, $TYPEMAP.filename);
+                     Setline($$, $TYPEMAP.line);
+		     Setattr($$,"method",$typemap_type.method);
+		     if ($typemap_type.kwargs != null) {
+		       ParmList kw = $typemap_type.kwargs;
+                       code = remove_block(kw, $stringbrace);
+		       Setattr($$,"kwargs", $typemap_type.kwargs);
+		     }
+		     code = code != null ? code : NewString($stringbrace);
+		     Setattr($$,"code", code);
+		     Delete(code);
+		     appendChild($$,$tm_list);
+		     Delete($typemap_type.kwargs);
+		     Delete($typemap_type.method);
+		   }
+	       }
+               | TYPEMAP LPAREN typemap_type RPAREN tm_list SEMI {
+		 $$ = null;
+		 if ($typemap_type.method != null) {
+		   $$ = new_node("typemap");
+                   Setfile($$, $TYPEMAP.filename);
+                   Setline($$, $TYPEMAP.line);
+		   Setattr($$,"method",$typemap_type.method);
+		   appendChild($$,$tm_list);
+		   Delete($typemap_type.method);
+		 }
+		 Delete($typemap_type.kwargs);
+	       }
+               | TYPEMAP LPAREN typemap_type RPAREN tm_list EQUAL typemap_parm SEMI {
+		   $$ = null;
+		   if ($typemap_type.method != null) {
+		     $$ = new_node("typemapcopy");
+                     Setfile($$, $TYPEMAP.filename);
+                     Setline($$, $TYPEMAP.line);
+		     Setattr($$,"method",$typemap_type.method);
+		     Setattr($$,"pattern", Getattr($typemap_parm,"pattern"));
+		     appendChild($$,$tm_list);
+		     Delete($typemap_type.method);
+		   }
+		   Delete($typemap_type.kwargs);
+	       }
                ;
 
 /* typemap method and optional kwargs */
 
-typemap_type   : kwargs { throw new NotImplementedException("parser.y:4831"); }
+typemap_type   : kwargs {
+		 String name = Getattr($kwargs, "name");
+		 Hash p = nextSibling($kwargs);
+		 $$.method = name;
+		 $$.kwargs = p;
+		 if (Getattr($kwargs, "value") != null) {
+		   Swig_error(cparse_file, cparse_line,
+			      "%%typemap method shouldn't have a value specified.\n");
+		 }
+		 while (p != null) {
+		   if (Getattr(p, "value") == null) {
+		     Swig_error(cparse_file, cparse_line,
+				"%%typemap attribute '%s' is missing its value.  If this is specifying the target language, that's no longer supported: use #ifdef SWIG<LANG> instead.\n",
+				Getattr(p, "name"));
+		     /* Set to empty value to avoid segfaults later. */
+		     Setattr(p, "value", "");
+		   }
+		   p = nextSibling(p);
+		 }
+                }
                ;
 
-tm_list        : tm_list_builder { throw new NotImplementedException("parser.y:4853"); }
+tm_list        : tm_list_builder {
+		 $$ = $tm_list_builder.parms;
+	       }
                ;
 
-tm_list_builder: typemap_parm { throw new NotImplementedException("parser.y:4858"); }
-	       | tm_list_builder[in] COMMA typemap_parm { throw new NotImplementedException("parser.y:4861"); }
+tm_list_builder: typemap_parm {
+                 $$.parms = $$.last = $typemap_parm;
+	       }
+	       | tm_list_builder[in] COMMA typemap_parm {
+		 // Build a linked list in the order specified, but avoiding
+		 // a right recursion rule because "Right recursion uses up
+		 // space on the Bison stack in proportion to the number of
+		 // elements in the sequence".
+		 set_nextSibling($in.last, $typemap_parm);
+		 $$.parms = $in.parms;
+		 $$.last = $typemap_parm;
+	       }
                ;
 
-typemap_parm   : type plain_declarator { throw new NotImplementedException("parser.y:4872"); }
-               | LPAREN parms RPAREN { throw new NotImplementedException("parser.y:4886"); }
-               | LPAREN parms[pattern] RPAREN LPAREN parms[in] RPAREN { throw new NotImplementedException("parser.y:4892"); }
+typemap_parm   : type plain_declarator {
+                  Parm parm;
+                  declarator_remove_locals_function(ref $plain_declarator);
+		  SwigType_push($type,$plain_declarator.type);
+		  $$ = new_node("typemapitem");
+		  parm = NewParmWithoutFileLineInfo($type,$plain_declarator.id);
+                  /* Only a leading array keeps '*' as its size, as in 'char [*]' but not 'char (*)[*]' */
+                  Swig_vla_star_parms(parm);
+		  Setattr($$,"pattern",parm);
+		  Setattr($$,"parms", $plain_declarator.parms);
+		  Delete(parm);
+		  /*		  $$ = NewParmWithoutFileLineInfo($type,$plain_declarator.id);
+				  Setattr($$,"parms",$plain_declarator.parms); */
+                }
+               | LPAREN parms RPAREN {
+                  $$ = new_node("typemapitem");
+                  Swig_vla_star_parms($parms);
+		  Setattr($$,"pattern",$parms);
+		  /*		  Setattr($$,"multitype",$parms); */
+               }
+               | LPAREN parms[pattern] RPAREN LPAREN parms[in] RPAREN {
+		 $$ = new_node("typemapitem");
+                 Swig_vla_star_parms($pattern);
+		 Setattr($$,"pattern", $pattern);
+		 /*                 Setattr($$,"multitype",$in); */
+		 Setattr($$,"parms",$in);
+               }
                ;
 
 /* ------------------------------------------------------------
@@ -710,43 +1442,384 @@ typemap_parm   : type plain_declarator { throw new NotImplementedException("pars
    %types(parmlist) %{ ... %}
    ------------------------------------------------------------ */
 
-types_directive : TYPES LPAREN parms RPAREN stringbracesemi { throw new NotImplementedException("parser.y:4906"); }
+types_directive : TYPES LPAREN parms RPAREN stringbracesemi {
+                   $$ = new_node("types");
+		   Setattr($$,"parms",$parms);
+                   if ($stringbracesemi != null)
+		     Setattr($$,"convcode",NewString($stringbracesemi));
+               }
                ;
 
 /* ------------------------------------------------------------
    %template(name) tname<args>;
    ------------------------------------------------------------ */
 
-template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN valparms GREATERTHAN SEMI { throw new NotImplementedException("parser.y:4918"); }
+template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN valparms GREATERTHAN SEMI {
+                  Parm p;
+		  Node n = null;
+		  Node outer_class = currentOuterClass;
+		  Symtab tscope = null;
+		  String symname = $idstringopt != null ? NewString($idstringopt) : null;
+		  int errored_flag = 0;
+		  String idcolonnt;
+
+		  $$ = null;
+
+		  tscope = Swig_symbol_current();          /* Get the current scope */
+
+		  /* If the class name is qualified, we need to create or lookup namespace entries */
+		  idcolonnt = resolve_create_node_scope($idcolonnt, 0, out errored_flag);
+
+		  if (errored_flag == 0) {
+		    if (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0)
+		      outer_class = nscope_inner;
+
+		    /*
+		      We use the new namespace entry 'nscope' only to
+		      emit the template node. The template parameters are
+		      resolved in the current 'tscope'.
+
+		      This is closer to the C++ (typedef) behavior.
+		    */
+		    n = Swig_cparse_template_locate(idcolonnt, $valparms, symname, tscope);
+		  }
+
+		  /* Patch the argument types to respect namespaces */
+		  p = $valparms;
+		  while (p != null) {
+		    SwigType value = Getattr(p,"value");
+		    if (value == null) {
+		      SwigType ty = Getattr(p,"type");
+		      if (ty != null) {
+			SwigType rty = null;
+			int reduce = template_reduce;
+			if (reduce != 0 || !SwigType_ispointer(ty)) {
+			  rty = Swig_symbol_typedef_reduce(ty,tscope);
+			  if (reduce == 0) reduce = SwigType_ispointer(rty) ? 1 : 0;
+			}
+			ty = reduce != 0 ? Swig_symbol_type_qualify(rty,tscope) : Swig_symbol_type_qualify(ty,tscope);
+			Setattr(p,"type",ty);
+			Delete(ty);
+			Delete(rty);
+		      }
+		    } else {
+		      value = Swig_symbol_type_qualify(value,tscope);
+		      Setattr(p,"value",value);
+		      Delete(value);
+		    }
+
+		    p = nextSibling(p);
+		  }
+
+		  /* Look for the template */
+		  {
+                    Node nn = n;
+                    Node linklistend = null;
+                    Node linkliststart = null;
+                    while (nn != null) {
+                      Node templnode = null;
+                      if (GetFlag(nn, "instantiate")) {
+			Delattr(nn, "instantiate");
+			{
+			  int nnisclass = (Strcmp(Getattr(nn, "templatetype"), "class") == 0) ? 1 : 0; /* class template not a classforward nor function template */
+			  Parm tparms = Getattr(nn, "templateparms");
+			  int specialized = tparms == null ? 1 : 0; /* fully specialized (an explicit specialization) */
+			  String tname = Copy(idcolonnt);
+			  Node primary_template = Swig_symbol_clookup(tname, null);
+
+			  /* Expand the template */
+			  ParmList temparms = Swig_cparse_template_parms_expand($valparms, primary_template, nn);
+                          set_placeholder_template_argument_types(temparms, Getattr(nnisclass != 0 && primary_template != null ? primary_template : nn, "templateparms"));
+
+                          templnode = copy_node(nn);
+			  update_nested_classes(templnode); /* update classes nested within template */
+                          /* We need to set the node name based on name used to instantiate */
+                          Setattr(templnode,"name",tname);
+			  Delete(tname);
+                          if (specialized == 0) {
+                            Delattr(templnode,"sym:typename");
+                          } else {
+                            Setattr(templnode,"sym:typename","1");
+                          }
+			  /* for now, nested %template is allowed only in the same scope as the template declaration */
+                          if (symname != null && !(nnisclass != 0 && ((outer_class != null && (outer_class != Getattr(nn, "nested:outer")))
+			    ||(extendmode != 0 && current_class != null && (current_class != Getattr(nn, "nested:outer")))))) {
+			    /*
+			       Comment this out for 1.3.28. We need to
+			       re-enable it later but first we need to
+			       move %ignore from using %rename to use
+			       %feature(ignore).
+
+			       String *symname = Swig_name_make(templnode, 0, symname, 0, 0);
+			    */
+                            Swig_cparse_template_expand(templnode, symname, temparms, tscope);
+                            Setattr(templnode, "sym:name", symname);
+                          } else {
+                                                        String nname = NewStringf("__dummy_%d__", yyparse_cnt++);
+                            Swig_cparse_template_expand(templnode,nname,temparms,tscope);
+                            Setattr(templnode,"sym:name",nname);
+                            SetFlag(templnode,"hidden");
+			    Delete(nname);
+                            Setattr(templnode,"feature:onlychildren", "typemap,typemapitem,typemapcopy,typedef,types,fragment,apply");
+			    if (symname != null) {
+			      Swig_warning(WARN_PARSE_NESTED_TEMPLATE, cparse_file, cparse_line, "Named nested template instantiations not supported. Processing as if no name was given to %%template().\n");
+			    }
+                          }
+                          Delattr(templnode,"templatetype");
+                          Setattr(templnode,"template",nn);
+                          Setfile(templnode,cparse_file);
+                          Setline(templnode,cparse_line);
+                          Delete(temparms);
+			  if (outer_class != null && nnisclass != 0) {
+			    SetFlag(templnode, "nested");
+			    Setattr(templnode, "nested:outer", outer_class);
+			  }
+                          add_symbols_copy(templnode);
+
+			  if (Equal(nodeType(templnode), "classforward") && !(GetFlag(templnode, "feature:ignore") || GetFlag(templnode, "hidden"))) {
+			    var warnfilter = SWIG_WARN_NODE_BEGIN(templnode);
+			    /* A full template class definition is required in order to wrap a template class as a proxy class so this %template is ineffective. */
+			    if (GetFlag(templnode, "nested:forward"))
+			      Swig_warning(WARN_PARSE_TEMPLATE_NESTED, cparse_file, cparse_line, "Unsupported template nested class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), Getattr(templnode, "sym:name"));
+			    else
+			      Swig_warning(WARN_PARSE_TEMPLATE_FORWARD, cparse_file, cparse_line, "Template forward class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), Getattr(templnode, "sym:name"));
+			    SWIG_WARN_NODE_END(warnfilter);
+			  } else if (GetFlag(templnode, "nested:ignore") && !GetFlag(templnode, "hidden")) {
+			    /* A nested template class kept only as an ignored class (the target language does not
+			       support nested classes) cannot be instantiated as a wrappable proxy class. */
+			    var warnfilter = SWIG_WARN_NODE_BEGIN(templnode);
+			    Swig_warning(WARN_PARSE_TEMPLATE_NESTED, cparse_file, cparse_line, "Unsupported template nested class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), symname);
+			    SWIG_WARN_NODE_END(warnfilter);
+			  }
+
+                          if (Strcmp(nodeType(templnode),"class") == 0) {
+
+                            /* Identify pure abstract methods */
+                            Setattr(templnode,"abstracts", pure_abstracts(firstChild(templnode)));
+
+                            /* Set up inheritance in symbol table */
+                            {
+                              Symtab  csyms;
+                              List baselist = Getattr(templnode,"baselist");
+                              csyms = Swig_symbol_current();
+                              Swig_symbol_setscope(Getattr(templnode,"symtab"));
+                              if (baselist != null) {
+                                List bases = Swig_make_inherit_list(Getattr(templnode,"name"),baselist, Namespaceprefix);
+                                if (bases != null) {
+                                  Iterator s;
+                                  for (s = First(bases); s.item != null; s = Next(s)) {
+                                    Symtab st = Getattr(s.item,"symtab");
+                                    if (st != null) {
+				      Setfile(st,Getfile(s.item));
+				      Setline(st,Getline(s.item));
+                                      Swig_symbol_inherit(st);
+                                    }
+                                  }
+				  Delete(bases);
+                                }
+                              }
+                              Swig_symbol_setscope(csyms);
+                            }
+
+                            /* Merge in %extend methods for this class.
+			       This only merges methods within %extend for a template specialized class such as
+			         template<typename T> class K {}; %extend K<int> { ... }
+			       The copy_node() call above has already added in the generic %extend methods such as
+			         template<typename T> class K {}; %extend K { ... } */
+
+			    /* !!! This may be broken.  We may have to add the
+			       %extend methods at the beginning of the class */
+                            {
+                              String stmp = null;
+                              String clsname;
+                              Node am;
+                              if (Namespaceprefix != null) {
+                                clsname = stmp = NewStringf("%s::%s", Namespaceprefix, Getattr(templnode,"name"));
+                              } else {
+                                clsname = Getattr(templnode,"name");
+                              }
+                              am = Getattr(Swig_extend_hash(),clsname);
+                              if (am != null) {
+                                Symtab st = Swig_symbol_current();
+                                Swig_symbol_setscope(Getattr(templnode,"symtab"));
+                                /*			    Printf(stdout,"%s: %s %p %p\n", Getattr(templnode,"name"), clsname, Swig_symbol_current(), Getattr(templnode,"symtab")); */
+                                Swig_extend_merge(templnode,am);
+                                Swig_symbol_setscope(st);
+				Swig_extend_append_previous(templnode,am);
+                                Delattr(Swig_extend_hash(),clsname);
+                              }
+			      if (stmp != null) Delete(stmp);
+                            }
+
+                            /* Add to classes hash */
+			    if (classes == null)
+			      classes = NewHash();
+
+			    if (Namespaceprefix != null) {
+			      String temp = NewStringf("%s::%s", Namespaceprefix, Getattr(templnode,"name"));
+			      Setattr(classes,temp,templnode);
+			      Delete(temp);
+			    } else {
+			      String qs = Swig_symbol_qualifiedscopename(templnode);
+			      Setattr(classes, qs,templnode);
+			      Delete(qs);
+			    }
+                          }
+                        }
+
+                        /* all the overloaded function templates are added into a linked list */
+                        if (linkliststart == null)
+                          linkliststart = templnode;
+                        if (nscope_inner != null) {
+                          /* non-global namespace */
+                          if (templnode != null) {
+                            appendChild(nscope_inner,templnode);
+			    Delete(templnode);
+                            if (nscope != null) $$ = nscope;
+                          }
+                        } else {
+                          /* global namespace */
+                          if (linklistend == null) {
+                            $$ = templnode;
+                          } else {
+                            set_nextSibling(linklistend,templnode);
+			    Delete(templnode);
+                          }
+                          linklistend = templnode;
+                        }
+                      }
+                      /* Repeat for overloaded function templates, a class template never has a sibling */
+                      nn = Getattr(nn, "csym:nextSibling");
+                    }
+                    update_defaultargs(linkliststart);
+                    update_abstracts(linkliststart);
+		  }
+	          Swig_symbol_setscope(tscope);
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  Delete(symname);
+                }
                ;
 
 /* ------------------------------------------------------------
    %warn "text"
    ------------------------------------------------------------ */
 
-warn_directive : WARN string { throw new NotImplementedException("parser.y:5170"); }
+warn_directive : WARN string {
+		  Swig_warning(0,cparse_file, cparse_line,"%s\n", $string);
+		  $$ = null;
+               }
                ;
 
 /* ======================================================================
  *                              C Parsing
  * ====================================================================== */
 
-c_declaration   : c_decl { throw new NotImplementedException("parser.y:5180"); }
+c_declaration   : c_decl {
+                    $$ = $c_decl;
+                    if ($$ != null) {
+   		      add_symbols($$);
+                      default_arguments($$);
+   	            }
+                }
                 | c_enum_decl
                 | c_enum_forward_decl
                 | deduction_guide
 
 /* An extern C type declaration, disable cparse_cplusplus if needed. */
 
-                | EXTERN string LBRACE { throw new NotImplementedException("parser.y:5193"); } interface RBRACE { throw new NotImplementedException("parser.y:5197"); }
-                | cpp_lambda_decl { throw new NotImplementedException("parser.y:5226"); }
-                | USING idcolon EQUAL type plain_declarator SEMI { throw new NotImplementedException("parser.y:5232"); }
+                | EXTERN string LBRACE {
+		  if (Strcmp($string,"C") == 0) {
+		    cparse_externc = 1;
+		  }
+		} interface RBRACE {
+		  cparse_externc = 0;
+		  if (Strcmp($string,"C") == 0) {
+		    Node n = firstChild($interface);
+		    $$ = new_node("extern");
+		    Setattr($$,"name",$string);
+		    appendChild($$,n);
+		    while (n != null) {
+		      String s = Getattr(n, "storage");
+		      if (s != null) {
+			if (Strstr(s, "thread_local") >= 0) {
+			  Insert(s,0,"externc ");
+			} else if (!Equal(s, "typedef")) {
+			  Setattr(n,"storage","externc");
+			}
+		      } else {
+			Setattr(n,"storage","externc");
+		      }
+		      n = nextSibling(n);
+		    }
+		  } else {
+		    if (!Equal($string,"C++")) {
+		      Swig_warning(WARN_PARSE_UNDEFINED_EXTERN,cparse_file, cparse_line,"Unrecognized extern type \"%s\".\n", $string);
+		    }
+		    $$ = new_node("extern");
+		    Setattr($$,"name",$string);
+		    appendChild($$,firstChild($interface));
+		  }
+                }
+                | cpp_lambda_decl {
+		  $$ = $cpp_lambda_decl;
+		  var warnfilter = SWIG_WARN_NODE_BEGIN($$);
+		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
+		  SWIG_WARN_NODE_END(warnfilter);
+		}
+                | USING idcolon EQUAL type plain_declarator SEMI {
+		  /* Convert using statement to a typedef statement */
+		  $$ = new_node("cdecl");
+		  Setattr($$,"type",$type);
+		  Setattr($$,"storage","typedef");
+		  Setattr($$,"name",$idcolon);
+		  Setattr($$,"decl",$plain_declarator.type);
+		  SetFlag($$,"typealias");
+		  add_symbols($$);
+		}
                 /* Alias declaration for a function type written with the C++11 alternate function syntax, such as
                    'using FP = auto (*)(int) -> int;'.  A 'noexcept' before the '->' is in the abstract declarator's type. */
-                | USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI { throw new NotImplementedException("parser.y:5244"); }
-                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL type plain_declarator SEMI { throw new NotImplementedException("parser.y:5255"); }
+                | USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI {
+                  $$ = new_node("cdecl");
+                  Setattr($$, "type", $cpp_alternate_rettype);
+                  Setattr($$, "storage", "typedef");
+                  Setattr($$, "name", $idcolon);
+                  Setattr($$, "decl", $abstract_declarator.type);
+                  SetFlag($$, "typealias");
+                  if ($auto_type_holder.qualifier != null)
+                    Swig_error(cparse_file, cparse_line, "Alias %s with a trailing return type cannot have a qualifier on 'auto'.\n", $idcolon);
+                  add_symbols($$);
+                }
+                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL type plain_declarator SEMI {
+		  /* Convert alias template to a "template" typedef statement */
+		  $$ = new_node("template");
+		  Setattr($$,"type",$type);
+		  Setattr($$,"storage","typedef");
+		  Setattr($$,"name",$idcolon);
+		  Setattr($$,"decl",$plain_declarator.type);
+		  Setattr($$,"templateparms",$template_parms);
+		  Setattr($$,"templatetype","cdecl");
+		  SetFlag($$,"aliastemplate");
+		  if ($requires_clause_opt != null)
+		    Setattr($$, "constraint", $requires_clause_opt);
+		  add_symbols($$);
+		}
                 /* Alias template for a function type written with the C++11 alternate function syntax. */
-                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI { throw new NotImplementedException("parser.y:5270"); }
+                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI {
+                  $$ = new_node("template");
+                  Setattr($$, "type", $cpp_alternate_rettype);
+                  Setattr($$, "storage", "typedef");
+                  Setattr($$, "name", $idcolon);
+                  Setattr($$, "decl", $abstract_declarator.type);
+                  Setattr($$, "templateparms", $template_parms);
+                  Setattr($$, "templatetype", "cdecl");
+                  SetFlag($$, "aliastemplate");
+                  if ($requires_clause_opt != null)
+                    Setattr($$, "constraint", $requires_clause_opt);
+                  if ($auto_type_holder.qualifier != null)
+                    Swig_error(cparse_file, cparse_line, "Alias %s with a trailing return type cannot have a qualifier on 'auto'.\n", $idcolon);
+                  add_symbols($$);
+                }
                 | cpp_static_assert
                 ;
 
@@ -754,8 +1827,144 @@ c_declaration   : c_decl { throw new NotImplementedException("parser.y:5180"); }
    A C global declaration of some kind (may be variable, function, typedef, etc.)
    ------------------------------------------------------------ */
 
-c_decl  : storage_class type declarator cpp_const initializer { throw new NotImplementedException("parser.y:5292"); } c_decl_tail { throw new NotImplementedException("parser.y:5294"); }
-	   | storage_class type declarator cpp_const EQUAL error SEMI { throw new NotImplementedException("parser.y:5385"); }
+c_decl  : storage_class type declarator cpp_const initializer {
+              declarator_list_storage = $storage_class;
+            } c_decl_tail {
+	      String decl;
+              check_parameter_only_array(ref $declarator);
+              $$ = new_node("cdecl");
+              decl = qualified_declarator_type($declarator, ref $cpp_const, $storage_class);
+              use_declarator_qualifiers(ref $cpp_const, $declarator);
+	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
+	      Setattr($$,"type",$type);
+	      Setattr($$,"storage",$storage_class);
+	      Setattr($$,"name",$declarator.id);
+	      Setattr($$,"decl",decl);
+	      Setattr($$,"parms",$declarator.parms);
+	      Setattr($$,"value",$initializer.val);
+              if ($declarator.explicit_object_type != null)
+                check_explicit_object_parameter($$, $storage_class, $cpp_const.qualifier, $cpp_const.refqualifier, $declarator.explicit_object_type);
+	      if ($initializer.stringval != null) Setattr($$, "stringval", $initializer.stringval);
+	      if ($initializer.numval != null) Setattr($$, "numval", $initializer.numval);
+	      Setattr($$,"throws",$cpp_const.throws);
+	      Setattr($$,"throw",$cpp_const.throwf);
+	      Setattr($$,"noexcept",$cpp_const.nexcept);
+	      Setattr($$,"final",$cpp_const.final);
+              if ($cpp_const.constraint_node != null)
+                Setattr($$, "constraint", $cpp_const.constraint_node);
+	      if ($initializer.val != null && $initializer.type != 0) {
+		/* store initializer type as it might be different to the declared type */
+		SwigType valuetype = NewSwigType($initializer.type);
+		if (Len(valuetype) > 0) {
+		  Setattr($$, "valuetype", valuetype);
+		} else {
+		  /* If we can't determine the initializer type use the declared type. */
+		  Setattr($$, "valuetype", $type);
+		}
+		Delete(valuetype);
+	      }
+	      if ($c_decl_tail == null) {
+		if (Len(scanner_ccode) > 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr($$,"code",code);
+		  Delete(code);
+		}
+	      } else {
+		Node n = $c_decl_tail;
+		/* Inherit attributes */
+		while (n != null) {
+		  String type = Copy($type);
+		  Setattr(n,"type",type);
+		  Setattr(n,"storage",$storage_class);
+		  n = nextSibling(n);
+		  Delete(type);
+		}
+	      }
+	      if ($initializer.bitfield != null) {
+		Setattr($$,"bitfield", $initializer.bitfield);
+	      }
+
+	      if ($declarator.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix($declarator.id);
+		if (p != null) {
+		  /* This is a special case. If the scope name of the declaration exactly
+		     matches that of the declaration, then we will allow it. Otherwise, delete. */
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last($declarator.id);
+		    Setattr($$, "name", lstr);
+		    Delete(lstr);
+		    set_nextSibling($$, $c_decl_tail);
+		  } else {
+		    Delete($$);
+		    $$ = $c_decl_tail;
+		  }
+		  Delete(p);
+		} else if (Strncmp($declarator.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete($$);
+		  $$ = $c_decl_tail;
+		} else {
+		  set_nextSibling($$, $c_decl_tail);
+		}
+	      } else {
+		Swig_error(cparse_file, cparse_line, "Missing symbol name for global declaration\n");
+		$$ = null;
+	      }
+
+	      if ($cpp_const.qualifier != null && $storage_class != null && Strstr($storage_class, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
+              /* C++20 abbreviated function template: any parm typed 'auto' becomes an invented type template parameter. */
+              if ($$ != null) promote_abbreviated_template($$, null);
+              declarator_list_storage = null;
+	      Delete($storage_class);
+           }
+	   | storage_class type declarator cpp_const EQUAL error SEMI {
+	      String decl = qualified_declarator_type($declarator, ref $cpp_const, $storage_class);
+	      $$ = new_node("cdecl");
+              use_declarator_qualifiers(ref $cpp_const, $declarator);
+	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
+	      Setattr($$, "type", $type);
+	      Setattr($$, "storage", $storage_class);
+	      Setattr($$, "name", $declarator.id);
+	      Setattr($$, "decl", decl);
+	      Setattr($$, "parms", $declarator.parms);
+
+	      /* Set dummy value to avoid adding in code for handling missing value in later stages */
+	      Setattr($$, "value", "*parse error*");
+	      SetFlag($$, "valueignored");
+
+	      Setattr($$, "throws", $cpp_const.throws);
+	      Setattr($$, "throw", $cpp_const.throwf);
+	      Setattr($$, "noexcept", $cpp_const.nexcept);
+	      Setattr($$, "final", $cpp_const.final);
+
+	      if ($declarator.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix($declarator.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last($declarator.id);
+		    Setattr($$, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete($$);
+		    $$ = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp($declarator.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete($$);
+		  $$ = null;
+		}
+	      }
+
+	      if ($cpp_const.qualifier != null && $storage_class != null && Strstr($storage_class, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
+	      Delete($storage_class);
+	   }
            /* Alternate function syntax introduced in C++11, with the C++20 constrained placeholder allowed too:
             *   auto funcName(int x, int y) -> int;
             *   Numeric auto fn(int x) -> int { return x; }
@@ -765,7 +1974,95 @@ c_decl  : storage_class type declarator cpp_const initializer { throw new NotImp
             * placeholder is not valid C++ here, the declared type has to be the placeholder on its own.
             * The trailing requires-clause comes after the trailing return type, that being the end of the
             * declarator, and is conjoined with any type-constraint on the placeholder. */
-           | storage_class auto_type_holder declarator cpp_const ARROW { throw new NotImplementedException("parser.y:5439"); } trailing_rettype { throw new NotImplementedException("parser.y:5443"); } requires_clause_opt virt_specifier_seq_opt initializer c_decl_tail { throw new NotImplementedException("parser.y:5445"); }
+           | storage_class auto_type_holder declarator cpp_const ARROW {
+	      /* The function parameters are in scope in the trailing return type, so make them visible to any
+	       * decltype in it for as long as it is being reduced. */
+	      trailing_rettype_begin($declarator.parms, $storage_class, $cpp_const.qualifier);
+	     } trailing_rettype {
+	      trailing_rettype_end();
+	     } requires_clause_opt virt_specifier_seq_opt initializer c_decl_tail {
+	      String placeholder_parm = trailing_rettype_state.placeholder_parm;
+	      $$ = new_node("cdecl");
+	      if ($cpp_const.qualifier != null) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
+	      Setattr($$,"type",$trailing_rettype);
+	      if (trailing_rettype_state.unusable != null)
+		Setattr($$, "decltypeunusable", trailing_rettype_state.unusable);
+	      /* A trailing return type that is itself a placeholder, 'auto f() -> auto' or 'auto f() -> decltype(auto)',
+	       * still leaves the return type to be deduced from the body.  A placeholder from an abbreviated parameter
+	       * is not one of those - promote_abbreviated_template() fills it in below. */
+	      if (SwigType_isauto($trailing_rettype) && placeholder_parm == null)
+		SetFlag($$, "autodeducefrombody");
+	      if (placeholder_parm != null && !SwigType_isauto($trailing_rettype)) {
+		/* The placeholder is buried in a template argument, as in '-> std::vector<decltype(value)>', not the type's base, so cannot be replaced. */
+		Swig_warning(WARN_CPP11_DECLTYPE, cparse_file, cparse_line, "Unable to deduce decltype for '%s'.\n", placeholder_parm);
+	      }
+	      Setattr($$,"storage",$storage_class);
+	      Setattr($$,"name",$declarator.id);
+	      Setattr($$,"decl",$declarator.type);
+	      Setattr($$,"parms",$declarator.parms);
+	      /* A pure specifier, '= delete' or '= default', as for any other function declaration. */
+	      Setattr($$, "value", $initializer.val);
+	      Setattr($$,"throws",$cpp_const.throws);
+	      Setattr($$,"throw",$cpp_const.throwf);
+	      Setattr($$,"noexcept",$cpp_const.nexcept);
+	      /* virt_specifier_seq_opt matches after the requires-clause and cpp_const before the return type, so only one can be present. */
+	      Setattr($$, "final", $virt_specifier_seq_opt != null ? $virt_specifier_seq_opt : $cpp_const.final);
+	      set_concept_constraint($$, $auto_type_holder.conceptid);
+	      if ($requires_clause_opt != null) {
+		Node placeholder = Getattr($$, "constraint");
+		Node constraint = placeholder != null ? Constraint_combine("and", placeholder, $requires_clause_opt) : $requires_clause_opt;
+		Setattr($$, "constraint", constraint);
+	      }
+	      if ($auto_type_holder.qualifier != null)
+		Swig_error(cparse_file, cparse_line, "Function %s with a trailing return type cannot have a qualifier on 'auto'.\n", Swig_name_decl($$));
+	      if ($declarator.explicit_object_type != null)
+		check_explicit_object_parameter($$, $storage_class, $cpp_const.qualifier, $cpp_const.refqualifier, $declarator.explicit_object_type);
+	      if ($c_decl_tail == null) {
+		if (Len(scanner_ccode) > 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr($$,"code",code);
+		  Delete(code);
+		}
+	      } else {
+		Node n = $c_decl_tail;
+		while (n != null) {
+		  SwigType type = Copy($trailing_rettype);
+		  Setattr(n,"type",type);
+		  Setattr(n,"storage",$storage_class);
+		  n = nextSibling(n);
+		  Delete(type);
+		}
+	      }
+
+	      if ($declarator.id != null) {
+		String p = Swig_scopename_prefix($declarator.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last($declarator.id);
+		    Setattr($$,"name",lstr);
+		    Delete(lstr);
+		    set_nextSibling($$, $c_decl_tail);
+		  } else {
+		    Delete($$);
+		    $$ = $c_decl_tail;
+		  }
+		  Delete(p);
+		} else if (Strncmp($declarator.id, "::", 2) == 0) {
+		  Delete($$);
+		  $$ = $c_decl_tail;
+		}
+	      } else {
+		set_nextSibling($$, $c_decl_tail);
+	      }
+
+	      if ($cpp_const.qualifier != null && $storage_class != null && Strstr($storage_class, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
+	      /* Promote any 'auto' / 'Concept auto' parm to an invented type template parameter, completing any return type placeholder. */
+	      if ($$ != null) promote_abbreviated_template($$, placeholder_parm);
+	      Delete($storage_class);
+	   }
            /* C++14 allows the trailing return type to be omitted.  It's
             * probably not feasible for SWIG to deduce it but we should
             * at least support parsing this so that the rest of an API
@@ -778,12 +2075,120 @@ c_decl  : storage_class type declarator cpp_const initializer { throw new NotImp
             * initialiser deduces the type of that element from C++17 onwards, which is also what the compilers
             * that implement N3922 do for C++11 and C++14.
             */
-           | storage_class auto_type_holder declarator cpp_const LBRACE { throw new NotImplementedException("parser.y:5540"); }
+           | storage_class auto_type_holder declarator cpp_const LBRACE {
+	      bool braced_initialiser = !SwigType_isfunction($declarator.type);
+	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+
+	      $$ = new_node("cdecl");
+	      if ($cpp_const.qualifier != null) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
+	      if (braced_initialiser) {
+		String value = braced_initialiser_value(scanner_ccode);
+		Define dtype = expression_dtype_from_text(value, literal_type_code(value));
+		SwigType type;
+		if ($auto_type_holder.isdecltypeauto == 0)
+		  collapse_forwarding_reference($declarator.type, dtype);
+		/* A reference binds to the array a string literal is, whose length is not known from the undecoded
+		 * text here, so it is left undeduced rather than deduced as a reference to a pointer. */
+		if (SwigType_isanyreference($declarator.type) && (dtype.type == T_STRING || dtype.type == T_WSTRING))
+		  type = null;
+		else
+		  type = auto_variable_type(dtype, $declarator.type, $auto_type_holder.qualifier, $auto_type_holder.isdecltypeauto);
+		if (type == null)
+		  type = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+		Setattr($$, "type", type);
+		Setattr($$, "valuetype", type);
+		if (Len(value) > 0)
+		  Setattr($$, "value", value);
+		set_concept_constraint($$, $auto_type_holder.conceptid);
+		Delete(dtype.unparenthesised);
+		Delete(dtype.newtype);
+		Delete(value);
+		Delete(type);
+	      } else {
+		set_auto_type($$, $auto_type_holder.qualifier, $auto_type_holder.conceptid);
+	      }
+	      Setattr($$, "storage", $storage_class);
+	      Setattr($$, "name", $declarator.id);
+	      Setattr($$, "decl", $declarator.type);
+	      Setattr($$, "parms", $declarator.parms);
+	      Setattr($$, "throws", $cpp_const.throws);
+	      Setattr($$, "throw", $cpp_const.throwf);
+	      Setattr($$, "noexcept", $cpp_const.nexcept);
+	      Setattr($$, "final", $cpp_const.final);
+	      if ($declarator.explicit_object_type != null)
+		check_explicit_object_parameter($$, $storage_class, $cpp_const.qualifier, $cpp_const.refqualifier, $declarator.explicit_object_type);
+
+	      if ($declarator.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix($declarator.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last($declarator.id);
+		    Setattr($$, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete($$);
+		    $$ = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp($declarator.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete($$);
+		  $$ = null;
+		}
+	      }
+
+	      if ($cpp_const.qualifier != null && $storage_class != null && Strstr($storage_class, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
+	      Delete($storage_class);
+	   }
 	   // C++14.  Like the previous case but a declaration rather than a
 	   // definition.  A C++ compiler will deduce the return type when it
 	   // sees the corresponding definition, but SWIG may never see that
 	   // definition.
-           | storage_class auto_type_holder declarator cpp_const SEMI { throw new NotImplementedException("parser.y:5613"); }
+           | storage_class auto_type_holder declarator cpp_const SEMI {
+	      $$ = new_node("cdecl");
+	      if ($cpp_const.qualifier != null) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
+              set_auto_type($$, $auto_type_holder.qualifier, $auto_type_holder.conceptid);
+	      Setattr($$, "storage", $storage_class);
+	      Setattr($$, "name", $declarator.id);
+	      Setattr($$, "decl", $declarator.type);
+	      Setattr($$, "parms", $declarator.parms);
+	      Setattr($$, "throws", $cpp_const.throws);
+	      Setattr($$, "throw", $cpp_const.throwf);
+	      Setattr($$, "noexcept", $cpp_const.nexcept);
+	      Setattr($$, "final", $cpp_const.final);
+	      if ($declarator.explicit_object_type != null)
+		check_explicit_object_parameter($$, $storage_class, $cpp_const.qualifier, $cpp_const.refqualifier, $declarator.explicit_object_type);
+
+	      if ($declarator.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix($declarator.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last($declarator.id);
+		    Setattr($$, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete($$);
+		    $$ = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp($declarator.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete($$);
+		  $$ = null;
+		}
+	      }
+
+	      if ($cpp_const.qualifier != null && $storage_class != null && Strstr($storage_class, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
+	      Delete($storage_class);
+	   }
            /* C++11 auto variable declaration.  The declarator carries any '&', '&&', '*' and cv-qualifiers applied
               to the placeholder, so 'auto&& r = 42;' has type 'int' and decl 'z.'.  A cv-qualifier on the
               placeholder itself is kept on the deduced type, so 'const auto x = 42;' has type 'q(const).int'.
@@ -791,19 +2196,81 @@ c_decl  : storage_class type declarator cpp_const initializer { throw new NotImp
               The same rule takes a function declarator, which is how the C++20 defaulted comparison operator
               'auto operator<=>(const S&) const = default;' and the deleted function 'auto m() = delete;' are
               parsed.  A cv-qualifier or noexcept-specifier there belongs to the function, not the placeholder. */
-           | storage_class auto_type_holder declarator cpp_const EQUAL auto_initializer auto_decl_tail { throw new NotImplementedException("parser.y:5661"); }
+           | storage_class auto_type_holder declarator cpp_const EQUAL auto_initializer auto_decl_tail {
+	      $$ = new_node("cdecl");
+	      Setattr($$, "storage", $storage_class);
+              Setattr($$, "name", $declarator.id);
+              Setattr($$, "decl", $declarator.type);
+              Setattr($$, "value", $auto_initializer.val);
+              if ($auto_initializer.stringval != null)
+                Setattr($$, "stringval", $auto_initializer.stringval);
+              if ($auto_initializer.numval != null)
+                Setattr($$, "numval", $auto_initializer.numval);
+              Setattr($$, "refqualifier", $cpp_const.refqualifier);
+              Setattr($$, "throws", $cpp_const.throws);
+              Setattr($$, "throw", $cpp_const.throwf);
+              Setattr($$, "noexcept", $cpp_const.nexcept);
+              Setattr($$, "final", $cpp_const.final);
+              if ($cpp_const.constraint_node != null)
+                Setattr($$, "constraint", $cpp_const.constraint_node);
+              /* Each declarator of a declaration declaring more than one variable keeps its own decoration and its
+               * own initialiser, so the 'p' of 'auto x = 1, *p = &g;' is an 'int *', but they all share the one
+               * type deduced for the placeholder. */
+              if ($auto_decl_tail != null) {
+                Node n;
+                for (n = $auto_decl_tail; n != null; n = nextSibling(n))
+                  Setattr(n, "storage", $storage_class);
+                set_nextSibling($$, $auto_decl_tail);
+              }
+              set_auto_variable_types($$, $auto_initializer, $auto_type_holder.qualifier, $auto_type_holder.conceptid, $auto_type_holder.isdecltypeauto);
+              /* The cv-qualifier is added to the declarator only once the types have been deduced: a function
+               * declarator is what says this is a function rather than a variable, and the qualifier hides it. */
+              if ($cpp_const.qualifier != null)
+                SwigType_push($declarator.type, $cpp_const.qualifier);
+	      Delete($storage_class);
+	   }
            /* C++11 copy-list-initialisation, as in 'auto values = {1, 2};', deduces a 'std::initializer_list', which is only a
               stub in Lib/swigcommon.swg, so the variable is ignored.  The warning names no element type, as an empty or mixed list
               and a 'decltype(auto)' variable, being ill-formed, deduce none. */
-           | storage_class auto_type_holder declarator cpp_const EQUAL LBRACE { throw new NotImplementedException("parser.y:5697"); } braced_initialiser_end { throw new NotImplementedException("parser.y:5699"); }
+           | storage_class auto_type_holder declarator cpp_const EQUAL LBRACE {
+              if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+             } braced_initialiser_end {
+              $$ = null;
+              Swig_warning(WARN_CPP11_AUTO, cparse_file, cparse_line,
+                  "Unable to deduce auto type for variable '%s' from a braced initialiser list (ignored).\n",
+                  $declarator.id);
+              Clear(scanner_ccode);
+              Delete($storage_class);
+           }
 	   /* C++11 auto variable declaration for which we can't parse the initialiser. */
-           | storage_class auto_type_holder declarator cpp_const EQUAL error SEMI { throw new NotImplementedException("parser.y:5708"); }
+           | storage_class auto_type_holder declarator cpp_const EQUAL error SEMI {
+              SwigType type = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+	      $$ = new_node("cdecl");
+              if ($cpp_const.qualifier != null)
+                SwigType_push($declarator.type, $cpp_const.qualifier);
+              set_concept_constraint($$, $auto_type_holder.conceptid);
+	      Setattr($$, "type", type);
+	      Setattr($$, "storage", $storage_class);
+              Setattr($$, "name", $declarator.id);
+              Setattr($$, "decl", $declarator.type);
+              Setattr($$, "refqualifier", $cpp_const.refqualifier);
+	      Setattr($$, "valuetype", type);
+	      Delete($storage_class);
+	      Delete(type);
+	   }
            /* C++17 structured binding, such as 'auto [a, b] = pt;'.  The names are bound to the members of the
               initialiser, which SWIG would have to know the layout of to give each name a type, so the whole
               declaration is ignored with a warning.  The initialiser, in any form, is skipped balancing brackets, so a
               ';' in a lambda body does not end it.  The skip starts after the ']', which relies on no other rule sharing
               this prefix: one would make the parser read a lookahead token first and the skip start a token late. */
-           | storage_class auto_type_holder structured_binding_ref LBRACKET structured_binding_names RBRACKET { throw new NotImplementedException("parser.y:5728"); }
+           | storage_class auto_type_holder structured_binding_ref LBRACKET structured_binding_names RBRACKET {
+              $$ = null;
+              if (skip_balanced_to_semicolon() < 0) Exit(EXIT_FAILURE);
+              Swig_warning(WARN_CPP17_STRUCTURED_BINDING, cparse_file, cparse_line, "Structured binding '%s' is not supported (ignored).\n",
+                  $structured_binding_names);
+              Delete($storage_class);
+              Delete($structured_binding_names);
+           }
 	   ;
 
 /* The reference decoration a structured binding may carry, as in 'auto& [a, b]' and 'auto&& [a, b]'.  A cv-qualifier
@@ -814,8 +2281,13 @@ structured_binding_ref : %empty
            ;
 
 /* The identifier list of a structured binding, kept as written for the warning that reports it ignored. */
-structured_binding_names : ID { throw new NotImplementedException("parser.y:5746"); }
-           | structured_binding_names[in] COMMA ID { throw new NotImplementedException("parser.y:5749"); }
+structured_binding_names : ID {
+              $$ = NewString($ID);
+           }
+           | structured_binding_names[in] COMMA ID {
+              $$ = $in;
+              Printf($$, ", %s", $ID);
+           }
            ;
 
 /* Allow lists of variables and functions to be built up */
@@ -824,28 +2296,96 @@ structured_binding_names : ID { throw new NotImplementedException("parser.y:5746
    of 'int x = 1, y = 2;'.  Split out of c_decl_tail so that the C++11 'auto' variable declaration can reuse it
    without also reaching c_decl_tail's error alternative, which turns an initialiser SWIG cannot parse into a
    fatal error rather than into the ignored declaration an 'auto' variable gets. */
-c_decl_list_tail : COMMA declarator cpp_const initializer c_decl_tail[in] { throw new NotImplementedException("parser.y:5761"); }
+c_decl_list_tail : COMMA declarator cpp_const initializer c_decl_tail[in] {
+                 String decl;
+                 check_parameter_only_array(ref $declarator);
+		 $$ = new_node("cdecl");
+                 decl = qualified_declarator_type($declarator, ref $cpp_const, declarator_list_storage);
+                 use_declarator_qualifiers(ref $cpp_const, $declarator);
+		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
+		 Setattr($$,"name",$declarator.id);
+                 Setattr($$,"decl",decl);
+		 Setattr($$,"parms",$declarator.parms);
+		 Setattr($$,"value",$initializer.val);
+		 if ($initializer.stringval != null) Setattr($$, "stringval", $initializer.stringval);
+		 if ($initializer.numval != null) Setattr($$, "numval", $initializer.numval);
+                 {
+                   /* What the grammar evaluated for the initialiser, which its text in the parse tree does not give back, for
+                    * an 'auto' declaration of several variables to deduce from, see set_auto_variable_types(). */
+                   SetInt($$, "initialisertypecode", $initializer.type);
+                   if ($initializer.newtype != null)
+                     Setattr($$, "initialisernewtype", $initializer.newtype);
+                   if ($initializer.untyped != 0) // REVIEW: untyped assumed int.
+                     SetFlag($$, "initialiseruntyped");
+                   if ($initializer.idexpr != null)
+                     Setattr($$, "initialiseridexpr", $initializer.idexpr);
+                   if ($initializer.unparenthesised != null)
+                     Setattr($$, "initialiserunparenthesised", $initializer.unparenthesised);
+                   if ($initializer.literal != 0)
+                     SetInt($$, "initialiserliteral", $initializer.literal);
+                   if ($initializer.literalprefix != 0)
+                     SetInt($$, "initialiserliteralprefix", $initializer.literalprefix);
+                 }
+		 Setattr($$,"throws",$cpp_const.throws);
+		 Setattr($$,"throw",$cpp_const.throwf);
+		 Setattr($$,"noexcept",$cpp_const.nexcept);
+		 Setattr($$,"final",$cpp_const.final);
+		 if ($initializer.bitfield != null) {
+		   Setattr($$,"bitfield", $initializer.bitfield);
+		 }
+		 if ($in == null) {
+		   if (Len(scanner_ccode) > 0) {
+		     String code = Copy(scanner_ccode);
+		     Setattr($$,"code",code);
+		     Delete(code);
+		   }
+		 } else {
+		   set_nextSibling($$, $in);
+		 }
+	       }
                  ;
 
-c_decl_tail    : SEMI { throw new NotImplementedException("parser.y:5810"); }
+c_decl_tail    : SEMI { 
+                   $$ = null;
+                   Clear(scanner_ccode); 
+               }
                | c_decl_list_tail
-               | LBRACE { throw new NotImplementedException("parser.y:5815"); }
-               | error { throw new NotImplementedException("parser.y:5819"); }
+               | LBRACE { 
+                   if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                   $$ = null;
+               }
+               | error {
+		   $$ = null;
+		   if (yychar == RPAREN) {
+		       Swig_error(cparse_file, cparse_line, "Unexpected closing parenthesis (')').\n");
+		   } else {
+		       Swig_error(cparse_file, cparse_line, "Syntax error - possibly a missing semicolon (';').\n");
+		   }
+		   Exit(EXIT_FAILURE);
+               }
               ;
 
 /* The end of a C++11 'auto' variable declaration: the semicolon, or the remaining declarators when the
    declaration declares more than one variable. */
-auto_decl_tail : SEMI { throw new NotImplementedException("parser.y:5832"); }
+auto_decl_tail : SEMI {
+                   $$ = null;
+                   Clear(scanner_ccode);
+               }
                | c_decl_list_tail
                ;
 
 /* The end of a copy-list-initialised 'auto' declaration: the semicolon, or the declarators that follow it.  None is wrapped, so the rest is skipped. */
 braced_initialiser_end : SEMI
-               | COMMA { throw new NotImplementedException("parser.y:5841"); }
+               | COMMA {
+                   if (skip_balanced_to_semicolon() < 0) Exit(EXIT_FAILURE);
+               }
                ;
 
 initializer   : def_args
-	      | COLON expr { throw new NotImplementedException("parser.y:5847"); }
+	      | COLON expr {
+		$$ = default_dtype;
+		$$.bitfield = $expr.val;
+	      }
               ;
 
 /* Every spelling of the 'auto' placeholder: plain, cv-qualified in either order, and with a C++20 type-constraint,
@@ -853,14 +2393,48 @@ initializer   : def_args
    deliberately not an alternative of type_right as it would collide with the declarator that follows the placeholder,
    so the placeholder gets a rule of its own which every use site shares.  The cv-qualifier orderings are equivalent
    and produce the same type.  The C++14 'decltype(auto)' takes a type-constraint too, 'Numeric decltype(auto)'. */
-auto_type_holder : AUTO { throw new NotImplementedException("parser.y:5858"); }
-                 | type_qualifier AUTO { throw new NotImplementedException("parser.y:5863"); }
-                 | AUTO type_qualifier { throw new NotImplementedException("parser.y:5868"); }
-                 | idcolon AUTO { throw new NotImplementedException("parser.y:5873"); }
-                 | type_qualifier idcolon AUTO { throw new NotImplementedException("parser.y:5878"); }
-                 | idcolon AUTO type_qualifier { throw new NotImplementedException("parser.y:5883"); }
-                 | decltype_prefix AUTO RPAREN { throw new NotImplementedException("parser.y:5888"); }
-                 | idcolon decltype_prefix AUTO RPAREN { throw new NotImplementedException("parser.y:5894"); }
+auto_type_holder : AUTO {
+                   $$.qualifier = null;
+                   $$.conceptid = null;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | type_qualifier AUTO {
+                   $$.qualifier = $type_qualifier;
+                   $$.conceptid = null;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | AUTO type_qualifier {
+                   $$.qualifier = $type_qualifier;
+                   $$.conceptid = null;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | idcolon AUTO {
+                   $$.qualifier = null;
+                   $$.conceptid = $idcolon;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | type_qualifier idcolon AUTO {
+                   $$.qualifier = $type_qualifier;
+                   $$.conceptid = $idcolon;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | idcolon AUTO type_qualifier {
+                   $$.qualifier = $type_qualifier;
+                   $$.conceptid = $idcolon;
+                   $$.isdecltypeauto = 0;
+                 }
+                 | decltype_prefix AUTO RPAREN {
+                   Delete($decltype_prefix.text);
+                   $$.qualifier = null;
+                   $$.conceptid = null;
+                   $$.isdecltypeauto = 1;
+                 }
+                 | idcolon decltype_prefix AUTO RPAREN {
+                   Delete($decltype_prefix.text);
+                   $$.qualifier = null;
+                   $$.conceptid = $idcolon;
+                   $$.isdecltypeauto = 1;
+                 }
                  ;
 
 /* The trailing return type of a function declared with the C++11 alternate function syntax is a type-id, that is any
@@ -871,7 +2445,11 @@ auto_type_holder : AUTO { throw new NotImplementedException("parser.y:5858"); }
    direct_abstract_declarator, inside which the full abstract_declarator is reachable again.  C++ accepts the
    unparenthesised 'auto member() -> int S::*;' as well, but SWIG does not. */
 cpp_alternate_rettype : type
-              | type abstract_declarator_no_memberpointer[abstract_declarator] { throw new NotImplementedException("parser.y:5910"); }
+              | type abstract_declarator_no_memberpointer[abstract_declarator] {
+                $$ = $type;
+                SwigType_push($$, $abstract_declarator.type);
+                Delete($abstract_declarator.type);
+              }
               ;
 
 /* The return type in an explicit instantiation of a function template, such as 'template int max<int>(int, int);',
@@ -889,12 +2467,29 @@ cpp_alternate_rettype : type
 explicit_instantiation_rettype : primitive_type
               | TYPE_BOOL
               | TYPE_VOID
-              | c_enum_key idcolon { throw new NotImplementedException("parser.y:5932"); }
+              | c_enum_key idcolon {
+                $$ = $idcolon;
+                Insert($$, 0, "enum ");
+              }
               | idcolon { $$ = $idcolon; }
-              | idcolon AND { throw new NotImplementedException("parser.y:5937"); }
-              | idcolon LAND { throw new NotImplementedException("parser.y:5941"); }
-              | CONST_QUAL idcolon AND { throw new NotImplementedException("parser.y:5945"); }
-              | CONST_QUAL idcolon LAND { throw new NotImplementedException("parser.y:5950"); }
+              | idcolon AND {
+                $$ = $idcolon;
+                SwigType_add_reference($$);
+              }
+              | idcolon LAND {
+                $$ = $idcolon;
+                SwigType_add_rvalue_reference($$);
+              }
+              | CONST_QUAL idcolon AND {
+                $$ = $idcolon;
+                SwigType_add_qualifier($$, "const");
+                SwigType_add_reference($$);
+              }
+              | CONST_QUAL idcolon LAND {
+                $$ = $idcolon;
+                SwigType_add_qualifier($$, "const");
+                SwigType_add_rvalue_reference($$);
+              }
               | decltype
               ;
 
@@ -913,9 +2508,25 @@ explicit_instantiation_rettype : primitive_type
    carry a cv-qualifier, but it is what the declaration of a defaulted or deleted function uses, and the two
    cannot be told apart until the token after the '='.
    ------------------------------------------------------------ */
-cpp_lambda_decl : storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const lambda_body lambda_tail { throw new NotImplementedException("parser.y:5973"); }
-                | storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const ARROW trailing_rettype requires_clause_opt lambda_body lambda_tail { throw new NotImplementedException("parser.y:5979"); }
-                | storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail { throw new NotImplementedException("parser.y:5986"); }
+cpp_lambda_decl : storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const lambda_body lambda_tail {
+		  $$ = new_node("lambda");
+                  Setattr($$,"name",$declarator.id);
+		  Delete($storage_class);
+		  add_symbols($$);
+	        }
+                | storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const ARROW trailing_rettype requires_clause_opt lambda_body lambda_tail {
+		  $$ = new_node("lambda");
+                  Setattr($$,"name",$declarator.id);
+		  Delete($storage_class);
+                  Delete($trailing_rettype);
+		  add_symbols($$);
+		}
+                | storage_class auto_type_holder declarator cpp_const[unused] EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail {
+		  $$ = new_node("lambda");
+                  Setattr($$,"name",$declarator.id);
+		  Delete($storage_class);
+		  add_symbols($$);
+		}
                 ;
 
 /* A lambda's parameter list, which C++23 allows to start with an explicit object parameter.  A lambda is wrapped
@@ -929,21 +2540,36 @@ lambda_parms : LPAREN fn_parms RPAREN
    through cpp_alternate_rettype because a deduced return type is ill-formed in the alias declaration that also uses
    it, so the two alternatives are kept here. */
 trailing_rettype : cpp_alternate_rettype
-             | auto_type_holder { throw new NotImplementedException("parser.y:6005"); }
-             | auto_type_holder abstract_declarator_no_memberpointer[abstract_declarator] { throw new NotImplementedException("parser.y:6008"); }
+             | auto_type_holder {
+               $$ = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+             }
+             | auto_type_holder abstract_declarator_no_memberpointer[abstract_declarator] {
+               $$ = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+               SwigType_push($$, $abstract_declarator.type);
+               Delete($abstract_declarator.type);
+             }
              ;
 
-lambda_introducer : LBRACKET { throw new NotImplementedException("parser.y:6015"); }
+lambda_introducer : LBRACKET {
+		  if (skip_balanced('[',']') < 0) Exit(EXIT_FAILURE);
+	        }
 		;
 
-lambda_template : LESSTHAN { throw new NotImplementedException("parser.y:6020"); }
+lambda_template : LESSTHAN {
+		  if (skip_balanced('<','>') < 0) Exit(EXIT_FAILURE);
+		}
 		| %empty
 		;
 
-lambda_body : LBRACE { throw new NotImplementedException("parser.y:6026"); }
+lambda_body : LBRACE {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		}
 
 lambda_tail :	SEMI
-		| LPAREN { throw new NotImplementedException("parser.y:6031"); } SEMI { }
+		| LPAREN {
+		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+		} SEMI {
+		}
 		;
 
 /* ------------------------------------------------------------
@@ -952,24 +2578,46 @@ lambda_tail :	SEMI
    enum class
    ------------------------------------------------------------ */
 
-c_enum_key : ENUM { throw new NotImplementedException("parser.y:6043"); }
-	      | ENUM CLASS { throw new NotImplementedException("parser.y:6046"); }
-	      | ENUM STRUCT { throw new NotImplementedException("parser.y:6049"); }
+c_enum_key : ENUM {
+		   $$ = "enum";
+	      }
+	      | ENUM CLASS {
+		   $$ = "enum class";
+	      }
+	      | ENUM STRUCT {
+		   $$ = "enum struct";
+	      }
 	      ;
 
 /* ------------------------------------------------------------
    base enum type (eg. unsigned short)
    ------------------------------------------------------------ */
 
-c_enum_inherit : COLON type_right { $$ = $type_right; }
-              | %empty { throw new NotImplementedException("parser.y:6061"); }
+c_enum_inherit : COLON type_right {
+                   $$ = $type_right;
+              }
+              | %empty { $$ = null; }
               ;
 /* ------------------------------------------------------------
    enum [class] Name;
    enum [class] Name [: base_type];
    ------------------------------------------------------------ */
 
-c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI { throw new NotImplementedException("parser.y:6068"); }
+c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI {
+		   SwigType ty = null;
+		   bool scopedenum = $ename != null && !Equal($c_enum_key, "enum");
+		   $$ = new_node("enumforward");
+		   ty = NewStringf("enum %s", $ename);
+		   Setattr($$,"enumkey",$c_enum_key);
+		   if (scopedenum)
+		     SetFlag($$, "scopedenum");
+		   Setattr($$,"name",$ename);
+		   Setattr($$, "enumbase", $c_enum_inherit);
+		   Setattr($$,"type",ty);
+		   Setattr($$,"sym:weak", "1");
+		   Delete($storage_class);
+		   add_symbols($$);
+	      }
               ;
 
 /* ------------------------------------------------------------
@@ -978,11 +2626,159 @@ c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI { throw
    enum [class] Name [: base_type] { ... } MyEnum [= ...];
  * ------------------------------------------------------------ */
 
-c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE SEMI { throw new NotImplementedException("parser.y:6091"); }
-	       | storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE declarator cpp_const initializer c_decl_tail { throw new NotImplementedException("parser.y:6120"); }
+c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE SEMI {
+		  SwigType ty = null;
+		  bool scopedenum = $ename != null && !Equal($c_enum_key, "enum");
+		  $$ = new_enum_node($c_enum_inherit);
+		  ty = NewStringf("enum %s", $ename);
+		  Setattr($$,"enumkey",$c_enum_key);
+		  if (scopedenum)
+		    SetFlag($$, "scopedenum");
+		  Setattr($$,"name",$ename);
+		  Setattr($$,"type",ty);
+		  appendChild($$,$enumlist);
+		  add_symbols($$);      /* Add to tag space */
+
+		  if (scopedenum) {
+		    Swig_symbol_newscope();
+		    Swig_symbol_setscopename($ename);
+		    Delete(Namespaceprefix);
+		    Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  }
+
+		  add_symbols($enumlist);      /* Add enum values to appropriate enum or enum class scope */
+
+		  if (scopedenum) {
+		    Setattr($$,"symtab", Swig_symbol_popscope());
+		    Delete(Namespaceprefix);
+		    Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  }
+		  Delete($storage_class);
+               }
+	       | storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE declarator cpp_const initializer c_decl_tail {
+		 Node n;
+		 SwigType ty = null;
+		 String   unnamed = null;
+		 bool unnamedinstance = false;
+		 bool scopedenum = $ename != null && !Equal($c_enum_key, "enum");
+
+                 check_parameter_only_array(ref $declarator);
+		 $$ = new_enum_node($c_enum_inherit);
+		 Setattr($$,"enumkey",$c_enum_key);
+		 if (scopedenum)
+		   SetFlag($$, "scopedenum");
+		 if ($ename != null) {
+		   Setattr($$,"name",$ename);
+		   ty = NewStringf("enum %s", $ename);
+		 } else if ($declarator.id != null) {
+		   unnamed = make_unnamed();
+		   ty = NewStringf("enum %s", unnamed);
+		   Setattr($$,"unnamed",unnamed);
+                   /* name is not set for unnamed enum instances, e.g. enum { foo } Instance; */
+		   if ($storage_class != null && Cmp($storage_class,"typedef") == 0) {
+		     Setattr($$,"name",$declarator.id);
+                   } else {
+                     unnamedinstance = true;
+                   }
+		   Setattr($$,"storage",$storage_class);
+		 }
+		 if ($declarator.id != null && Cmp($storage_class,"typedef") == 0) {
+		   Setattr($$,"tdname",$declarator.id);
+                   Setattr($$,"allows_typedef","1");
+                 }
+		 appendChild($$,$enumlist);
+		 n = new_node("cdecl");
+		 Setattr(n,"type",ty);
+		 Setattr(n,"name",$declarator.id);
+		 Setattr(n,"storage",$storage_class);
+		 Setattr(n,"decl",$declarator.type);
+		 Setattr(n,"parms",$declarator.parms);
+		 Setattr(n,"unnamed",unnamed);
+
+                 if (unnamedinstance) {
+		   SwigType cty = NewString("enum ");
+		   Setattr($$,"type",cty);
+		   SetFlag($$,"unnamedinstance");
+		   SetFlag(n,"unnamedinstance");
+		   Delete(cty);
+                 }
+		 if ($c_decl_tail != null) {
+		   Node p = $c_decl_tail;
+		   set_nextSibling(n,p);
+		   while (p != null) {
+		     SwigType cty = Copy(ty);
+		     Setattr(p,"type",cty);
+		     Setattr(p,"unnamed",unnamed);
+		     Setattr(p,"storage",$storage_class);
+		     Delete(cty);
+		     p = nextSibling(p);
+		   }
+		 } else {
+		   if (Len(scanner_ccode) > 0) {
+		     String code = Copy(scanner_ccode);
+		     Setattr(n,"code",code);
+		     Delete(code);
+		   }
+		 }
+
+                 /* Ensure that typedef enum ABC {foo} XYZ; uses XYZ for sym:name, like structs.
+                  * Note that class_rename/yyrename are bit of a mess so used this simple approach to change the name. */
+                 if ($declarator.id != null && $ename != null && Cmp($storage_class,"typedef") == 0) {
+		   String name = NewString($declarator.id);
+                   Setattr($$, "parser:makename", name);
+		   Delete(name);
+                 }
+
+		 add_symbols($$);       /* Add enum to tag space */
+		 set_nextSibling($$,n);
+		 Delete(n);
+
+		 if (scopedenum) {
+		   Swig_symbol_newscope();
+		   Swig_symbol_setscopename($ename);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 }
+
+		 add_symbols($enumlist);      /* Add enum values to appropriate enum or enum class scope */
+
+		 if (scopedenum) {
+		   Setattr($$,"symtab", Swig_symbol_popscope());
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 }
+
+	         add_symbols(n);
+		 Delete($storage_class);
+		 Delete(unnamed);
+	       }
                ;
 
-c_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end { throw new NotImplementedException("parser.y:6219"); }
+c_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end {
+                   /* This is a sick hack.  If the ctor_end has parameters,
+                      and the parms parameter only has 1 parameter, this
+                      could be a declaration of the form:
+
+                         type (id)(parms)
+
+			 Otherwise it's an error. */
+                    bool err = false;
+                    $$ = null;
+
+                    /* A constructor of a scoped type is one defined out of its class, unless parameters follow */
+                    if ((ParmList_len($parms) == 1) && (!Swig_scopename_check($type) || $ctor_end.have_parms != 0)) { // REVIEW: have_parms assumed int.
+                      err = true;
+                      if (Getattr($parms, "name") == null) {
+                        $$ = new_parenthesised_name_decl($storage_class, $type, $parms, $ctor_end);
+                        err = false;
+                      }
+                    }
+		    Delete($storage_class);
+		    if (err) {
+		      Swig_error(cparse_file,cparse_line,"Syntax error in input(2).\n");
+		      Exit(EXIT_FAILURE);
+		    }
+                }
                 ;
 
 /* C++17 deduction-guide ([temp.deduct.guide]).  A user-defined deduction guide for class template
@@ -991,7 +2787,10 @@ c_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end { throw new
  * body and emits no symbol - it only steers argument deduction at compile time - so there is
  * nothing for SWIG to wrap.  Parse it and discard it.  The optional 'explicit' specifier is
  * absorbed by storage_class and the C++20 trailing requires-clause by requires_clause_opt. */
-deduction_guide : storage_class type LPAREN parms RPAREN ARROW type requires_clause_opt SEMI { throw new NotImplementedException("parser.y:6252"); }
+deduction_guide : storage_class type LPAREN parms RPAREN ARROW type requires_clause_opt SEMI {
+                    $$ = null;
+                    Delete($storage_class);
+                }
                 ;
 
 /* ======================================================================
@@ -1012,52 +2811,731 @@ cpp_declaration : cpp_class_decl
 /* Note that class_virt_specifier_opt for supporting final classes introduces one shift-reduce conflict
    with C style variable declarations, such as: struct X final; */
 
-cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit LBRACE <node>{ $$ = default; throw new NotImplementedException("parser.y:6276"); }[node] cpp_members RBRACE cpp_opt_declarators { throw new NotImplementedException("parser.y:6369"); }
+cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit LBRACE <node>{
+                   String prefix;
+                   List bases = null;
+		   Node scope = null;
+		   int errored_flag = 0;
+		   String code;
+		   $$ = new_node("class");
+		   Setattr($$,"kind",$cpptype);
+		   if ($inherit != null) {
+		     Setattr($$,"baselist", Getattr($inherit,"public"));
+		     Setattr($$,"protectedbaselist", Getattr($inherit,"protected"));
+		     Setattr($$,"privatebaselist", Getattr($inherit,"private"));
+		   }
+		   Setattr($$,"allows_typedef","1");
+
+		   /* Temporary unofficial symtab for use until add_symbols() adds "sym:symtab" */
+		   Setattr($$, "unofficial:symtab", Swig_symbol_current());
+		  
+		   /* If the class name is qualified.  We need to create or lookup namespace/scope entries */
+		   scope = resolve_create_node_scope($idcolon, 1, out errored_flag);
+		   /* save nscope_inner to the class - it may be overwritten in nested classes*/
+		   Setattr($$, "nested:innerscope", nscope_inner);
+		   Setattr($$, "nested:nscope", nscope);
+		   Setfile(scope,cparse_file);
+		   Setline(scope,cparse_line);
+		   Setattr($$, "name", scope);
+
+		   if (currentOuterClass != null) {
+		     SetFlag($$, "nested");
+		     Setattr($$, "nested:outer", currentOuterClass);
+		     set_access_mode($$);
+		   }
+		   Swig_features_get(Swig_cparse_features(), Namespaceprefix, Getattr($$, "name"), null, $$);
+		   /* save yyrename to the class attribute, to be used later in add_symbols()*/
+		   Setattr($$, "class_rename", make_name($$, scope, null));
+		   Setattr($$, "Classprefix", scope);
+		   Classprefix = NewString(scope);
+		   /* Deal with inheritance  */
+		   if ($inherit != null)
+		     bases = Swig_make_inherit_list(scope, Getattr($inherit, "public"), Namespaceprefix);
+		   prefix = SwigType_istemplate_templateprefix(scope);
+		   if (prefix != null) {
+		     String fbase, tbase;
+		     if (Namespaceprefix != null) {
+		       fbase = NewStringf("%s::%s", Namespaceprefix, scope);
+		       tbase = NewStringf("%s::%s", Namespaceprefix, prefix);
+		     } else {
+		       fbase = Copy(scope);
+		       tbase = Copy(prefix);
+		     }
+		     Swig_name_inherit(tbase,fbase);
+		     Delete(fbase);
+		     Delete(tbase);
+		   }
+                   if (Strcmp($cpptype, "class") == 0) {
+		     cplus_mode = CPLUS_PRIVATE;
+		   } else {
+		     cplus_mode = CPLUS_PUBLIC;
+		   }
+		   if (cparse_cplusplus == 0) {
+		     set_scope_to_global();
+		   }
+		   Swig_symbol_newscope();
+		   Swig_symbol_setscopename(scope);
+		   Swig_inherit_base_symbols(bases);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   cparse_start_line = cparse_line;
+
+		   /* If there are active template parameters, we need to make sure they are
+		      placed in the class symbol table so we can catch shadows */
+
+		   if (template_parameters != null) {
+		     Parm tp = template_parameters;
+		     while (tp != null) {
+		       String tpname = Copy(Getattr(tp,"name"));
+		       Node tn = new_node("templateparm");
+		       Setattr(tn,"name",tpname);
+		       Swig_symbol_cadd(tpname,tn);
+		       tp = nextSibling(tp);
+		       Delete(tpname);
+		     }
+		   }
+		   Delete(prefix);
+		   inclass = 1;
+		   currentOuterClass = $$;
+		   if (cparse_cplusplusout != 0) {
+		     /* save the structure declaration to declare it in global scope for C++ to see */
+		     code = get_raw_text_balanced('{', '}');
+                     if (code == null) Exit(EXIT_FAILURE);
+		     Setattr($$, "code", code);
+		     Delete(code);
+		   }
+               }[node] cpp_members RBRACE cpp_opt_declarators {
+		   Node p;
+		   SwigType ty;
+		   Symtab cscope;
+		   Node am = null;
+		   String scpname = null;
+		   $$ = currentOuterClass;
+		   currentOuterClass = Getattr($$, "nested:outer");
+		   nscope_inner = Getattr($$, "nested:innerscope");
+		   nscope = Getattr($$, "nested:nscope");
+		   Delattr($$, "nested:innerscope");
+		   Delattr($$, "nested:nscope");
+		   if (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0) { /* actual parent class for this class */
+		     Node forward_declaration = Swig_symbol_clookup_no_inherit(Getattr($$,"name"), Getattr(nscope_inner, "symtab"));
+		     if (forward_declaration != null) {
+		       Setattr($$, "access", Getattr(forward_declaration, "access"));
+		     }
+		     Setattr($$, "nested:outer", nscope_inner);
+		     SetFlag($$, "nested");
+                   }
+		   if (currentOuterClass == null)
+		     inclass = 0;
+		   cscope = Getattr($$, "unofficial:symtab");
+		   Delattr($$, "unofficial:symtab");
+		   
+		   /* Check for pure-abstract class */
+		   Setattr($$,"abstracts", pure_abstracts($cpp_members));
+		   
+		   /* This bit of code merges in a previously defined %extend directive (if any) */
+		   {
+		     String clsname = Swig_symbol_qualifiedscopename(null);
+		     am = Getattr(Swig_extend_hash(), clsname);
+		     if (am != null) {
+		       Swig_extend_merge($$, am);
+		       Delattr(Swig_extend_hash(), clsname);
+		     }
+		     Delete(clsname);
+		   }
+		   if (classes == null) classes = NewHash();
+		   scpname = Swig_symbol_qualifiedscopename(null);
+		   Setattr(classes, scpname, $$);
+
+		   appendChild($$, $cpp_members);
+		   
+		   if (am != null) 
+		     Swig_extend_append_previous($$, am);
+
+		   p = $cpp_opt_declarators;
+		   if (p != null && nscope_inner == null) {
+		     if (cparse_cplusplus == 0 && currentOuterClass != null)
+		       appendChild(currentOuterClass, p);
+		     else
+		      appendSibling($$, p);
+		   }
+		   
+		   if (nscope_inner != null) {
+		     ty = NewString(scpname); /* if the class is declared out of scope, let the declarator use fully qualified type*/
+		   } else if (cparse_cplusplus != 0 && cparse_externc == 0) {
+		     ty = NewString(Getattr($node, "name"));
+		   } else {
+		     ty = NewStringf("%s %s", $cpptype, Getattr($node, "name"));
+		   }
+		   while (p != null) {
+		     Setattr(p, "storage", $storage_class);
+		     Setattr(p, "type" ,ty);
+		     if (cparse_cplusplus == 0 && currentOuterClass != null && Getattr(currentOuterClass, "name") == null) {
+		       SetFlag(p, "hasconsttype");
+		     }
+		     p = nextSibling(p);
+		   }
+		   if ($cpp_opt_declarators != null && Cmp($storage_class,"typedef") == 0)
+		     add_typedef_name($$, $cpp_opt_declarators, Getattr($node, "name"), cscope, scpname);
+		   Delete(scpname);
+
+		   if (cplus_mode != CPLUS_PUBLIC) {
+		   /* we 'open' the class at the end, to allow %template
+		      to add new members */
+		     Node pa = new_node("access");
+		     Setattr(pa, "kind", "public");
+		     cplus_mode = CPLUS_PUBLIC;
+		     appendChild($$, pa);
+		     Delete(pa);
+		   }
+		   if (currentOuterClass != null)
+		     restore_access_mode($$);
+		   Setattr($$, "symtab", Swig_symbol_popscope());
+		   Classprefix = Getattr($$, "Classprefix");
+		   Delattr($$, "Classprefix");
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   if (cplus_mode == CPLUS_PRIVATE) {
+		     $$ = null; /* skip private nested classes */
+		   } else if (cparse_cplusplus != 0 && currentOuterClass != null && ignore_nested_classes != 0 && !GetFlag($$, "feature:flatnested")) {
+		     /* Nested classes are not supported by this target language. Keep the fully parsed
+		        class node but mark it to be ignored, rather than discarding it and substituting a
+		        forward class declaration. This leaves the real class (with its symbol table and
+		        members) available for name resolution while suppressing its wrapping. */
+		     yyrename = Copy(Getattr($$, "class_rename"));
+		     add_symbols($$);
+		     add_symbols($cpp_opt_declarators);
+		     Delattr($$, "class_rename");
+		     /* add_symbols() above applies any %ignore the user requested. */
+		     {
+		       bool user_ignored = GetFlag($$, "feature:ignore");
+		       /* Warn only if not already being ignored and this is the outermost unsupported nesting level. */
+		       if (!user_ignored && (currentOuterClass == null || !GetFlag(currentOuterClass, "nested"))) {
+		         SWIG_WARN_NODE_BEGIN($$);
+		         Swig_warning(WARN_PARSE_NAMED_NESTED_CLASS, cparse_file, cparse_line, "Nested %s not currently supported (%s ignored)\n", $cpptype, SwigType_namestr(Getattr($node, "name")));
+		         SWIG_WARN_NODE_END($$);
+		       }
+		       SetFlag($$, "feature:ignore");
+		       /* Mark as auto-ignored (not via the user's %ignore) so that a %template attempt on a
+		          nested template class can still be reported as unusable (Warning 331). */
+		       if (!user_ignored)
+		         SetFlag($$, "nested:ignore");
+		       /* Apply the same flags to all members so a member (eg a nested enum) used in a wrapped
+		          signature is ignored consistently, as it was when this class was a forward declaration. */
+		       mark_nested_ignore($$, !user_ignored ? 1 : 0);
+		     }
+		   } else if (nscope_inner != null) {
+		     /* this is tricky */
+		     /* we add the declaration in the original namespace */
+		     if (Strcmp(nodeType(nscope_inner), "class") == 0 && cparse_cplusplus != 0 && ignore_nested_classes != 0 && !GetFlag($$, "feature:flatnested"))
+		       $$ = nested_forward_declaration($storage_class, $cpptype, Getattr($node, "name"), Copy(Getattr($node, "name")), $cpp_opt_declarators);
+		     appendChild(nscope_inner, $$);
+		     Swig_symbol_setscope(Getattr(nscope_inner, "symtab"));
+		     Delete(Namespaceprefix);
+		     Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		     yyrename = Copy(Getattr($$, "class_rename"));
+		     add_symbols($$);
+		     Delattr($$, "class_rename");
+		     /* but the variable definition in the current scope */
+		     Swig_symbol_setscope(cscope);
+		     Delete(Namespaceprefix);
+		     Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		     add_symbols($cpp_opt_declarators);
+		     if (nscope != null) {
+		       $$ = nscope; /* here we return recreated namespace tower instead of the class itself */
+		       if ($cpp_opt_declarators != null) {
+			 appendSibling($$, $cpp_opt_declarators);
+		       }
+		     } else if (!SwigType_istemplate(ty) && template_parameters == null) { /* for template we need the class itself */
+		       $$ = $cpp_opt_declarators;
+		     }
+		   } else {
+		     Delete(yyrename);
+		     yyrename = null;
+		     if (cparse_cplusplus == 0 && currentOuterClass != null) { /* nested C structs go into global scope*/
+		       Node outer = currentOuterClass;
+		       while (Getattr(outer, "nested:outer") != null)
+			 outer = Getattr(outer, "nested:outer");
+		       appendSibling(outer, $$);
+		       Swig_symbol_setscope(cscope); /* declaration goes in the parent scope */
+		       add_symbols($cpp_opt_declarators);
+		       set_scope_to_global();
+		       Delete(Namespaceprefix);
+		       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		       yyrename = Copy(Getattr($$, "class_rename"));
+		       add_symbols($$);
+		       if (cparse_cplusplusout == 0)
+			 Delattr($$, "nested:outer");
+		       Delattr($$, "class_rename");
+		       $$ = null;
+		     } else {
+		       yyrename = Copy(Getattr($$, "class_rename"));
+		       add_symbols($$);
+		       add_symbols($cpp_opt_declarators);
+		       Delattr($$, "class_rename");
+		     }
+		   }
+		   Delete(ty);
+		   Swig_symbol_setscope(cscope);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   Classprefix = currentOuterClass != null ? Getattr(currentOuterClass, "Classprefix") : null;
+		   Delete($storage_class);
+	       }
 
 /* An unnamed struct, possibly with a typedef */
 
-             | storage_class cpptype inherit LBRACE <node>{ $$ = default; throw new NotImplementedException("parser.y:6549"); }[node] cpp_members RBRACE cpp_opt_declarators { throw new NotImplementedException("parser.y:6592"); }
+             | storage_class cpptype inherit LBRACE <node>{
+	       String unnamed;
+	       String code;
+	       unnamed = make_unnamed();
+	       $$ = new_node("class");
+	       Setattr($$,"kind",$cpptype);
+	       if ($inherit != null) {
+		 Setattr($$,"baselist", Getattr($inherit,"public"));
+		 Setattr($$,"protectedbaselist", Getattr($inherit,"protected"));
+		 Setattr($$,"privatebaselist", Getattr($inherit,"private"));
+	       }
+	       Setattr($$,"storage",$storage_class);
+	       Setattr($$,"unnamed",unnamed);
+	       Setattr($$,"allows_typedef","1");
+
+	       /* Temporary unofficial symtab for use until add_symbols() adds "sym:symtab" */
+	       Setattr($$, "unofficial:symtab", Swig_symbol_current());
+
+	       if (currentOuterClass != null) {
+		 SetFlag($$, "nested");
+		 Setattr($$, "nested:outer", currentOuterClass);
+		 set_access_mode($$);
+	       }
+	       Swig_features_get(Swig_cparse_features(), Namespaceprefix, null, null, $$);
+	       /* save yyrename to the class attribute, to be used later in add_symbols()*/
+	       Setattr($$, "class_rename", make_name($$,null,null));
+	       if (Strcmp($cpptype, "class") == 0) {
+		 cplus_mode = CPLUS_PRIVATE;
+	       } else {
+		 cplus_mode = CPLUS_PUBLIC;
+	       }
+	       Swig_symbol_newscope();
+	       cparse_start_line = cparse_line;
+	       currentOuterClass = $$;
+	       inclass = 1;
+	       Classprefix = null;
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       /* save the structure declaration to make a typedef for it later*/
+	       code = get_raw_text_balanced('{', '}');
+               if (code == null) Exit(EXIT_FAILURE);
+	       Setattr($$, "code", code);
+	       Delete(code);
+	     }[node] cpp_members RBRACE cpp_opt_declarators {
+	       String unnamed;
+               List bases = null;
+	       String name = null;
+	       Node n;
+	       Symtab cscope;
+	       Classprefix = null;
+	       _ = $node;
+	       $$ = currentOuterClass;
+	       currentOuterClass = Getattr($$, "nested:outer");
+	       if (currentOuterClass == null)
+		 inclass = 0;
+	       else
+		 restore_access_mode($$);
+
+	       cscope = Getattr($$, "unofficial:symtab");
+	       Delattr($$, "unofficial:symtab");
+
+	       unnamed = Getattr($$,"unnamed");
+               /* Check for pure-abstract class */
+	       Setattr($$,"abstracts", pure_abstracts($cpp_members));
+	       n = $cpp_opt_declarators;
+	       if (cparse_cplusplus != 0 && currentOuterClass != null && ignore_nested_classes != 0 && !GetFlag($$, "feature:flatnested")) {
+		 String nestedname = n != null ? Copy(Getattr(n, "name")) : null;
+		 $$ = nested_forward_declaration($storage_class, $cpptype, null, nestedname, n);
+	       } else if (n != null) {
+	         appendSibling($$,n);
+		 /* If a proper typedef name was given, we'll use it to set the scope name */
+		 name = try_to_find_a_name_for_unnamed_structure($storage_class, n);
+		 if (name != null) {
+		   String scpname = null;
+		   SwigType ty;
+		   Setattr($$,"tdname",name);
+		   Setattr($$,"name",name);
+		   Swig_symbol_setscopename(name);
+		   if ($inherit != null)
+		     bases = Swig_make_inherit_list(name,Getattr($inherit,"public"),Namespaceprefix);
+		   Swig_inherit_base_symbols(bases);
+
+		     /* If a proper name was given, we use that as the typedef, not unnamed */
+		   Clear(unnamed);
+		   Append(unnamed, name);
+		   if (cparse_cplusplus != 0 && cparse_externc == 0) {
+		     ty = NewString(name);
+		   } else {
+		     ty = NewStringf("%s %s", $cpptype,name);
+		   }
+		   while (n != null) {
+		     Setattr(n,"storage",$storage_class);
+		     Setattr(n, "type", ty);
+		     if (cparse_cplusplus == 0 && currentOuterClass != null && Getattr(currentOuterClass, "name") == null) {
+		       SetFlag(n,"hasconsttype");
+		     }
+		     n = nextSibling(n);
+		   }
+		   n = $cpp_opt_declarators;
+
+		   /* Check for previous extensions */
+		   {
+		     String clsname = Swig_symbol_qualifiedscopename(null);
+		     Node am = Getattr(Swig_extend_hash(),clsname);
+		     if (am != null) {
+		       /* Merge the extension into the symbol table */
+		       Swig_extend_merge($$,am);
+		       Swig_extend_append_previous($$,am);
+		       Delattr(Swig_extend_hash(),clsname);
+		     }
+		     Delete(clsname);
+		   }
+		   if (classes == null) classes = NewHash();
+		   scpname = Swig_symbol_qualifiedscopename(null);
+		   Setattr(classes,scpname,$$);
+		   Delete(scpname);
+		 } else { /* no suitable name was found for a struct */
+		   Setattr($$, "nested:unnamed", Getattr(n, "name")); /* save the name of the first declarator for later use in name generation*/
+		   while (n != null) { /* attach unnamed struct to the declarators, so that they would receive proper type later*/
+		     Setattr(n, "nested:unnamedtype", $$);
+		     Setattr(n, "storage", $storage_class);
+		     n = nextSibling(n);
+		   }
+		   n = $cpp_opt_declarators;
+		   Swig_symbol_setscopename("<unnamed>");
+		 }
+		 appendChild($$,$cpp_members);
+		 /* Pop the scope */
+		 Setattr($$,"symtab",Swig_symbol_popscope());
+		 if (name != null) {
+		   Delete(yyrename);
+		   yyrename = Copy(Getattr($$, "class_rename"));
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   add_symbols($$);
+		   add_symbols(n);
+		   Delattr($$, "class_rename");
+		 } else if (cparse_cplusplus != 0)
+		   $$ = null; /* ignore unnamed structs for C++ */
+		   Delete(unnamed);
+	       } else { /* unnamed struct without declarator*/
+		 Swig_symbol_popscope();
+	         Delete(Namespaceprefix);
+		 Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 add_symbols($cpp_members);
+		 Delete($$);
+		 $$ = $cpp_members; /* pass member list to outer class/namespace (instead of self)*/
+	       }
+	       Swig_symbol_setscope(cscope);
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       Classprefix = currentOuterClass != null ? Getattr(currentOuterClass, "Classprefix") : null;
+	       Delete($storage_class);
+              }
              ;
 
-cpp_opt_declarators :  SEMI { throw new NotImplementedException("parser.y:6705"); }
-                    |  declarator cpp_const initializer c_decl_tail { throw new NotImplementedException("parser.y:6706"); }
+cpp_opt_declarators :  SEMI { $$ = null; }
+                    |  declarator cpp_const initializer c_decl_tail {
+                        check_parameter_only_array(ref $declarator);
+                        $$ = new_node("cdecl");
+                        Setattr($$,"name",$declarator.id);
+                        Setattr($$,"decl",$declarator.type);
+                        Setattr($$,"parms",$declarator.parms);
+			set_nextSibling($$, $c_decl_tail);
+                    }
                     ;
 /* ------------------------------------------------------------
    class Name;
    ------------------------------------------------------------ */
 
-cpp_forward_class_decl : storage_class cpptype idcolon SEMI { throw new NotImplementedException("parser.y:6719"); }
+cpp_forward_class_decl : storage_class cpptype idcolon SEMI {
+	      if ($storage_class != null && Strstr($storage_class, "friend") >= 0) {
+		/* Ignore */
+                $$ = null; 
+	      } else {
+		$$ = new_node("classforward");
+		Setattr($$,"kind",$cpptype);
+		Setattr($$,"name",$idcolon);
+		Setattr($$,"sym:weak", "1");
+		add_symbols($$);
+	      }
+	      Delete($storage_class);
+             }
              ;
 
 /* ------------------------------------------------------------
    template<...> decl
    ------------------------------------------------------------ */
 
-cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt { throw new NotImplementedException("parser.y:6738"); } cpp_template_possible { throw new NotImplementedException("parser.y:6743"); }
+cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt {
+		    if (currentOuterClass != null)
+		      Setattr(currentOuterClass, "template_parameters", template_parameters);
+		    template_parameters = $template_parms;
+		    parsing_template_declaration = 1;
+		  } cpp_template_possible {
+			String tname = null;
+			int     error = 0;
+
+			/* check if we get a namespace node with a class declaration, and retrieve the class */
+			Symtab cscope = Swig_symbol_current();
+			Symtab sti = null;
+			Node ntop = $cpp_template_possible;
+			Node ni = ntop;
+			SwigType ntype = ni != null ? nodeType(ni) : null;
+			while (ni != null && Strcmp(ntype,"namespace") == 0) {
+			  sti = Getattr(ni,"symtab");
+			  ni = firstChild(ni);
+			  ntype = nodeType(ni);
+			}
+			if (sti != null) {
+			  Swig_symbol_setscope(sti);
+			  Delete(Namespaceprefix);
+			  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+			  $$ = ni;
+			} else {
+			  $$ = $cpp_template_possible;
+			}
+
+			if ($$ != null) tname = Getattr($$,"name");
+
+                        /* Attach prefix requires-clause subtree (e.g. 'template<T> requires C<T>') to the
+                           inner template node's "constraint" attribute.  If a trailing requires-clause is
+                           already present on the cdecl (set by c_decl), conjoin the two structurally into
+                           a single op="and" constraint subtree per [temp.constr.decl].  This has to happen
+                           before the node reaches the symbol table, which tells two function templates that
+                           differ only by their constraints apart. */
+                        if (ni != null && $requires_clause_opt != null) {
+                          Node trailing = Getattr(ni, "constraint");
+                          Node combined;
+                          if (trailing != null) {
+                            Delattr(ni, "constraint");
+                            combined = Constraint_combine("and", $requires_clause_opt, trailing);
+                          } else {
+                            combined = $requires_clause_opt;
+                          }
+                          Setattr(ni, "constraint", combined);
+                        }
+
+			/* Check if the class is a template specialization */
+			if (($$ != null) && (Strchr(tname,'<') >= 0) && (!is_operator(tname))) {
+			  /* If a specialization.  Check if defined. */
+			  Node tempn = null;
+			  {
+			    SwigType tbase = SwigType_templateprefix(tname);
+			    tempn = Swig_symbol_clookup_local(tbase,null);
+			    if (tempn == null || (Strcmp(nodeType(tempn),"template") != 0)) {
+			      SWIG_WARN_NODE_BEGIN(tempn);
+			      Swig_warning(WARN_PARSE_TEMPLATE_SP_UNDEF, Getfile($$),Getline($$),"Specialization of non-template '%s'.\n", tbase);
+			      SWIG_WARN_NODE_END(tempn);
+			      tempn = null;
+			      error = 1;
+			    }
+			    Delete(tbase);
+			  }
+			  Setattr($$,"specialization","1");
+			  Setattr($$,"templatetype",nodeType($$));
+			  set_nodeType($$,"template");
+			  /* Template partial specialization */
+			  if (tempn != null && $template_parms != null && $$ != null) {
+			    ParmList primary_templateparms = Getattr(tempn, "templateparms");
+			    SwigType targs = SwigType_templateargs(tname); /* tname contains name and specialized template parameters, for example: X<(p.T,TT)> */
+			    List tlist = SwigType_parmlist(targs);
+			    int specialization_parms_len = Len(tlist);
+			    if (Getattr($$,"sym:weak") == null) {
+			      Setattr($$,"sym:typename","1");
+			    }
+			    Setattr($$, "primarytemplate", tempn);
+			    Setattr($$, "templateparms", $template_parms);
+			    Delattr($$, "specialization");
+			    Setattr($$, "partialspecialization", "1");
+			    
+			    if (specialization_parms_len > ParmList_len(primary_templateparms)) {
+			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has more arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
+			      
+			    } else if (specialization_parms_len < ParmList_numrequired(primary_templateparms)) {
+			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has fewer arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
+			    } else {
+			      /* Create a specialized name with template parameters replaced with $ variables, such as, X<(T1,p.T2) => X<($1,p.$2)> */
+			      String fname = NewString(tname);
+			      String ffname = null;
+			      ParmList partialparms = null;
+
+                              ParmList_replace_names_positional(fname, $template_parms, null);
+			      /* Patch argument names with typedef */
+			      {
+				Iterator tt;
+				Parm parm_current = null;
+				List tparms = SwigType_parmlist(fname);
+				ffname = SwigType_templateprefix(fname);
+				Append(ffname,"<(");
+				for (tt = First(tparms); tt.item != null; ) {
+				  SwigType rtt = Swig_symbol_typedef_reduce(tt.item,null);
+				  SwigType ttr = Swig_symbol_type_qualify(rtt,null);
+
+				  Parm newp = NewParmWithoutFileLineInfo(ttr, null);
+				  if (partialparms != null)
+				    set_nextSibling(parm_current, newp);
+				  else
+				    partialparms = newp;
+				  parm_current = newp;
+
+				  Append(ffname,ttr);
+				  tt = Next(tt);
+				  if (tt.item != null) Putc(',',ffname);
+				  Delete(rtt);
+				  Delete(ttr);
+				}
+				Delete(tparms);
+				Append(ffname,")>");
+			      }
+			      {
+				/* Replace each primary template parameter's name and value with $ variables, such as, class Y,class T=Y => class $1,class $2=$1 */
+				ParmList primary_templateparms_copy = CopyParmList(primary_templateparms);
+                                Parm p;
+                                int i = 0;
+                                /* A default value can only refer to the template parameters before it */
+                                for (p = primary_templateparms_copy; p != null; p = nextSibling(p))
+                                  ParmList_replace_names_positional(Getattr(p, "value"), primary_templateparms_copy, p);
+                                for (p = primary_templateparms_copy; p != null; p = nextSibling(p)) {
+                                  String name = NewStringf("$%d", ++i);
+                                  Setattr(p, "name", name);
+                                  Delete(name);
+                                }
+				/* Modify partialparms by adding in missing default values ($ variables) from primary template parameters */
+				partialparms = Swig_cparse_template_partialargs_expand(partialparms, tempn, primary_templateparms_copy);
+				Delete(primary_templateparms_copy);
+			      }
+			      {
+				Node new_partial = NewHash();
+				String partials = Getattr(tempn,"partials");
+				if (partials == null) {
+				  partials = NewList();
+				  Setattr(tempn,"partials",partials);
+				  Delete(partials);
+				}
+				/*			      Printf(stdout,"partial: fname = '%s', '%s'\n", fname, Swig_symbol_typedef_reduce(fname,0)); */
+				Setattr(new_partial, "partialparms", partialparms);
+				Setattr(new_partial, "templcsymname", ffname);
+				Append(partials, new_partial);
+			      }
+			      Setattr($$,"partialargs",ffname);
+			      Swig_symbol_cadd(ffname,$$);
+			    }
+			    Delete(tlist);
+			    Delete(targs);
+			  } else {
+			    /* An explicit template specialization */
+			    /* add default args from primary (unspecialized) template */
+			    String ty = Swig_symbol_template_deftype(tname,null);
+			    String fname = Swig_symbol_type_qualify(ty,null);
+			    Swig_symbol_cadd(fname,$$);
+			    Delete(ty);
+			    Delete(fname);
+			  }
+			} else if ($$ != null) {
+			  ParmList invented = Getattr($$, "templateparms");
+			  if (invented != null && Equal(nodeType($$), "template")) {
+			    /* The inner cdecl was already promoted to a template by promote_abbreviated_template
+			     * (its parms contain auto / Concept auto), so it already has templatetype, nodeType
+			     * and a templateparms list of invented __dummy_auto_N__ parms.  Per C++20 [dcl.fct]/19
+			     * the invented type template parameters are appended to the explicit template parameter
+			     * list, so merge here rather than overwriting (which would orphan the invented parms
+			     * and trigger an infinite recursion in cparse_template_expand).  The nodeType check
+			     * keeps us out of this branch when the templateparms attribute was propagated from a
+			     * matching forward declaration onto an out of line nested class definition - that case
+			     * has nodeType "class", and the else branch correctly overwrites with $template_parms. */
+			    Setattr($$, "templateparms", ParmList_join($template_parms, invented));
+			  } else {
+			    Setattr($$, "templatetype", nodeType($$));
+			    set_nodeType($$, "template");
+			    Setattr($$, "templateparms", $template_parms);
+			  }
+			  if (Getattr($$,"sym:weak") == null) {
+			    Setattr($$,"sym:typename","1");
+			  }
+			  add_symbols($$);
+			  default_arguments($$);
+			  /* We also place a fully parameterized version in the symbol table */
+			  {
+			    Parm p;
+			    String fname = NewStringf("%s<(", Getattr($$,"name"));
+			    p = $template_parms;
+			    while (p != null) {
+			      String n = Getattr(p,"name");
+			      if (n == null) n = Getattr(p,"type");
+			      Append(fname,n);
+			      p = nextSibling(p);
+			      if (p != null) Putc(',',fname);
+			    }
+			    Append(fname,")>");
+			    Swig_symbol_cadd(fname,$$);
+			  }
+			}
+			$$ = ntop;
+			Swig_symbol_setscope(cscope);
+			Delete(Namespaceprefix);
+			Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+			if (error != 0 || (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0)) {
+			  $$ = null;
+			}
+			if (currentOuterClass != null)
+			  template_parameters = Getattr(currentOuterClass, "template_parameters");
+			else
+			  template_parameters = null;
+			parsing_template_declaration = 0;
+                }
 
 		/* Class template explicit instantiation definition */
-                | TEMPLATE cpptype idcolon { throw new NotImplementedException("parser.y:6957"); }
+                | TEMPLATE cpptype idcolon {
+		  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  $$ = null; 
+		}
 
 		/* Function template explicit instantiation definition */
-                | TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN { throw new NotImplementedException("parser.y:6963"); }
+                | TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN {
+			Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  $$ = null; 
+		}
 
                 /* Function template explicit instantiation definition with a trailing return type */
-                | TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI { throw new NotImplementedException("parser.y:6969"); }
+                | TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI {
+                  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  Delete($cpp_alternate_rettype);
+                  $$ = null;
+                }
 
 		/* Class template explicit instantiation declaration (extern template) */
-		| EXTERN TEMPLATE cpptype idcolon { throw new NotImplementedException("parser.y:6976"); }
+		| EXTERN TEMPLATE cpptype idcolon {
+		  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  $$ = null; 
+                }
 
 		/* Function template explicit instantiation declaration (extern template) */
-                | EXTERN TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN { throw new NotImplementedException("parser.y:6982"); }
+                | EXTERN TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN {
+			Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  $$ = null; 
+		}
 
                 /* Function template explicit instantiation declaration with a trailing return type */
-                | EXTERN TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI { throw new NotImplementedException("parser.y:6988"); }
+                | EXTERN TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI {
+                  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  Delete($cpp_alternate_rettype);
+                  $$ = null;
+                }
 		;
 
 cpp_template_possible:  c_decl
                 | cpp_class_decl
                 | cpp_constructor_decl
-                | cpp_template_decl { throw new NotImplementedException("parser.y:6998"); }
+                | cpp_template_decl {
+		  $$ = null;
+                }
                 | cpp_forward_class_decl
                 | cpp_conversion_operator
                 | cpp_concept_decl
@@ -1077,65 +3555,439 @@ cpp_template_possible:  c_decl
    The body text is therefore captured before parsing it, and kept as a single
    opaque expression atom when the structural parse does not work out.
    ------------------------------------------------------------ */
-cpp_concept_decl : CONCEPT idcolon EQUAL <str>{ $$ = default; throw new NotImplementedException("parser.y:7020"); }[body] concept_constraint SEMI { throw new NotImplementedException("parser.y:7022"); }
+cpp_concept_decl : CONCEPT idcolon EQUAL <str>{
+                  $$ = get_raw_text_to_semicolon();
+                }[body] concept_constraint SEMI {
+                  $$ = new_node("concept");
+                  Setattr($$, "name", $idcolon);
+                  Setattr($$, "type", "bool");
+                  if ($concept_constraint != null) {
+                    Setattr($$, "constraint", $concept_constraint);
+                  } else if ($body != null) {
+                    Node atom = Constraint_new_atom("expression");
+                    Swig_cparse_trim_whitespace($body);
+                    Setattr(atom, "value", $body);
+                    Setattr($$, "constraint", atom);
+                    Delete(atom);
+                  }
+                  Delete($body);
+                }
                 ;
 
 concept_constraint : constraint
-                | error { throw new NotImplementedException("parser.y:7040"); }
+                | error {
+                  /* Constraint-expression the constraint subgrammar cannot model - the concept
+                   * declaration rule above keeps the captured body text instead. */
+                  $$ = null;
+                }
                 ;
 
-template_parms : template_parms_builder { throw new NotImplementedException("parser.y:7047"); }
-	       | %empty { throw new NotImplementedException("parser.y:7050"); }
+template_parms : template_parms_builder {
+		 $$ = $template_parms_builder.parms;
+	       }
+	       | %empty {
+		 $$ = null;
+	       }
 	       ;
 
-template_parms_builder : templateparameter { throw new NotImplementedException("parser.y:7055"); }
-		  | template_parms_builder[in] COMMA templateparameter { throw new NotImplementedException("parser.y:7058"); }
+template_parms_builder : templateparameter {
+		    $$.parms = $$.last = $templateparameter;
+		  }
+		  | template_parms_builder[in] COMMA templateparameter {
+		    // Build a linked list in the order specified, but avoiding
+		    // a right recursion rule because "Right recursion uses up
+		    // space on the Bison stack in proportion to the number of
+		    // elements in the sequence".
+		    set_nextSibling($in.last, $templateparameter);
+		    $$.parms = $in.parms;
+		    $$.last = $templateparameter;
+		  }
 		  ;
 
 /* The default of a type template parameter is a type-id, such as 'int S::*' or 'int (*)(int)', which def_args cannot parse
    as an expression.  A named one is told apart from 'parm' by the precedence of EQUAL, 'parm' still matching 'class T'. */
-templateparameter : templcpptype type_id_default { throw new NotImplementedException("parser.y:7071"); }
-                  | cpptype identifier EQUAL type_id { throw new NotImplementedException("parser.y:7077"); }
-                  | cpptype identifier EQUAL type LBRACE { throw new NotImplementedException("parser.y:7094"); }
-		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype idcolon def_args { throw new NotImplementedException("parser.y:7107"); }
-		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype def_args { throw new NotImplementedException("parser.y:7116"); }
-		  | parm { throw new NotImplementedException("parser.y:7125"); }
+templateparameter : templcpptype type_id_default {
+		    $$ = NewParmWithoutFileLineInfo($templcpptype, null);
+		    Setfile($$, cparse_file);
+		    Setline($$, cparse_line);
+                    Setattr($$, "value", $type_id_default);
+		  }
+                  | cpptype identifier EQUAL type_id {
+                    if (Equal($cpptype, "struct") || Equal($cpptype, "union")) {
+                      /* Not a type parameter but an unnamed non-type parameter of class type, such as 'struct S = s',
+                         whose default value has been parsed as a type-id */
+                      String type = NewStringf("%s %s", $cpptype, $identifier);
+                      String value = SwigType_str($type_id, null);
+                      $$ = NewParmWithoutFileLineInfo(type, null);
+                      Setattr($$, "value", value);
+                      Delete(value);
+                      Delete(type);
+                    } else {
+                      $$ = NewParmWithoutFileLineInfo($cpptype, $identifier);
+                      Setattr($$, "value", $type_id);
+                    }
+                    Setfile($$, cparse_file);
+                    Setline($$, cparse_line);
+                  }
+                  | cpptype identifier EQUAL type LBRACE {
+                    /* An unnamed non-type parameter of class type with a braced default, such as 'struct S = S{}' */
+                    String type = NewStringf("%s %s", $cpptype, $identifier);
+                    String value = SwigType_str($type, null);
+                    if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+                    append_expr_from_scanner(value);
+                    $$ = NewParmWithoutFileLineInfo(type, null);
+                    Setfile($$, cparse_file);
+                    Setline($$, cparse_line);
+                    Setattr($$, "value", value);
+                    Delete(value);
+                    Delete(type);
+                  }
+		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype idcolon def_args {
+		    $$ = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s %s", ParmList_str_defaultargs($template_parms), $cpptype, $idcolon), $idcolon);
+		    Setfile($$, cparse_file);
+		    Setline($$, cparse_line);
+                    SetFlag($$, "templatetemplate");
+		    if ($def_args.val != null) {
+		      Setattr($$, "value", $def_args.val);
+		    }
+		  }
+		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype def_args {
+		    $$ = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s", ParmList_str_defaultargs($template_parms), $cpptype), null);
+		    Setfile($$, cparse_file);
+		    Setline($$, cparse_line);
+                    SetFlag($$, "templatetemplate");
+		    if ($def_args.val != null) {
+		      Setattr($$, "value", $def_args.val);
+		    }
+		  }
+		  | parm {
+		    Parm p = $parm;
+		    String name = Getattr(p, "name");
+		    $$ = $parm;
+
+		    /* Correct the 'type name' parameter string, split into the appropriate "name" and "type" attributes */
+		    if (name == null) {
+		      String type = Getattr(p, "type");
+		      if ((Strncmp(type, "class ", 6) == 0) || (Strncmp(type, "typename ", 9) == 0)) {
+			/* A 'class T' parameter */
+			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			Setattr(p, "name", Char(type).Substring(t + 1));
+			Setattr(p, "type", NewStringWithSize(type, t));
+		      } else if ((Strncmp(type, "v.class ", 8) == 0) || (Strncmp(type, "v.typename ", 11) == 0)) {
+			/* Variadic template args */
+			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			Setattr(p, "name", Char(type).Substring(t + 1));
+			Setattr(p, "type", NewStringWithSize(type, t));
+		      }
+                    } else {
+                      /* C++20 type-constraint in template parameter list, e.g. 'Numeric T',
+                       * 'std::floating_point T', 'Printable ...Ts'.  The 'parm' rule consumed
+                       * the concept-id as an idcolon style rawtype; the classifier decides
+                       * whether to remap to 'typename T' (or 'v.typename Ts...') plus a
+                       * concept-id constraint atom on the parm's "constraint" attribute
+                       * (the same parm representation promote_abbreviated_template() builds
+                       * for 'Concept auto x') or to leave the parm as a non-type template
+                       * parameter. */
+                      SwigType t = Getattr(p, "type");
+                      int verdict = t != null ? classify_template_param_type(t) : TPC_KEEP;
+                      if (verdict != TPC_KEEP) {
+                        /* In keeping with SWIG's "best effort wrap on partial type information" policy,
+                         * an identifier that is not declared is handled the same way as a confirmed concept:
+                         * rewrite the parm to 'typename T' and attach the captured concept-id as a constraint
+                         * atom on the "constraint" attribute.  Reasoning:
+                         *   - The wrapper SWIG eventually emits invokes the user's templated function
+                         *     literally (e.g. 'cube< int >(arg1)') - whether SWIG saw the concept declaration
+                         *     plays no part in that emission.  If the user's C++ build environment has the
+                         *     concept visible the wrapper compiles; if not, the C++ compiler issues its own
+                         *     clear "does not name a concept" error.
+                         *   - In modern C++ a bare unknown identifier in template-parameter position is far
+                         *     more likely a concept-id than a non-type template parameter type (NTTP) which
+                         *     are almost always primitives or registered typedefs and reach TPC_KEEP via
+                         *     SwigType_type / typedef resolution.  Defaulting to remap therefore has a
+                         *     strictly smaller failure surface than rejecting outright. */
+                        String new_type = NewString("typename");
+                        String concept_name = Copy(t);
+                        Node atom = Constraint_new_atom("concept-id");
+                        if (SwigType_isvariadic(t)) {
+                          SwigType_del_variadic(concept_name);
+                          SwigType_add_variadic(new_type);
+                        }
+                        Setattr(atom, "type", concept_name);
+                        Setattr(p, "constraint", atom);
+                        Setattr(p, "type", new_type);
+                        /* Not known to be a type parameter, as the name may be the type of a non-type parameter */
+                        if (verdict == TPC_REMAP_UNDECLARED)
+                          SetFlag(p, "undeclaredconstraint");
+                        Delete(new_type);
+                        Delete(concept_name);
+                      }
+                    }
+                  }
                   ;
 
 /* Namespace support */
 
-cpp_using_decl : USING idcolon SEMI { throw new NotImplementedException("parser.y:7192"); }
-             | USING using_conversion SEMI { throw new NotImplementedException("parser.y:7203"); }
-             | USING idcolon ELLIPSIS SEMI { throw new NotImplementedException("parser.y:7214"); }
-	     | USING TYPENAME idcolon SEMI { throw new NotImplementedException("parser.y:7226"); }
-             | USING TYPENAME idcolon ELLIPSIS SEMI { throw new NotImplementedException("parser.y:7236"); }
-             | USING NAMESPACE idcolon SEMI { throw new NotImplementedException("parser.y:7248"); }
+cpp_using_decl : USING idcolon SEMI {
+                  String uname = Swig_symbol_type_qualify($idcolon,null);
+                  /* Possible TODO: In testcase using_member_multiple_inherit class Susing3, uname is "Susing1::usingmethod" instead of "Susing2::usingmethod" */
+		  String name = Swig_scopename_last($idcolon);
+                  $$ = new_node("using");
+		  Setattr($$,"uname",uname);
+		  Setattr($$,"name", name);
+		  Delete(uname);
+		  Delete(name);
+		  add_symbols($$);
+             }
+             | USING using_conversion SEMI {
+                  /* Inherited conversion operator, e.g. "using Base::operator int;". */
+                  String uname = Swig_symbol_type_qualify($using_conversion, null);
+                  String name = Swig_scopename_last($using_conversion);
+                  $$ = new_node("using");
+                  Setattr($$, "uname", uname);
+                  Setattr($$, "name", name);
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols($$);
+             }
+             | USING idcolon ELLIPSIS SEMI {
+                  /* C++17 pack expansion in a using-declaration, e.g. "using Ts::operator()...;" */
+                  String uname = Swig_symbol_type_qualify($idcolon, null);
+                  String name  = Swig_scopename_last($idcolon);
+                  $$ = new_node("using");
+                  Setattr($$, "uname", uname);
+                  Setattr($$, "name", name);
+                  SetFlag($$, "pack");
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols($$);
+             }
+	     | USING TYPENAME idcolon SEMI {
+		  String uname = Swig_symbol_type_qualify($idcolon,null);
+		  String name = Swig_scopename_last($idcolon);
+		  $$ = new_node("using");
+		  Setattr($$,"uname",uname);
+		  Setattr($$,"name", name);
+		  Delete(uname);
+		  Delete(name);
+		  add_symbols($$);
+	     }
+             | USING TYPENAME idcolon ELLIPSIS SEMI {
+                  /* C++17 member type pack expansion, e.g. "using typename Ts::type...;" */
+                  String uname = Swig_symbol_type_qualify($idcolon, null);
+                  String name  = Swig_scopename_last($idcolon);
+                  $$ = new_node("using");
+                  Setattr($$, "uname", uname);
+                  Setattr($$, "name", name);
+                  SetFlag($$, "pack");
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols($$);
+             }
+             | USING NAMESPACE idcolon SEMI {
+	       Node n = Swig_symbol_clookup($idcolon,null);
+	       if (n == null) {
+		 Swig_error(cparse_file, cparse_line, "Nothing known about namespace '%s'\n", SwigType_namestr($idcolon));
+		 $$ = null;
+	       } else {
+
+		 while (Strcmp(nodeType(n),"using") == 0) {
+		   n = Getattr(n,"node");
+		 }
+		 if (n != null) {
+		   if (Strcmp(nodeType(n),"namespace") == 0) {
+		     Symtab current = Swig_symbol_current();
+		     Symtab symtab = Getattr(n,"symtab");
+		     $$ = new_node("using");
+		     Setattr($$,"node",n);
+		     Setattr($$,"namespace", $idcolon);
+		     if (current != symtab) {
+		       Swig_symbol_inherit(symtab);
+		     }
+		   } else {
+		     Swig_error(cparse_file, cparse_line, "'%s' is not a namespace.\n", SwigType_namestr($idcolon));
+		     $$ = null;
+		   }
+		 } else {
+		   $$ = null;
+		 }
+	       }
+             }
              ;
 
 /* An inherited conversion operator named in a using-declaration, e.g. "Base::operator int". The
    scope qualifier is kept separate from the shared idcolon rule because the CONVERSIONOPERATOR
    token (and the scanner re-feeding its conversion type) does not fit idcolon: idcolon would
    greedily consume the trailing scope qualifier and never reach CONVERSIONOPERATOR. */
-using_conversion : using_scope CONVERSIONOPERATOR type { throw new NotImplementedException("parser.y:7283"); }
+using_conversion : using_scope CONVERSIONOPERATOR type {
+                  /* The conversion type was re-fed to the scanner and is reparsed here as 'type',
+                     but it is already part of the CONVERSIONOPERATOR name, so it is discarded. */
+                  $$ = NewStringf("%s%s", $using_scope, $CONVERSIONOPERATOR);
+                  Delete($using_scope);
+                  Delete($CONVERSIONOPERATOR);
+                  Delete($type);
+             }
              ;
 
-using_scope  : idtemplate DCOLON { throw new NotImplementedException("parser.y:7293"); }
+using_scope  : idtemplate DCOLON {
+                  $$ = NewStringf("%s::", $idtemplate);
+                  Delete($idtemplate);
+             }
              ;
 
-cpp_namespace_decl : NAMESPACE idcolon LBRACE <node>{ $$ = default; throw new NotImplementedException("parser.y:7299"); }[node] interface RBRACE { throw new NotImplementedException("parser.y:7342"); } 
-             | NAMESPACE LBRACE <node>{ $$ = default; throw new NotImplementedException("parser.y:7357"); }[node] interface RBRACE { throw new NotImplementedException("parser.y:7369"); }
-             | NAMESPACE identifier EQUAL idcolon SEMI { throw new NotImplementedException("parser.y:7379"); }
+cpp_namespace_decl : NAMESPACE idcolon LBRACE <node>{
+                Hash h;
+		Node parent_ns = null;
+		List scopes = Swig_scopename_tolist($idcolon);
+		int ilen = Len(scopes);
+		int i;
+
+/*
+Printf(stdout, "==== Namespace %s creation...\n", $idcolon);
+*/
+		$$ = null;
+		for (i = 0; i < ilen; i++) {
+		  Node ns = new_node("namespace");
+		  Symtab current_symtab = Swig_symbol_current();
+		  String scopename = Getitem(scopes, i);
+		  Setattr(ns, "name", scopename);
+		  $$ = ns;
+		  if (parent_ns != null)
+		    appendChild(parent_ns, ns);
+		  parent_ns = ns;
+		  h = Swig_symbol_clookup(scopename, null);
+		  if (h != null && (current_symtab == Getattr(h, "sym:symtab")) && (Strcmp(nodeType(h), "namespace") == 0)) {
+/*
+Printf(stdout, "  Scope %s [found C++17 style]\n", scopename);
+*/
+		    if (Getattr(h, "alias") != null) {
+		      h = Getattr(h, "namespace");
+		      Swig_warning(WARN_PARSE_NAMESPACE_ALIAS, cparse_file, cparse_line, "Namespace alias '%s' not allowed here. Assuming '%s'\n",
+				   scopename, Getattr(h, "name"));
+		      scopename = Getattr(h, "name");
+		    }
+		    Swig_symbol_setscope(Getattr(h, "symtab"));
+		  } else {
+/*
+Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
+*/
+		    h = Swig_symbol_newscope();
+		    Swig_symbol_setscopename(scopename);
+		  }
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		}
+		Delete(scopes);
+             }[node] interface RBRACE {
+		Node n = $node;
+		Node top_ns = null;
+		do {
+		  Setattr(n, "symtab", Swig_symbol_popscope());
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  add_symbols(n);
+		  top_ns = n;
+		  n = parentNode(n);
+		} while(n != null);
+		appendChild($node, firstChild($interface));
+		Delete($interface);
+		$$ = top_ns;
+             } 
+             | NAMESPACE LBRACE <node>{
+	       Hash h;
+	       $$ = Swig_symbol_current();
+	       h = Swig_symbol_clookup("    ",null);
+	       if (h != null && (Strcmp(nodeType(h),"namespace") == 0)) {
+		 Swig_symbol_setscope(Getattr(h,"symtab"));
+	       } else {
+		 Swig_symbol_newscope();
+		 /* we don't use "__unnamed__", but a long 'empty' name */
+		 Swig_symbol_setscopename("    ");
+	       }
+	       Namespaceprefix = null;
+             }[node] interface RBRACE {
+	       $$ = $interface;
+	       set_nodeType($$,"namespace");
+	       Setattr($$,"unnamed","1");
+	       Setattr($$,"symtab", Swig_symbol_popscope());
+	       Swig_symbol_setscope($node);
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       add_symbols($$);
+             }
+             | NAMESPACE identifier EQUAL idcolon SEMI {
+	       /* Namespace alias */
+	       Node n;
+	       $$ = new_node("namespace");
+	       Setattr($$,"name",$identifier);
+	       Setattr($$,"alias",$idcolon);
+	       n = Swig_symbol_clookup($idcolon,null);
+	       if (n == null) {
+		 Swig_error(cparse_file, cparse_line, "Unknown namespace '%s'\n", SwigType_namestr($idcolon));
+		 $$ = null;
+	       } else {
+		 if (Strcmp(nodeType(n),"namespace") != 0) {
+		   Swig_error(cparse_file, cparse_line, "'%s' is not a namespace\n", SwigType_namestr($idcolon));
+		   $$ = null;
+		 } else {
+		   while (Getattr(n,"alias") != null) {
+		     n = Getattr(n,"namespace");
+		   }
+		   Setattr($$,"namespace",n);
+		   add_symbols($$);
+		   /* Set up a scope alias */
+		   Swig_symbol_alias($identifier,Getattr(n,"symtab"));
+		 }
+	       }
+             }
              ;
 
-cpp_members : cpp_members_builder { throw new NotImplementedException("parser.y:7406"); }
-	       | cpp_members_builder DOXYGENSTRING { throw new NotImplementedException("parser.y:7409"); }
-	       | %empty { throw new NotImplementedException("parser.y:7414"); }
-	       | DOXYGENSTRING { throw new NotImplementedException("parser.y:7417"); }
-	       | error { throw new NotImplementedException("parser.y:7422"); }
+cpp_members : cpp_members_builder {
+		 $$ = $cpp_members_builder.node;
+	       }
+	       | cpp_members_builder DOXYGENSTRING {
+		 /* Quietly ignore misplaced doxygen string after a member, like Doxygen does */
+		 $$ = $cpp_members_builder.node;
+		 Delete($DOXYGENSTRING);
+	       }
+	       | %empty {
+		 $$ = null;
+	       }
+	       | DOXYGENSTRING {
+		 /* Quietly ignore misplaced doxygen string in empty class, like Doxygen does */
+		 $$ = null;
+		 Delete($DOXYGENSTRING);
+	       }
+	       | error {
+		 Swig_error(cparse_file, cparse_line, "Syntax error in input(3).\n");
+		 Exit(EXIT_FAILURE);
+	       }
 	       ;
 
-cpp_members_builder : cpp_member { throw new NotImplementedException("parser.y:7428"); }
-	   | cpp_members_builder[in] cpp_member { throw new NotImplementedException("parser.y:7431"); }
+cpp_members_builder : cpp_member {
+	     $$.node = $$.last = $cpp_member;
+	   }
+	   | cpp_members_builder[in] cpp_member {
+	     // Build a linked list in the order specified, but avoiding
+	     // a right recursion rule because "Right recursion uses up
+	     // space on the Bison stack in proportion to the number of
+	     // elements in the sequence".
+	     if ($cpp_member != null) {
+	       if ($in.node != null) {
+		 Node last = $in.last;
+		 /* Advance to the last sibling. */
+		 for (Node p = last; p != null; p = nextSibling(p)) {
+		   last = p;
+		 }
+		 set_nextSibling(last, $cpp_member);
+		 set_previousSibling($cpp_member, last);
+		 $$.node = $in.node;
+	       } else {
+		 $$.node = $$.last = $cpp_member;
+	       }
+	     } else {
+	       $$ = $in;
+	     }
+	   }
 	   ;
 
 /* ======================================================================
@@ -1145,29 +3997,61 @@ cpp_members_builder : cpp_member { throw new NotImplementedException("parser.y:7
 /* A class member.  May be data or a function. Static or virtual as well */
 
 cpp_member_no_dox : c_declaration
-             | cpp_constructor_decl { throw new NotImplementedException("parser.y:7462"); }
+             | cpp_constructor_decl { 
+                 $$ = $cpp_constructor_decl; 
+                 if (extendmode != 0 && current_class != null && $$ != null && Equal(nodeType($$), "constructor")) {
+		   String symname;
+		   symname= make_name($$,Getattr($$,"name"), Getattr($$,"decl"));
+		   if (Strcmp(symname,Getattr($$,"name")) == 0) {
+		     /* No renaming operation.  Set name to class name */
+		     Delete(yyrename);
+		     yyrename = NewString(Getattr(current_class,"sym:name"));
+		   } else {
+		     Delete(yyrename);
+		     yyrename = symname;
+		   }
+		 }
+		 add_symbols($$);
+                 default_arguments($$);
+             }
              | cpp_destructor_decl
              | cpp_protection_decl
              | cpp_swig_directive
              | cpp_conversion_operator
              | cpp_forward_class_decl
 	     | cpp_class_decl
-             | storage_class idcolon SEMI { throw new NotImplementedException("parser.y:7485"); }
+             | storage_class idcolon SEMI { $$ = null; Delete($storage_class); }
              | cpp_using_decl
              | cpp_template_decl
              | cpp_catch_decl
 	     | include_directive
              | template_directive
              | warn_directive
-             | anonymous_bitfield { throw new NotImplementedException("parser.y:7492"); }
+             | anonymous_bitfield { $$ = null; }
              | fragment_directive
              | types_directive
-             | SEMI { throw new NotImplementedException("parser.y:7495"); }
+             | SEMI { $$ = null; }
 
 cpp_member   : cpp_member_no_dox
-             | DOXYGENSTRING cpp_member_no_dox { throw new NotImplementedException("parser.y:7498"); }
-             | cpp_member_no_dox DOXYGENPOSTSTRING { throw new NotImplementedException("parser.y:7502"); }
-	     | EXTEND LBRACE { throw new NotImplementedException("parser.y:7506"); } cpp_members RBRACE { throw new NotImplementedException("parser.y:7511"); }
+             | DOXYGENSTRING cpp_member_no_dox {
+	         $$ = $cpp_member_no_dox;
+		 set_comment($cpp_member_no_dox, $DOXYGENSTRING);
+	     }
+             | cpp_member_no_dox DOXYGENPOSTSTRING {
+	         $$ = $cpp_member_no_dox;
+		 set_comment($cpp_member_no_dox, $DOXYGENPOSTSTRING);
+	     }
+	     | EXTEND LBRACE {
+	       extendmode = 1;
+	       if (cplus_mode != CPLUS_PUBLIC) {
+		 Swig_error(cparse_file,cparse_line,"%%extend can only be used in a public section\n");
+	       }
+	     } cpp_members RBRACE {
+	       extendmode = 0;
+	       $$ = new_node("extend");
+	       mark_nodes_as_extend($cpp_members);
+	       appendChild($$, $cpp_members);
+	     }
              ;
 
 /* Possibly a constructor */
@@ -1176,56 +4060,293 @@ cpp_member   : cpp_member_no_dox
             typedef Foo (*ptr)();
 */
   
-cpp_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end { throw new NotImplementedException("parser.y:7525"); }
+cpp_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end {
+	      /* Cannot be a constructor declaration/definition if parsed as a friend destructor/constructor
+	         or a badly declared friend function without return type */
+	      bool isfriend = Strstr($storage_class, "friend") >= 0;
+              if ($ctor_end.have_parms != 0 && ParmList_len($parms) == 1 && Getattr($parms, "name") == null) {
+                /* Parameters cannot follow those of a constructor, so this is a function with its name in
+                 * parentheses, such as 'int (foo)(int i);', as in c_constructor_decl. */
+                $$ = new_parenthesised_name_decl($storage_class, $type, $parms, $ctor_end);
+              } else if (!isfriend && (inclass != 0 || extendmode != 0)) {
+	        String name = SwigType_templateprefix($type); /* A constructor can optionally be declared with template parameters before C++20, strip these off */
+		SwigType decl = NewStringEmpty();
+		$$ = new_node("constructor");
+		Setattr($$,"storage",$storage_class);
+		Setattr($$, "name", name);
+                Swig_vla_unsize_parms($parms);
+		Setattr($$,"parms",$parms);
+		SwigType_add_function(decl,$parms);
+		Setattr($$,"decl",decl);
+		Setattr($$,"throws",$ctor_end.throws);
+		Setattr($$,"throw",$ctor_end.throwf);
+		Setattr($$,"noexcept",$ctor_end.nexcept);
+		Setattr($$,"final",$ctor_end.final);
+		if ($ctor_end.constraint_node != null)
+		  Setattr($$, "constraint", $ctor_end.constraint_node);
+		if (Len(scanner_ccode) != 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr($$,"code",code);
+		  Delete(code);
+		}
+		SetFlag($$,"feature:new");
+		if ($ctor_end.defarg != null)
+		  Setattr($$, "value", $ctor_end.defarg);
+		if ($ctor_end.stringdefarg != null)
+		  Setattr($$, "stringval", $ctor_end.stringdefarg);
+		if ($ctor_end.numdefarg != null)
+		  Setattr($$, "numval", $ctor_end.numdefarg);
+                /* C++20 abbreviated constructor template: any parm typed 'auto' becomes an invented type template parameter. */
+                promote_abbreviated_template($$, null); // REVIEW: parameter type of promote_abbreviated_template not checked
+	      } else {
+		$$ = null;
+              }
+	      Delete($storage_class);
+              }
               ;
 
 /* A destructor */
 
-cpp_destructor_decl : storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7572"); }
+cpp_destructor_decl : storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend {
+	       String name = SwigType_templateprefix($idtemplate); /* A destructor can optionally be declared with template parameters before C++20, strip these off */
+	       Insert(name, 0, "~");
+	       $$ = new_node("destructor");
+	       Setattr($$, "storage", $storage_class);
+	       Setattr($$, "name", name);
+	       Delete(name);
+	       if (Len(scanner_ccode) != 0) {
+		 String code = Copy(scanner_ccode);
+		 Setattr($$, "code", code);
+		 Delete(code);
+	       }
+	       {
+		 SwigType decl = NewStringEmpty();
+		 SwigType_add_function(decl, $parms);
+		 Setattr($$, "decl", decl);
+		 Delete(decl);
+	       }
+	       Setattr($$, "throws", $cpp_vend.throws);
+	       Setattr($$, "throw", $cpp_vend.throwf);
+	       Setattr($$, "noexcept", $cpp_vend.nexcept);
+	       Setattr($$, "final", $cpp_vend.final);
+	       if ($cpp_vend.val != null) {
+		 if (Equal($cpp_vend.val, "0")) {
+		   if (Strstr($storage_class, "virtual") < 0)
+		     Swig_error(cparse_file, cparse_line, "Destructor %s uses a pure specifier but is not virtual.\n", Swig_name_decl($$));
+		 } else if (!(Equal($cpp_vend.val, "delete") || Equal($cpp_vend.val, "default"))) {
+		   Swig_error(cparse_file, cparse_line, "Destructor %s has an invalid pure specifier, only = 0 is allowed.\n", Swig_name_decl($$));
+		 }
+		 Setattr($$, "value", $cpp_vend.val);
+	       }
+	       /* TODO: check all storage decl-specifiers are valid */
+	       if ($cpp_vend.qualifier != null)
+		 Swig_error(cparse_file, cparse_line, "Destructor %s %s cannot have a qualifier.\n", Swig_name_decl($$), SwigType_str($cpp_vend.qualifier, null));
+	       add_symbols($$);
+	       Delete($storage_class);
+	      }
               ;
 
 
 /* C++ type conversion operator */
-cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7613"); }
-               | storage_class CONVERSIONOPERATOR type AND LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7634"); }
-               | storage_class CONVERSIONOPERATOR type LAND LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7657"); }
+cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN parms RPAREN cpp_vend {
+                 $$ = new_node("cdecl");
+                 Setattr($$,"type",$type);
+		 Setattr($$,"name",$CONVERSIONOPERATOR);
+		 Setattr($$,"storage",$storage_class);
 
-               | storage_class CONVERSIONOPERATOR type pointer AND LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7681"); }
+		 SwigType_add_function($pointer,$parms);
+		 if ($cpp_vend.qualifier != null) {
+		   SwigType_push($pointer,$cpp_vend.qualifier);
+		 }
+		 if ($cpp_vend.val != null) {
+		   Setattr($$,"value",$cpp_vend.val);
+		 }
+		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 Setattr($$,"decl",$pointer);
+		 Setattr($$,"parms",$parms);
+		 Setattr($$,"conversion_operator","1");
+		 add_symbols($$);
+		 Delete($CONVERSIONOPERATOR);
+		 Delete($storage_class);
+              }
+               | storage_class CONVERSIONOPERATOR type AND LPAREN parms RPAREN cpp_vend {
+		 SwigType decl;
+                 $$ = new_node("cdecl");
+                 Setattr($$,"type",$type);
+		 Setattr($$,"name",$CONVERSIONOPERATOR);
+		 Setattr($$,"storage",$storage_class);
+		 decl = NewStringEmpty();
+		 SwigType_add_reference(decl);
+		 SwigType_add_function(decl,$parms);
+		 if ($cpp_vend.qualifier != null) {
+		   SwigType_push(decl,$cpp_vend.qualifier);
+		 }
+		 if ($cpp_vend.val != null) {
+		   Setattr($$,"value",$cpp_vend.val);
+		 }
+		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 Setattr($$,"decl",decl);
+		 Setattr($$,"parms",$parms);
+		 Setattr($$,"conversion_operator","1");
+		 add_symbols($$);
+		 Delete($CONVERSIONOPERATOR);
+		 Delete($storage_class);
+	       }
+               | storage_class CONVERSIONOPERATOR type LAND LPAREN parms RPAREN cpp_vend {
+		 SwigType decl;
+                 $$ = new_node("cdecl");
+                 Setattr($$,"type",$type);
+		 Setattr($$,"name",$CONVERSIONOPERATOR);
+		 Setattr($$,"storage",$storage_class);
+		 decl = NewStringEmpty();
+		 SwigType_add_rvalue_reference(decl);
+		 SwigType_add_function(decl,$parms);
+		 if ($cpp_vend.qualifier != null) {
+		   SwigType_push(decl,$cpp_vend.qualifier);
+		 }
+		 if ($cpp_vend.val != null) {
+		   Setattr($$,"value",$cpp_vend.val);
+		 }
+		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 Setattr($$,"decl",decl);
+		 Setattr($$,"parms",$parms);
+		 Setattr($$,"conversion_operator","1");
+		 add_symbols($$);
+		 Delete($CONVERSIONOPERATOR);
+		 Delete($storage_class);
+	       }
 
-              | storage_class CONVERSIONOPERATOR type LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7706"); }
+               | storage_class CONVERSIONOPERATOR type pointer AND LPAREN parms RPAREN cpp_vend {
+		 SwigType decl;
+                 $$ = new_node("cdecl");
+                 Setattr($$,"type",$type);
+		 Setattr($$,"name",$CONVERSIONOPERATOR);
+		 Setattr($$,"storage",$storage_class);
+		 decl = NewStringEmpty();
+		 SwigType_add_pointer(decl);
+		 SwigType_add_reference(decl);
+		 SwigType_add_function(decl,$parms);
+		 if ($cpp_vend.qualifier != null) {
+		   SwigType_push(decl,$cpp_vend.qualifier);
+		 }
+		 if ($cpp_vend.val != null) {
+		   Setattr($$,"value",$cpp_vend.val);
+		 }
+		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 Setattr($$,"decl",decl);
+		 Setattr($$,"parms",$parms);
+		 Setattr($$,"conversion_operator","1");
+		 add_symbols($$);
+		 Delete($CONVERSIONOPERATOR);
+		 Delete($storage_class);
+	       }
+
+              | storage_class CONVERSIONOPERATOR type LPAREN parms RPAREN cpp_vend {
+		String t = NewStringEmpty();
+		$$ = new_node("cdecl");
+		Setattr($$,"type",$type);
+		Setattr($$,"name",$CONVERSIONOPERATOR);
+		 Setattr($$,"storage",$storage_class);
+		SwigType_add_function(t,$parms);
+		if ($cpp_vend.qualifier != null) {
+		  SwigType_push(t,$cpp_vend.qualifier);
+		}
+		if ($cpp_vend.val != null) {
+		  Setattr($$,"value",$cpp_vend.val);
+		}
+		Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		Setattr($$,"decl",t);
+		Setattr($$,"parms",$parms);
+		Setattr($$,"conversion_operator","1");
+		add_symbols($$);
+		Delete($CONVERSIONOPERATOR);
+		Delete($storage_class);
+              }
               /* C++14 conversion function with a deduced return type, such as 'operator auto()' or 'operator const auto&()',
                * which add_symbols() reports as it does any other 'auto' return type that cannot be deduced from the body. */
-              | storage_class CONVERSIONOPERATOR auto_type_holder conversion_declarator LPAREN parms RPAREN cpp_vend { throw new NotImplementedException("parser.y:7729"); }
+              | storage_class CONVERSIONOPERATOR auto_type_holder conversion_declarator LPAREN parms RPAREN cpp_vend {
+                SwigType t = $conversion_declarator;
+                $$ = new_node("cdecl");
+                set_auto_type($$, $auto_type_holder.qualifier, $auto_type_holder.conceptid);
+                SetFlag($$, "autodeducefrombody");
+                Setattr($$, "name", $CONVERSIONOPERATOR);
+                Setattr($$, "storage", $storage_class);
+                SwigType_add_function(t, $parms);
+                if ($cpp_vend.qualifier != null)
+                  SwigType_push(t, $cpp_vend.qualifier);
+                if ($cpp_vend.val != null)
+                  Setattr($$, "value", $cpp_vend.val);
+                Setattr($$, "refqualifier", $cpp_vend.refqualifier);
+                Setattr($$, "decl", t);
+                Setattr($$, "parms", $parms);
+                Setattr($$, "conversion_operator", "1");
+                add_symbols($$);
+                Delete(t);
+                Delete($CONVERSIONOPERATOR);
+                Delete($storage_class);
+              }
               ;
 
 /* The optional ptr-operators following the placeholder in a conversion function with a deduced return type. */
-conversion_declarator : %empty { throw new NotImplementedException("parser.y:7753"); }
+conversion_declarator : %empty {
+                $$ = NewStringEmpty();
+              }
               | pointer
-              | AND { throw new NotImplementedException("parser.y:7757"); }
-              | LAND { throw new NotImplementedException("parser.y:7761"); }
-              | pointer AND { throw new NotImplementedException("parser.y:7765"); }
-              | pointer LAND { throw new NotImplementedException("parser.y:7769"); }
+              | AND {
+                $$ = NewStringEmpty();
+                SwigType_add_reference($$);
+              }
+              | LAND {
+                $$ = NewStringEmpty();
+                SwigType_add_rvalue_reference($$);
+              }
+              | pointer AND {
+                $$ = $pointer;
+                SwigType_add_reference($$);
+              }
+              | pointer LAND {
+                $$ = $pointer;
+                SwigType_add_rvalue_reference($$);
+              }
               ;
 
 /* isolated catch clause. */
 
-cpp_catch_decl : CATCH LPAREN parms RPAREN LBRACE { throw new NotImplementedException("parser.y:7777"); }
+cpp_catch_decl : CATCH LPAREN parms RPAREN LBRACE {
+                 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                 $$ = null;
+               }
                ;
 
 /* static_assert(bool, const char*); (C++11)
  * static_assert(bool); (C++17) */
-cpp_static_assert : STATIC_ASSERT LPAREN { throw new NotImplementedException("parser.y:7785"); }
+cpp_static_assert : STATIC_ASSERT LPAREN {
+                if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+                $$ = null;
+              }
               ;
 
 /* public: */
-cpp_protection_decl : PUBLIC COLON { throw new NotImplementedException("parser.y:7792"); }
+cpp_protection_decl : PUBLIC COLON { 
+                $$ = new_node("access");
+		Setattr($$,"kind","public");
+                cplus_mode = CPLUS_PUBLIC;
+              }
 
 /* private: */
-              | PRIVATE COLON { throw new NotImplementedException("parser.y:7799"); }
+              | PRIVATE COLON { 
+                $$ = new_node("access");
+                Setattr($$,"kind","private");
+		cplus_mode = CPLUS_PRIVATE;
+	      }
 
 /* protected: */
 
-              | PROTECTED COLON { throw new NotImplementedException("parser.y:7807"); }
+              | PROTECTED COLON { 
+		$$ = new_node("access");
+		Setattr($$,"kind","protected");
+		cplus_mode = CPLUS_PROTECTED;
+	      }
               ;
 /* These directives can be included inside a class definition */
 
@@ -1244,13 +4365,23 @@ cpp_swig_directive: pragma_directive
              | echo_directive
              ;
 
-cpp_vend       : cpp_const SEMI { throw new NotImplementedException("parser.y:7830"); }
-               | cpp_const EQUAL definetype SEMI { throw new NotImplementedException("parser.y:7834"); }
-               | cpp_const LBRACE { throw new NotImplementedException("parser.y:7839"); }
+cpp_vend       : cpp_const SEMI { 
+                     Clear(scanner_ccode);
+                     $$ = $cpp_const;
+               }
+               | cpp_const EQUAL definetype SEMI { 
+                     Clear(scanner_ccode);
+                     $$ = $cpp_const;
+                     $$.val = $definetype.val;
+               }
+               | cpp_const LBRACE { 
+                     if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                     $$ = $cpp_const;
+               }
                ;
 
 
-anonymous_bitfield :  storage_class anon_bitfield_type COLON expr SEMI { throw new NotImplementedException("parser.y:7846"); };
+anonymous_bitfield :  storage_class anon_bitfield_type COLON expr SEMI { Delete($storage_class); };
 
 /* Equals type_right without the ENUM keyword and cpptype (templates etc.): */
 anon_bitfield_type : primitive_type
@@ -1263,150 +4394,482 @@ anon_bitfield_type : primitive_type
 /* ====================================================================== 
  *                       PRIMITIVES
  * ====================================================================== */
-storage_class  : storage_class_list { throw new NotImplementedException("parser.y:7859"); }
-	       | %empty { throw new NotImplementedException("parser.y:7901"); }
+storage_class  : storage_class_list {
+		 String r = NewStringEmpty();
+
+		 /* Check for invalid combinations. */
+		 if (multiple_bits_set((uint)($storage_class_list & (SWIG_STORAGE_CLASS_EXTERN |
+					     SWIG_STORAGE_CLASS_STATIC)))) {
+		   Swig_error(cparse_file, cparse_line, "Storage class can't be both 'static' and 'extern'");
+		 }
+		 if (multiple_bits_set((uint)($storage_class_list & (SWIG_STORAGE_CLASS_EXTERNC |
+					     SWIG_STORAGE_CLASS_EXTERN |
+					     SWIG_STORAGE_CLASS_EXTERNCPP)))) {
+		   Swig_error(cparse_file, cparse_line, "Declaration can only be one of 'extern', 'extern \"C\"' and 'extern \"C++\"'");
+		 }
+
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_TYPEDEF) != 0) {
+		   Append(r, "typedef ");
+		 } else {
+		   if (($storage_class_list & SWIG_STORAGE_CLASS_EXTERNC) != 0)
+		     Append(r, "externc ");
+		   if (($storage_class_list & (SWIG_STORAGE_CLASS_EXTERN|SWIG_STORAGE_CLASS_EXTERNCPP)) != 0)
+		     Append(r, "extern ");
+		   if (($storage_class_list & SWIG_STORAGE_CLASS_STATIC) != 0)
+		     Append(r, "static ");
+		 }
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_VIRTUAL) != 0)
+		   Append(r, "virtual ");
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_FRIEND) != 0)
+		   Append(r, "friend ");
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_EXPLICIT) != 0)
+		   Append(r, "explicit ");
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_CONSTEXPR) != 0)
+		   Append(r, "constexpr ");
+		 if (($storage_class_list & SWIG_STORAGE_CLASS_THREAD_LOCAL) != 0)
+		   Append(r, "thread_local ");
+		 if (Len(r) == 0) {
+		   Delete(r);
+		   $$ = null;
+		 } else {
+		   Chop(r);
+		   $$ = r;
+		 }
+	       }
+	       | %empty { $$ = null; }
 	       ;
 
 storage_class_list: storage_class_raw
-	       | storage_class_list[in] storage_class_raw { throw new NotImplementedException("parser.y:7905"); }
+	       | storage_class_list[in] storage_class_raw {
+		  if (($in & $storage_class_raw) != 0) {
+		    Swig_error(cparse_file, cparse_line, "Repeated storage class or type specifier '%s'\n", storage_class_string($storage_class_raw));
+		  }
+		  $$ = $in | $storage_class_raw;
+	       }
 	       ;
 
-storage_class_raw  : EXTERN { throw new NotImplementedException("parser.y:7913"); }
-	       | EXTERN string { throw new NotImplementedException("parser.y:7914"); }
-	       | STATIC { throw new NotImplementedException("parser.y:7924"); }
-	       | TYPEDEF { throw new NotImplementedException("parser.y:7925"); }
-	       | VIRTUAL { throw new NotImplementedException("parser.y:7926"); }
-	       | FRIEND { throw new NotImplementedException("parser.y:7927"); }
-	       | EXPLICIT { throw new NotImplementedException("parser.y:7928"); }
-	       | CONSTEXPR { throw new NotImplementedException("parser.y:7929"); }
-	       | THREAD_LOCAL { throw new NotImplementedException("parser.y:7930"); }
+storage_class_raw  : EXTERN { $$ = SWIG_STORAGE_CLASS_EXTERN; }
+	       | EXTERN string {
+		   if (Strcmp($string,"C") == 0) {
+		     $$ = SWIG_STORAGE_CLASS_EXTERNC;
+		   } else if (Strcmp($string,"C++") == 0) {
+		     $$ = SWIG_STORAGE_CLASS_EXTERNCPP;
+		   } else {
+		     Swig_warning(WARN_PARSE_UNDEFINED_EXTERN,cparse_file, cparse_line,"Unrecognized extern type \"%s\".\n", $string);
+		     $$ = 0;
+		   }
+	       }
+	       | STATIC { $$ = SWIG_STORAGE_CLASS_STATIC; }
+	       | TYPEDEF { $$ = SWIG_STORAGE_CLASS_TYPEDEF; }
+	       | VIRTUAL { $$ = SWIG_STORAGE_CLASS_VIRTUAL; }
+	       | FRIEND { $$ = SWIG_STORAGE_CLASS_FRIEND; }
+	       | EXPLICIT { $$ = SWIG_STORAGE_CLASS_EXPLICIT; }
+	       | CONSTEXPR { $$ = SWIG_STORAGE_CLASS_CONSTEXPR; }
+	       | THREAD_LOCAL { $$ = SWIG_STORAGE_CLASS_THREAD_LOCAL; }
 	       ;
 
 /* ------------------------------------------------------------------------------
    Function parameter lists
    ------------------------------------------------------------------------------ */
 
-parms          : rawparms { throw new NotImplementedException("parser.y:7937"); }
+parms          : rawparms {
+                 Parm p;
+		 $$ = $rawparms;
+		 p = $rawparms;
+                 while (p != null) {
+		   Replace(Getattr(p,"type"),"typename ", "", DOH_REPLACE_ANY);
+                   p = nextSibling(p);
+                 }
+               }
     	       ;
 
 /* A function declarator's parameter list, which C++23 allows to start with an explicit object parameter.  rawparms
    accepts 'this' elsewhere in any parameter list, so that a misplaced one is diagnosed rather than a syntax error. */
 fn_parms       : parms
-               | THIS parms[in] { throw new NotImplementedException("parser.y:7951"); }
+               | THIS parms[in] {
+                 $$ = mark_explicit_object_parameter($in);
+               }
                ;
 
 /* rawparms constructs parameter lists and deal with quirks of doxygen post strings (after the parameter's comma */
 rawparms	: parm { $$ = $parm; }
-		| parm DOXYGENPOSTSTRING { throw new NotImplementedException("parser.y:7958"); }
-		| parm DOXYGENSTRING { throw new NotImplementedException("parser.y:7962"); }
-                | parm COMMA fn_parms[tail] { throw new NotImplementedException("parser.y:7967"); }
-                | parm DOXYGENPOSTSTRING COMMA fn_parms[tail] { throw new NotImplementedException("parser.y:7974"); }
-                | parm COMMA DOXYGENPOSTSTRING fn_parms[tail] { throw new NotImplementedException("parser.y:7982"); }
-		| %empty { throw new NotImplementedException("parser.y:7990"); }
+		| parm DOXYGENPOSTSTRING {
+		  set_comment($parm, $DOXYGENPOSTSTRING);
+		  $$ = $parm;
+		}
+		| parm DOXYGENSTRING {
+		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
+		  set_comment($parm, $DOXYGENSTRING);
+		  $$ = $parm;
+		}
+                | parm COMMA fn_parms[tail] {
+                  if ($tail != null) {
+                    reject_explicit_object_parameter($tail);
+                    set_nextSibling($parm, $tail);
+		  }
+		  $$ = $parm;
+		}
+                | parm DOXYGENPOSTSTRING COMMA fn_parms[tail] {
+                  if ($tail != null) {
+                    reject_explicit_object_parameter($tail);
+                    set_nextSibling($parm, $tail);
+		  }
+		  set_comment($parm, $DOXYGENPOSTSTRING);
+		  $$ = $parm;
+		}
+                | parm COMMA DOXYGENPOSTSTRING fn_parms[tail] {
+                  if ($tail != null) {
+                    reject_explicit_object_parameter($tail);
+                    set_nextSibling($parm, $tail);
+		  }
+		  set_comment($parm, $DOXYGENPOSTSTRING);
+		  $$ = $parm;
+		}
+		| %empty {
+		  $$ = null;
+		}
 		;
 
-parm_no_dox	: rawtype parameter_declarator { throw new NotImplementedException("parser.y:7995"); }
-                | auto_type_holder parameter_declarator { throw new NotImplementedException("parser.y:8007"); }
-                | auto_type_holder ELLIPSIS parameter_declarator { throw new NotImplementedException("parser.y:8022"); }
-                | ELLIPSIS { throw new NotImplementedException("parser.y:8036"); }
+parm_no_dox	: rawtype parameter_declarator {
+                   SwigType_push($rawtype,$parameter_declarator.type);
+		   $$ = NewParmWithoutFileLineInfo($rawtype,$parameter_declarator.id);
+		   Setfile($$,cparse_file);
+		   Setline($$,cparse_line);
+		   if ($parameter_declarator.defarg != null)
+		     Setattr($$, "value", $parameter_declarator.defarg);
+		   if ($parameter_declarator.stringdefarg != null)
+		     Setattr($$, "stringval", $parameter_declarator.stringdefarg);
+		   if ($parameter_declarator.numdefarg != null)
+		     Setattr($$, "numval", $parameter_declarator.numdefarg);
+		}
+                | auto_type_holder parameter_declarator {
+                   /* C++14 generic lambda parm or C++20 abbreviated function template parm, in any of the placeholder
+                    * spellings, e.g. 'auto x', 'const auto& x', 'auto const& x', 'Numeric auto x', 'const Numeric auto& x'. */
+                   SwigType t = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+                   SwigType_push(t, $parameter_declarator.type);
+                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
+                   Setfile($$, cparse_file);
+                   Setline($$, cparse_line);
+                   if ($parameter_declarator.defarg != null)
+                     Setattr($$, "value", $parameter_declarator.defarg);
+                   if ($parameter_declarator.stringdefarg != null)
+                     Setattr($$, "stringval", $parameter_declarator.stringdefarg);
+                   if ($parameter_declarator.numdefarg != null)
+                     Setattr($$, "numval", $parameter_declarator.numdefarg);
+                }
+                | auto_type_holder ELLIPSIS parameter_declarator {
+                   /* C++20 abbreviated function template parameter pack written with an undecorated placeholder,
+                    * e.g. 'auto... args', 'auto...', 'Numeric auto... args'.  A decorated placeholder such as
+                    * 'auto&&... args' or 'auto*... args' is matched by the rule above instead, the ellipsis being
+                    * part of the declarator there.  The undecorated spelling needs its own rule because nothing
+                    * follows the placeholder for the declarator to start with, which makes the ellipsis look like
+                    * the one ending a C style variadic parameter list. */
+                   SwigType t = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
+                   SwigType_add_variadic(t);
+                   SwigType_push(t, $parameter_declarator.type);
+                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
+                   Setfile($$, cparse_file);
+                   Setline($$, cparse_line);
+                }
+                | ELLIPSIS {
+		  SwigType t = NewString("v(...)");
+		  $$ = NewParmWithoutFileLineInfo(t, null);
+		  Setfile($$,cparse_file);
+		  Setline($$,cparse_line);
+		}
 		;
 
 parm		: parm_no_dox
-		| DOXYGENSTRING parm_no_dox { throw new NotImplementedException("parser.y:8045"); }
+		| DOXYGENSTRING parm_no_dox {
+		  $$ = $parm_no_dox;
+		  set_comment($parm_no_dox, $DOXYGENSTRING);
+		}
 		;
 
-valparms : valparms_builder { throw new NotImplementedException("parser.y:8051"); }
-	       | %empty { throw new NotImplementedException("parser.y:8059"); }
+valparms : valparms_builder {
+		 $$ = $valparms_builder.parms;
+                 for (Parm p = $$; p != null; p = nextSibling(p)) {
+		   if (Getattr(p,"type") != null) {
+		     Replace(Getattr(p,"type"),"typename ", "", DOH_REPLACE_ANY);
+		   }
+                 }
+	       }
+	       | %empty {
+		 $$ = null;
+	       }
 	       ;
 
-valparms_builder : valparm { throw new NotImplementedException("parser.y:8064"); }
-		  | valparms_builder[in] COMMA valparm { throw new NotImplementedException("parser.y:8067"); }
+valparms_builder : valparm {
+		    $$.parms = $$.last = $valparm;
+		  }
+		  | valparms_builder[in] COMMA valparm {
+		    // Build a linked list in the order specified, but avoiding
+		    // a right recursion rule because "Right recursion uses up
+		    // space on the Bison stack in proportion to the number of
+		    // elements in the sequence".
+		    set_nextSibling($in.last, $valparm);
+		    $$.parms = $in.parms;
+		    $$.last = $valparm;
+		  }
 		  ;
 
-valparm        : parm { throw new NotImplementedException("parser.y:8078"); }
-               | valexpr { throw new NotImplementedException("parser.y:8108"); }
+valparm        : parm {
+		  $$ = $parm;
+		  {
+		    /* We need to make a possible adjustment for integer parameters. */
+		    SwigType type;
+		    Node     n = null;
+
+		    while (n == null) {
+		      type = Getattr($parm,"type");
+		      n = Swig_symbol_clookup(type,null);     /* See if we can find a node that matches the typename */
+		      if ((n != null) && (Strcmp(nodeType(n),"cdecl") == 0)) {
+			SwigType decl = Getattr(n,"decl");
+			if (!SwigType_isfunction(decl)) {
+			  String value = Getattr(n,"value");
+			  if (value != null) {
+			    String v = Copy(value);
+			    Setattr($parm,"type",v);
+                            /* The "type" is now the variable's value, an argument for a non-type template parameter */
+                            SetFlag($parm, "variablevalue");
+			    Delete(v);
+			    n = null;
+			  }
+			}
+		      } else {
+			break;
+		      }
+		    }
+		  }
+
+               }
+               | valexpr {
+                  $$ = NewParmWithoutFileLineInfo(null, null);
+                  Setfile($$,cparse_file);
+		  Setline($$,cparse_line);
+		  Setattr($$,"value",$valexpr.val);
+		  if ($valexpr.stringval != null) Setattr($$, "stringval", $valexpr.stringval);
+		  if ($valexpr.numval != null) Setattr($$, "numval", $valexpr.numval);
+                  SetInt($$, "valuetypecode", $valexpr.type);
+               }
                ;
 
-def_args       : EQUAL definetype { $$ = $definetype; }
-               | EQUAL array_type_id { throw new NotImplementedException("parser.y:8122"); }
-               | EQUAL expr type_id_pointer { throw new NotImplementedException("parser.y:8127"); }
-               | EQUAL expr type_id_pointer new_array_declarator { throw new NotImplementedException("parser.y:8136"); }
-               | EQUAL LBRACE { throw new NotImplementedException("parser.y:8146"); }
-               | EQUAL new_expression { $$ = $new_expression; }
-               | %empty { throw new NotImplementedException("parser.y:8155"); }
+def_args       : EQUAL definetype {
+                 $$ = $definetype;
+               }
+               | EQUAL array_type_id {
+                 $$ = default_dtype;
+                 $$.val = $array_type_id;
+                 $$.type = T_UNKNOWN;
+               }
+               | EQUAL expr type_id_pointer {
+                 /* A pointer or reference type-id, such as the 'int *' default of 'template<Concept T = int *>', with the
+                    base type parsed as an expression */
+                 $$ = default_dtype;
+                 $$.val = Copy($expr.val);
+                 SwigType_push($$.val, $type_id_pointer);
+                 $$.type = T_UNKNOWN;
+                 Delete($type_id_pointer);
+               }
+               | EQUAL expr type_id_pointer new_array_declarator {
+                 /* An array of pointers type-id, such as 'int *[2]' */
+                 $$ = default_dtype;
+                 $$.val = Copy($expr.val);
+                 SwigType_push($$.val, $type_id_pointer);
+                 SwigType_push($$.val, $new_array_declarator);
+                 $$.type = T_UNKNOWN;
+                 Delete($type_id_pointer);
+                 Delete($new_array_declarator);
+               }
+               | EQUAL LBRACE {
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 $$ = default_dtype;
+		 $$.val = NewString(scanner_ccode);
+		 $$.type = T_UNKNOWN;
+	       }
+               | EQUAL new_expression {
+                 $$ = $new_expression;
+               }
+               | %empty {
+		 $$ = default_dtype;
+                 $$.type = T_UNKNOWN;
+               }
                ;
 
 /* The pointer and reference declarator of a type-id following a type parsed as an expression in 'def_args'.  It is right
    recursive, unlike 'pointer', so that the token after each '*' decides between a pointer and a multiplication or a
    dereference, such as 'int **' and 'a * *b'. */
-type_id_pointer : STAR { throw new NotImplementedException("parser.y:8164"); }
-                | STAR type_qualifier { throw new NotImplementedException("parser.y:8168"); }
-                | STAR type_id_pointer[in] { throw new NotImplementedException("parser.y:8173"); }
-                | STAR type_qualifier type_id_pointer[in] { throw new NotImplementedException("parser.y:8179"); }
-                | AND { throw new NotImplementedException("parser.y:8186"); }
-                | LAND { throw new NotImplementedException("parser.y:8190"); }
+type_id_pointer : STAR {
+                  $$ = NewStringEmpty();
+                  SwigType_add_pointer($$);
+                }
+                | STAR type_qualifier {
+                  $$ = NewStringEmpty();
+                  SwigType_add_pointer($$);
+                  SwigType_push($$, $type_qualifier);
+                }
+                | STAR type_id_pointer[in] {
+                  $$ = NewStringEmpty();
+                  SwigType_add_pointer($$);
+                  SwigType_push($$, $in);
+                  Delete($in);
+                }
+                | STAR type_qualifier type_id_pointer[in] {
+                  $$ = NewStringEmpty();
+                  SwigType_add_pointer($$);
+                  SwigType_push($$, $type_qualifier);
+                  SwigType_push($$, $in);
+                  Delete($in);
+                }
+                | AND {
+                  $$ = NewStringEmpty();
+                  SwigType_add_reference($$);
+                }
+                | LAND {
+                  $$ = NewStringEmpty();
+                  SwigType_add_rvalue_reference($$);
+                }
                 ;
 
 /* A new-expression such as 'new int(5)', 'new (buffer) Widget{1, 2}' or 'new double[n]', typed as the pointer it creates.
    Parsed only at the start of an initialiser or default argument, see new_expression_dtype() for the rest. */
-new_expression : new_expression_head { throw new NotImplementedException("parser.y:8198"); }
+new_expression : new_expression_head {
+                   $$ = new_expression_dtype($new_expression_head, yychar);
+                   if (new_expression_lookahead_continues(yychar))
+                     yyclearin();
+                 }
                ;
 
 /* The new-expression itself, of which the grammar parses only the type-id and an 'auto' initialiser, skipping the placement
    and other initialisers as raw text.  A parenthesised type-id, 'new (int *[3])', reads as a placement and has no type. */
-new_expression_head : new_keyword new_type_id new_initializer_opt { throw new NotImplementedException("parser.y:8207"); }
-               | new_keyword new_placement new_type_id new_initializer_opt { throw new NotImplementedException("parser.y:8210"); }
-               | new_keyword new_placement new_initializer_opt { throw new NotImplementedException("parser.y:8213"); }
+new_expression_head : new_keyword new_type_id new_initializer_opt {
+                   $$ = new_expression_head_dtype($new_keyword, null, $new_type_id, $new_initializer_opt, new_expression_type($new_type_id));
+                 }
+               | new_keyword new_placement new_type_id new_initializer_opt {
+                   $$ = new_expression_head_dtype($new_keyword, $new_placement, $new_type_id, $new_initializer_opt, new_expression_type($new_type_id));
+                 }
+               | new_keyword new_placement new_initializer_opt {
+                   $$ = new_expression_head_dtype($new_keyword, $new_placement, null, $new_initializer_opt, null);
+                 }
                /* C++11 'new auto(e)', whose type is deduced from 'e' as for an 'auto' variable.  An 'e' the expression grammar
                   cannot parse, such as a lambda, is a syntax error recovered from by skipping the rest of the initialiser,
                   whose raw text is then the value, and the token the error was found at is discarded. */
-               | new_keyword new_auto_holder new_auto_lparen expr RPAREN { throw new NotImplementedException("parser.y:8219"); }
-               | new_keyword new_auto_holder new_auto_lparen error { throw new NotImplementedException("parser.y:8223"); }
-               | new_keyword new_auto_holder new_auto_lbrace expr RBRACE { throw new NotImplementedException("parser.y:8228"); }
-               | new_keyword new_auto_holder new_auto_lbrace error { throw new NotImplementedException("parser.y:8232"); }
+               | new_keyword new_auto_holder new_auto_lparen expr RPAREN {
+                   $$ = new_auto_expression_head_dtype($new_keyword, $new_auto_holder, $expr, NewStringf("(%s)", $expr.val));
+                   Delete($new_auto_lparen.text);
+                 }
+               | new_keyword new_auto_holder new_auto_lparen error {
+                   if (skip_to_bracket_depth('(', ')', $new_auto_lparen.depth) < 0) Exit(EXIT_FAILURE);
+                   yyclearin();
+                   $$ = new_auto_expression_head_dtype($new_keyword, $new_auto_holder, null, $new_auto_lparen.text);
+                 }
+               | new_keyword new_auto_holder new_auto_lbrace expr RBRACE {
+                   $$ = new_auto_expression_head_dtype($new_keyword, $new_auto_holder, $expr, NewStringf("{%s}", $expr.val));
+                   Delete($new_auto_lbrace.text);
+                 }
+               | new_keyword new_auto_holder new_auto_lbrace error {
+                   if (skip_to_bracket_depth('{', '}', $new_auto_lbrace.depth) < 0) Exit(EXIT_FAILURE);
+                   yyclearin();
+                   $$ = new_auto_expression_head_dtype($new_keyword, $new_auto_holder, null, $new_auto_lbrace.text);
+                 }
                ;
 
 /* The bracket opening the initialiser of 'new auto', at which the raw text of the initialiser and the bracket depth outside
    it are taken in case it does not parse.  Rules of their own, reduced before any token of the initialiser is read, see
    decltype_prefix. */
-new_auto_lparen : LPAREN { throw new NotImplementedException("parser.y:8242"); }
+new_auto_lparen : LPAREN {
+                   $$.text = get_raw_text_balanced('(', ')');
+                   if ($$.text == null) Exit(EXIT_FAILURE);
+                   $$.depth = bracket_depth_outside('(');
+                 }
                ;
 
-new_auto_lbrace : LBRACE { throw new NotImplementedException("parser.y:8249"); }
+new_auto_lbrace : LBRACE {
+                   $$.text = get_raw_text_balanced('{', '}');
+                   if ($$.text == null) Exit(EXIT_FAILURE);
+                   $$.depth = bracket_depth_outside('{');
+                 }
                ;
 
 /* The 'auto' placeholder of a new-expression, whose value is the cv-qualifier in front of it, or 0. */
-new_auto_holder : AUTO { throw new NotImplementedException("parser.y:8257"); }
-               | type_qualifier AUTO { $$ = $type_qualifier; }
+new_auto_holder : AUTO {
+                   $$ = null;
+                 }
+               | type_qualifier AUTO {
+                   $$ = $type_qualifier;
+                 }
                ;
 
 /* The 'new' or '::new' that starts a new-expression. */
-new_keyword    : NEW_KW { throw new NotImplementedException("parser.y:8266"); }
+new_keyword    : NEW_KW {
+                   $$ = NewString("new");
+                 }
                /* The scanner gives a '::' that does not follow a name as NONID DCOLON. */
-               | NONID DCOLON NEW_KW { throw new NotImplementedException("parser.y:8270"); }
+               | NONID DCOLON NEW_KW {
+                   $$ = NewString("::new");
+                 }
                ;
 
 /* The type-id of a new-expression, which is a type followed by any pointer and array declarators but not the
    parentheses of a function declarator, those being the initialiser. */
 new_type_id    : type
-               | type pointer { throw new NotImplementedException("parser.y:8278"); }
-               | type new_array_declarator { throw new NotImplementedException("parser.y:8282"); }
-               | type pointer new_array_declarator { throw new NotImplementedException("parser.y:8286"); }
+               | type pointer {
+                   $$ = $type;
+                   SwigType_push($$, $pointer);
+                 }
+               | type new_array_declarator {
+                   $$ = $type;
+                   SwigType_push($$, $new_array_declarator);
+                 }
+               | type pointer new_array_declarator {
+                   $$ = $type;
+                   SwigType_push($$, $pointer);
+                   SwigType_push($$, $new_array_declarator);
+                 }
                ;
 
 /* The array bounds of a new-expression type-id, the first of which can be any expression, as in 'new int[n][3]', and of
    an array of pointers type-id default in 'def_args', as in 'int *[][3]'. */
-new_array_declarator : LBRACKET expr RBRACKET { throw new NotImplementedException("parser.y:8295"); }
-               | LBRACKET RBRACKET { throw new NotImplementedException("parser.y:8299"); }
-               | new_array_declarator[in] LBRACKET expr RBRACKET { throw new NotImplementedException("parser.y:8303"); }
+new_array_declarator : LBRACKET expr RBRACKET {
+                   $$ = NewStringEmpty();
+                   SwigType_add_array($$, $expr.val);
+                 }
+               | LBRACKET RBRACKET {
+                   $$ = NewStringEmpty();
+                   SwigType_add_array($$, "");
+                 }
+               | new_array_declarator[in] LBRACKET expr RBRACKET {
+                   SwigType bound = NewStringEmpty();
+                   SwigType_add_array(bound, $expr.val);
+                   $$ = $in;
+                   Append($$, bound);
+                   Delete(bound);
+                 }
                ;
 
-new_placement  : LPAREN { throw new NotImplementedException("parser.y:8312"); }
+new_placement  : LPAREN {
+                   if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                   $$ = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
                ;
 
-new_initializer_opt : LPAREN { throw new NotImplementedException("parser.y:8320"); }
-               | LBRACE { throw new NotImplementedException("parser.y:8326"); }
-               | %empty %prec NO_NEW_INITIALIZER { throw new NotImplementedException("parser.y:8332"); }
+new_initializer_opt : LPAREN {
+                   if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                   $$ = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
+               | LBRACE {
+                   if (skip_balanced('{', '}') < 0)
+                     Exit(EXIT_FAILURE);
+                   $$ = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
+               | %empty %prec NO_NEW_INITIALIZER {
+                   $$ = null;
+                 }
                ;
 
 /* The initialiser of the first variable an 'auto' declaration declares. */
@@ -1414,53 +4877,291 @@ auto_initializer : definetype
                | new_expression
                ;
 
-parameter_declarator : declarator def_args { throw new NotImplementedException("parser.y:8342"); }
-            | abstract_declarator def_args { throw new NotImplementedException("parser.y:8348"); }
-            | def_args { throw new NotImplementedException("parser.y:8354"); }
+parameter_declarator : declarator def_args {
+                 $$ = $declarator;
+		 $$.defarg = $def_args.val;
+		 $$.stringdefarg = $def_args.stringval;
+		 $$.numdefarg = $def_args.numval;
+            }
+            | abstract_declarator def_args {
+	      $$ = $abstract_declarator;
+	      $$.defarg = $def_args.val;
+	      $$.stringdefarg = $def_args.stringval;
+	      $$.numdefarg = $def_args.numval;
+            }
+            | def_args {
+	      $$ = default_decl;
+	      $$.defarg = $def_args.val;
+	      $$.stringdefarg = $def_args.stringval;
+	      $$.numdefarg = $def_args.numval;
+            }
 	    /* Member function pointers with qualifiers. eg.
 	      int f(short (Funcs::*parm)(bool) const); */
-            | direct_declarator LPAREN fn_parms RPAREN qualifiers_exception_specification def_args { throw new NotImplementedException("parser.y:8362"); }
+            | direct_declarator LPAREN fn_parms RPAREN qualifiers_exception_specification def_args {
+              SwigType qualifier = add_noexcept_qualifier($qualifiers_exception_specification.qualifier, $qualifiers_exception_specification.nexcept);
+              reject_explicit_object_parameter($fn_parms);
+              $$ = $direct_declarator;
+              declarator_add_function(ref $$, $fn_parms, qualifier);
+              $$.defarg = $def_args.val;
+              $$.stringdefarg = $def_args.stringval;
+              $$.numdefarg = $def_args.numval;
+	    }
             ;
 
-plain_declarator : declarator { $$ = $declarator; }
-            | abstract_declarator { $$ = $abstract_declarator; }
+plain_declarator : declarator {
+                 $$ = $declarator;
+            }
+            | abstract_declarator {
+              $$ = $abstract_declarator;
+            }
 	    /* Member function pointers with qualifiers. eg.
 	      int f(short (Funcs::*parm)(bool) const) */
-            | direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier { throw new NotImplementedException("parser.y:8381"); }
-            | %empty { throw new NotImplementedException("parser.y:8386"); }
+            | direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier {
+              reject_explicit_object_parameter($fn_parms);
+              $$ = $direct_declarator;
+              declarator_add_function(ref $$, $fn_parms, $cv_ref_qualifier.qualifier);
+	    }
+            | %empty {
+	      $$ = default_decl;
+	    }
             ;
 
-declarator :  pointer notso_direct_declarator { throw new NotImplementedException("parser.y:8391"); }
-           | pointer AND notso_direct_declarator { throw new NotImplementedException("parser.y:8399"); }
-           | pointer LAND notso_direct_declarator { throw new NotImplementedException("parser.y:8408"); }
-           | direct_declarator { throw new NotImplementedException("parser.y:8417"); }
-           | AND notso_direct_declarator { throw new NotImplementedException("parser.y:8421"); }
-           | LAND notso_direct_declarator { throw new NotImplementedException("parser.y:8430"); }
-           | idcolon DSTAR notso_direct_declarator { throw new NotImplementedException("parser.y:8441"); } 
-           | pointer idcolon DSTAR notso_direct_declarator { throw new NotImplementedException("parser.y:8452"); }
-           | pointer idcolon DSTAR AND notso_direct_declarator { throw new NotImplementedException("parser.y:8464"); }
-           | idcolon DSTAR AND notso_direct_declarator { throw new NotImplementedException("parser.y:8474"); }
+declarator :  pointer notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+           }
+           | pointer AND notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      SwigType_add_reference($pointer);
+              if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+           }
+           | pointer LAND notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      SwigType_add_rvalue_reference($pointer);
+              if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+           }
+           | direct_declarator {
+              $$ = $direct_declarator;
+	      if ($$.type == null) $$.type = NewStringEmpty();
+           }
+           | AND notso_direct_declarator {
+	     $$ = $notso_direct_declarator;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_reference($$.type);
+	     if ($notso_direct_declarator.type != null) {
+	       SwigType_push($$.type,$notso_direct_declarator.type);
+	       Delete($notso_direct_declarator.type);
+	     }
+           }
+           | LAND notso_direct_declarator {
+	     /* Introduced in C++11, move operator && */
+             /* Adds one S/R conflict */
+	     $$ = $notso_direct_declarator;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_rvalue_reference($$.type);
+	     if ($notso_direct_declarator.type != null) {
+	       SwigType_push($$.type,$notso_direct_declarator.type);
+	       Delete($notso_direct_declarator.type);
+	     }
+           }
+           | idcolon DSTAR notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     if ($$.type != null) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	     } 
+           | pointer idcolon DSTAR notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_push($pointer,t);
+	     if ($$.type != null) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	     Delete(t);
+	   }
+           | pointer idcolon DSTAR AND notso_direct_declarator {
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer($pointer,$idcolon);
+	     SwigType_add_reference($pointer);
+	     if ($$.type != null) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	   }
+           | idcolon DSTAR AND notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_add_reference(t);
+	     if ($$.type != null) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	   }
            
            /* Variadic versions eg. MyClasses&... myIds */
            
-           |  pointer ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8488"); }
-           | pointer AND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8497"); }
-           | pointer LAND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8507"); }
-           | AND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8517"); }
-           | LAND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8527"); }
-           | idcolon DSTAR ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8539"); } 
-           | pointer idcolon DSTAR ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8551"); }
-           | pointer idcolon DSTAR AND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8564"); }
-           | pointer idcolon DSTAR LAND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8575"); }
-           | idcolon DSTAR AND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8586"); }
-           | idcolon DSTAR LAND ELLIPSIS notso_direct_declarator { throw new NotImplementedException("parser.y:8598"); }
+           |  pointer ELLIPSIS notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+	      SwigType_add_variadic($$.type);
+           }
+           | pointer AND ELLIPSIS notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      SwigType_add_reference($pointer);
+              if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+	      SwigType_add_variadic($$.type);
+           }
+           | pointer LAND ELLIPSIS notso_direct_declarator {
+              $$ = $notso_direct_declarator;
+	      SwigType_add_rvalue_reference($pointer);
+              if ($$.type != null) {
+		SwigType_push($pointer,$$.type);
+		Delete($$.type);
+	      }
+	      $$.type = $pointer;
+	      SwigType_add_variadic($$.type);
+           }
+           | AND ELLIPSIS notso_direct_declarator {
+	     $$ = $notso_direct_declarator;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_reference($$.type);
+	     SwigType_add_variadic($$.type);
+	     if ($notso_direct_declarator.type != null) {
+	       SwigType_push($$.type,$notso_direct_declarator.type);
+	       Delete($notso_direct_declarator.type);
+	     }
+           }
+           | LAND ELLIPSIS notso_direct_declarator {
+	     /* Introduced in C++11, move operator && */
+             /* Adds one S/R conflict */
+	     $$ = $notso_direct_declarator;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_rvalue_reference($$.type);
+	     SwigType_add_variadic($$.type);
+	     if ($notso_direct_declarator.type != null) {
+	       SwigType_push($$.type,$notso_direct_declarator.type);
+	       Delete($notso_direct_declarator.type);
+	     }
+           }
+           | idcolon DSTAR ELLIPSIS notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_add_variadic(t);
+	     if ($$.type != null) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	     } 
+           | pointer idcolon DSTAR ELLIPSIS notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_add_variadic(t);
+	     SwigType_push($pointer,t);
+	     if ($$.type != null) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	     Delete(t);
+	   }
+           | pointer idcolon DSTAR AND ELLIPSIS notso_direct_declarator {
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer($pointer,$idcolon);
+	     SwigType_add_reference($pointer);
+	     SwigType_add_variadic($pointer);
+	     if ($$.type != null) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	   }
+           | pointer idcolon DSTAR LAND ELLIPSIS notso_direct_declarator {
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer($pointer,$idcolon);
+	     SwigType_add_rvalue_reference($pointer);
+	     SwigType_add_variadic($pointer);
+	     if ($$.type != null) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	   }
+           | idcolon DSTAR AND ELLIPSIS notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_add_reference(t);
+	     SwigType_add_variadic(t);
+	     if ($$.type != null) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	   }
+           | idcolon DSTAR LAND ELLIPSIS notso_direct_declarator {
+	     SwigType t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_add_rvalue_reference(t);
+	     SwigType_add_variadic(t);
+	     if ($$.type != null) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	   }
            ;
 
-notso_direct_declarator : idcolon { throw new NotImplementedException("parser.y:8612"); }
-                  | NOT idcolon { throw new NotImplementedException("parser.y:8617"); }
+notso_direct_declarator : idcolon {
+                /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
+		 $$ = default_decl;
+                 $$.id = Char($idcolon);
+                  }
+                  | NOT idcolon {
+		  $$ = default_decl;
+                  $$.id = Char(NewStringf("~%s",$idcolon));
+                  }
 
 /* This generates a shift-reduce conflict with constructors */
-                 | LPAREN idcolon RPAREN { throw new NotImplementedException("parser.y:8623"); }
+                 | LPAREN idcolon RPAREN {
+		  $$ = default_decl;
+                  $$.id = Char($idcolon);
+                  }
 
 /*
                   | LPAREN AND idcolon RPAREN {
@@ -1469,16 +5170,73 @@ notso_direct_declarator : idcolon { throw new NotImplementedException("parser.y:
                   }
 */
 /* Technically, this should be LPAREN declarator RPAREN, but we get reduce/reduce conflicts */
-                  | LPAREN pointer qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8635"); }
+                  | LPAREN pointer qualified_notso_direct_declarator[in] RPAREN {
+		    $$ = $in;
+		    if ($$.type != null) {
+		      SwigType_push($pointer,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = $pointer;
+                  }
                   /* A reference to a pointer, such as the reference to a pointer to a function in 'int *(*&r)(int)' */
-                  | LPAREN pointer AND qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8644"); }
-                  | LPAREN pointer LAND qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8653"); }
+                  | LPAREN pointer AND qualified_notso_direct_declarator[in] RPAREN {
+                    $$ = $in;
+                    SwigType_add_reference($pointer);
+                    if ($$.type != null) {
+                      SwigType_push($pointer, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = $pointer;
+                  }
+                  | LPAREN pointer LAND qualified_notso_direct_declarator[in] RPAREN {
+                    $$ = $in;
+                    SwigType_add_rvalue_reference($pointer);
+                    if ($$.type != null) {
+                      SwigType_push($pointer, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = $pointer;
+                  }
                   /* A reference to what the inner declarator yields, such as the return type in 'int *(&f())(int)' */
-                  | LPAREN AND qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8663"); }
-                  | LPAREN LAND qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8673"); }
-                  | LPAREN idcolon DSTAR qualified_notso_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8683"); }
-                  | notso_direct_declarator[in] LBRACKET array_dimension RBRACKET { throw new NotImplementedException("parser.y:8694"); }
-                  | notso_direct_declarator[in] LPAREN fn_parms RPAREN { throw new NotImplementedException("parser.y:8698"); }
+                  | LPAREN AND qualified_notso_direct_declarator[in] RPAREN {
+                    SwigType t = NewStringEmpty();
+                    $$ = $in;
+                    SwigType_add_reference(t);
+                    if ($$.type != null) {
+                      SwigType_push(t, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = t;
+                  }
+                  | LPAREN LAND qualified_notso_direct_declarator[in] RPAREN {
+                    SwigType t = NewStringEmpty();
+                    $$ = $in;
+                    SwigType_add_rvalue_reference(t);
+                    if ($$.type != null) {
+                      SwigType_push(t, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = t;
+                  }
+                  | LPAREN idcolon DSTAR qualified_notso_direct_declarator[in] RPAREN {
+		    SwigType t;
+		    $$ = $in;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t,$idcolon);
+		    if ($$.type != null) {
+		      SwigType_push(t,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		    }
+                  | notso_direct_declarator[in] LBRACKET array_dimension RBRACKET {
+                    $$ = $in;
+                    declarator_add_array(ref $$, $array_dimension.dim, $array_dimension.parmonly);
+                  }
+                  | notso_direct_declarator[in] LPAREN fn_parms RPAREN {
+                    $$ = $in;
+                    declarator_add_function(ref $$, drop_explicit_object_parameter($fn_parms, ref $$.explicit_object_type), null);
+                  }
                   ;
 
 /* The declarator in the parentheses of a member function returning a pointer or reference to a function, which ends
@@ -1486,14 +5244,20 @@ notso_direct_declarator : idcolon { throw new NotImplementedException("parser.y:
      int (*f() const)(int);
    Outside parentheses, the qualifiers follow the whole declarator and are matched by cpp_const. */
 qualified_notso_direct_declarator : notso_direct_declarator
-                  | notso_direct_declarator[in] LPAREN fn_parms RPAREN function_qualifiers { throw new NotImplementedException("parser.y:8709"); }
+                  | notso_direct_declarator[in] LPAREN fn_parms RPAREN function_qualifiers {
+                    $$ = $in;
+                    declarator_add_qualified_function(ref $$, $fn_parms, $function_qualifiers);
+                  }
                   ;
 
 qualified_direct_declarator : direct_declarator
                   | qualified_function_declarator
                   ;
 
-qualified_function_declarator : direct_declarator[in] LPAREN fn_parms RPAREN function_qualifiers { throw new NotImplementedException("parser.y:8719"); }
+qualified_function_declarator : direct_declarator[in] LPAREN fn_parms RPAREN function_qualifiers {
+                    $$ = $in;
+                    declarator_add_qualified_function(ref $$, $fn_parms, $function_qualifiers);
+                  }
                   ;
 
 /* The declarator after a pointer to member in the parentheses of a member function returning a pointer to a member
@@ -1505,9 +5269,16 @@ qualified_declarator : declarator
                   | qualified_function_declarator
                   ;
 
-direct_declarator : idcolon { throw new NotImplementedException("parser.y:8734"); }
+direct_declarator : idcolon {
+                /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
+		 $$ = default_decl;
+                 $$.id = Char($idcolon);
+                  }
                   
-                  | NOT idcolon { throw new NotImplementedException("parser.y:8740"); }
+                  | NOT idcolon {
+		  $$ = default_decl;
+                  $$.id = Char(NewStringf("~%s",$idcolon));
+                  }
 
 /* This generate a shift-reduce conflict with constructors */
 /*
@@ -1517,60 +5288,256 @@ direct_declarator : idcolon { throw new NotImplementedException("parser.y:8734")
                   }
 */
 /* Technically, this should be LPAREN declarator RPAREN, but we get reduce/reduce conflicts */
-                  | LPAREN pointer qualified_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8753"); }
+                  | LPAREN pointer qualified_direct_declarator[in] RPAREN {
+		    $$ = $in;
+		    if ($$.type != null) {
+		      SwigType_push($pointer,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = $pointer;
+                  }
                   /* A reference to a pointer, such as the reference to a pointer to a function in 'int (*&r)(int)' */
-                  | LPAREN pointer AND qualified_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8762"); }
-                  | LPAREN pointer LAND qualified_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8771"); }
+                  | LPAREN pointer AND qualified_direct_declarator[in] RPAREN {
+                    $$ = $in;
+                    SwigType_add_reference($pointer);
+                    if ($$.type != null) {
+                      SwigType_push($pointer, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = $pointer;
+                  }
+                  | LPAREN pointer LAND qualified_direct_declarator[in] RPAREN {
+                    $$ = $in;
+                    SwigType_add_rvalue_reference($pointer);
+                    if ($$.type != null) {
+                      SwigType_push($pointer, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = $pointer;
+                  }
                   /* The reference applies to what the inner declarator yields, such as the return type in 'int (&f())(int)' */
-                  | LPAREN AND qualified_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8781"); }
-                  | LPAREN LAND qualified_direct_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8791"); }
-                  | LPAREN idcolon DSTAR qualified_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8801"); }
-                  | LPAREN idcolon DSTAR type_qualifier qualified_declarator[in] RPAREN { throw new NotImplementedException("parser.y:8812"); }
-                  | LPAREN idcolon DSTAR abstract_declarator RPAREN { throw new NotImplementedException("parser.y:8824"); }
-                  | LPAREN idcolon DSTAR type_qualifier abstract_declarator RPAREN { throw new NotImplementedException("parser.y:8835"); }
-                  | direct_declarator[in] LBRACKET array_dimension RBRACKET { throw new NotImplementedException("parser.y:8847"); }
+                  | LPAREN AND qualified_direct_declarator[in] RPAREN {
+                    SwigType t = NewStringEmpty();
+                    $$ = $in;
+                    SwigType_add_reference(t);
+                    if ($$.type != null) {
+                      SwigType_push(t, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = t;
+                  }
+                  | LPAREN LAND qualified_direct_declarator[in] RPAREN {
+                    SwigType t = NewStringEmpty();
+                    $$ = $in;
+                    SwigType_add_rvalue_reference(t);
+                    if ($$.type != null) {
+                      SwigType_push(t, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = t;
+                  }
+                  | LPAREN idcolon DSTAR qualified_declarator[in] RPAREN {
+		    SwigType t;
+                    $$ = $in;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t,$idcolon);
+		    if ($$.type != null) {
+		      SwigType_push(t,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		  }
+                  | LPAREN idcolon DSTAR type_qualifier qualified_declarator[in] RPAREN {
+		    SwigType t;
+                    $$ = $in;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, $idcolon);
+		    SwigType_push(t, $type_qualifier);
+		    if ($$.type != null) {
+		      SwigType_push(t, $$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		  }
+                  | LPAREN idcolon DSTAR abstract_declarator RPAREN {
+		    SwigType t;
+		    $$ = $abstract_declarator;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, $idcolon);
+		    if ($$.type != null) {
+		      SwigType_push(t, $$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		  }
+                  | LPAREN idcolon DSTAR type_qualifier abstract_declarator RPAREN {
+		    SwigType t;
+		    $$ = $abstract_declarator;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, $idcolon);
+		    SwigType_push(t, $type_qualifier);
+		    if ($$.type != null) {
+		      SwigType_push(t, $$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		  }
+                  | direct_declarator[in] LBRACKET array_dimension RBRACKET {
+                    $$ = $in;
+                    declarator_add_array(ref $$, $array_dimension.dim, $array_dimension.parmonly);
+                  }
                   /* C++23 explicit object parameter: 'this' declares the first parameter of a member function to be
                    * the object the function is called on, in place of the implicit object parameter.  It is not one
                    * of the function's arguments, so it is dropped from both the parameter list and the declarator and
                    * the member function is wrapped with the arguments that follow it. */
-                  | direct_declarator[in] LPAREN fn_parms RPAREN { throw new NotImplementedException("parser.y:8855"); }
+                  | direct_declarator[in] LPAREN fn_parms RPAREN {
+                    $$ = $in;
+                    declarator_add_function(ref $$, drop_explicit_object_parameter($fn_parms, ref $$.explicit_object_type), null);
+                  }
                  /* User-defined string literals. eg.
                     int operator""_mySuffix(const char* val, int length) {...}
                     The whitespace form 'operator "" _suffix' is deprecated by CWG2521 (applied to
                     C++23), so SWIG emits the joined form: 'operator ""_suffix'. */
 		 /* This produces one S/R conflict. */
-                 | OPERATOR ID LPAREN parms RPAREN { throw new NotImplementedException("parser.y:8864"); }
+                 | OPERATOR ID LPAREN parms RPAREN {
+		    $$ = default_decl;
+		    Append($OPERATOR, $ID);
+		    $$.id = Char($OPERATOR);
+                    declarator_add_function(ref $$, $parms, null);
+		  }
                   ;
 
 /* An abstract declarator, split so that the alternatives starting with a pointer to member can be excluded where
    they are ambiguous.  A pointer to member starts with a scope name, which can be spelt 'override' or 'final' as
    those are contextual keywords, and that clashes with the virt-specifier ending a member function declaration. */
 abstract_declarator : abstract_declarator_no_memberpointer
-                  | idcolon DSTAR { throw new NotImplementedException("parser.y:8876"); }
-                  | idcolon DSTAR type_qualifier { throw new NotImplementedException("parser.y:8881"); }
-                  | pointer idcolon DSTAR { throw new NotImplementedException("parser.y:8887"); }
-                  | pointer idcolon DSTAR qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8895"); }
+                  | idcolon DSTAR {
+                    $$ = default_decl;
+                    $$.type = NewStringEmpty();
+                    SwigType_add_memberpointer($$.type, $idcolon);
+                  }
+                  | idcolon DSTAR type_qualifier {
+                    $$ = default_decl;
+                    $$.type = NewStringEmpty();
+                    SwigType_add_memberpointer($$.type, $idcolon);
+                    SwigType_push($$.type, $type_qualifier);
+                  }
+                  | pointer idcolon DSTAR {
+                    SwigType t = NewStringEmpty();
+                    $$ = default_decl;
+                    $$.type = $pointer;
+                    SwigType_add_memberpointer(t, $idcolon);
+                    SwigType_push($$.type, t);
+                    Delete(t);
+                  }
+                  | pointer idcolon DSTAR qualified_direct_abstract_declarator {
+                    $$ = $qualified_direct_abstract_declarator;
+                    SwigType_add_memberpointer($pointer, $idcolon);
+                    if ($$.type != null) {
+                      SwigType_push($pointer, $$.type);
+                      Delete($$.type);
+                    }
+                    $$.type = $pointer;
+                  }
                   ;
 
-abstract_declarator_no_memberpointer : pointer variadic_opt { throw new NotImplementedException("parser.y:8906"); }
-                  | pointer qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8911"); }
-                  | pointer AND variadic_opt { throw new NotImplementedException("parser.y:8917"); }
-                  | pointer LAND variadic_opt { throw new NotImplementedException("parser.y:8923"); }
-                  | pointer AND qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8929"); }
-                  | pointer LAND qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8938"); }
+abstract_declarator_no_memberpointer : pointer variadic_opt {
+		    $$ = default_decl;
+		    $$.type = $pointer;
+		    if ($variadic_opt != 0) SwigType_add_variadic($$.type);
+                  }
+                  | pointer qualified_direct_abstract_declarator {
+                     $$ = $qualified_direct_abstract_declarator;
+                     SwigType_push($pointer,$qualified_direct_abstract_declarator.type);
+		     $$.type = $pointer;
+		     Delete($qualified_direct_abstract_declarator.type);
+                  }
+                  | pointer AND variadic_opt {
+		    $$ = default_decl;
+		    $$.type = $pointer;
+		    SwigType_add_reference($$.type);
+		    if ($variadic_opt != 0) SwigType_add_variadic($$.type);
+		  }
+                  | pointer LAND variadic_opt {
+		    $$ = default_decl;
+		    $$.type = $pointer;
+		    SwigType_add_rvalue_reference($$.type);
+		    if ($variadic_opt != 0) SwigType_add_variadic($$.type);
+		  }
+                  | pointer AND qualified_direct_abstract_declarator {
+		    $$ = $qualified_direct_abstract_declarator;
+		    SwigType_add_reference($pointer);
+		    if ($$.type != null) {
+		      SwigType_push($pointer,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = $pointer;
+                  }
+                  | pointer LAND qualified_direct_abstract_declarator {
+		    $$ = $qualified_direct_abstract_declarator;
+		    SwigType_add_rvalue_reference($pointer);
+		    if ($$.type != null) {
+		      SwigType_push($pointer,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = $pointer;
+                  }
                   | qualified_direct_abstract_declarator
-                  | AND qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8948"); }
-                  | LAND qualified_direct_abstract_declarator { throw new NotImplementedException("parser.y:8957"); }
-                  | AND variadic_opt { throw new NotImplementedException("parser.y:8966"); }
-                  | LAND variadic_opt { throw new NotImplementedException("parser.y:8972"); }
+                  | AND qualified_direct_abstract_declarator {
+		    $$ = $qualified_direct_abstract_declarator;
+		    $$.type = NewStringEmpty();
+		    SwigType_add_reference($$.type);
+		    if ($qualified_direct_abstract_declarator.type != null) {
+		      SwigType_push($$.type,$qualified_direct_abstract_declarator.type);
+		      Delete($qualified_direct_abstract_declarator.type);
+		    }
+                  }
+                  | LAND qualified_direct_abstract_declarator {
+		    $$ = $qualified_direct_abstract_declarator;
+		    $$.type = NewStringEmpty();
+		    SwigType_add_rvalue_reference($$.type);
+		    if ($qualified_direct_abstract_declarator.type != null) {
+		      SwigType_push($$.type,$qualified_direct_abstract_declarator.type);
+		      Delete($qualified_direct_abstract_declarator.type);
+		    }
+                  }
+                  | AND variadic_opt {
+		    $$ = default_decl;
+                    $$.type = NewStringEmpty();
+		    SwigType_add_reference($$.type);
+		    if ($variadic_opt != 0) SwigType_add_variadic($$.type);
+                  }
+                  | LAND variadic_opt {
+		    $$ = default_decl;
+                    $$.type = NewStringEmpty();
+		    SwigType_add_rvalue_reference($$.type);
+		    if ($variadic_opt != 0) SwigType_add_variadic($$.type);
+                  }
                   ;
 
-direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET array_dimension RBRACKET { throw new NotImplementedException("parser.y:8980"); }
-                  | LBRACKET array_dimension RBRACKET { throw new NotImplementedException("parser.y:8984"); }
-                  | LPAREN abstract_declarator RPAREN { $$ = $abstract_declarator; }
-                  | direct_abstract_declarator[in] LPAREN parms RPAREN { throw new NotImplementedException("parser.y:8991"); }
-                  | direct_abstract_declarator[in] LPAREN parms RPAREN cv_ref_qualifier { throw new NotImplementedException("parser.y:8995"); }
-                  | LPAREN parms RPAREN { throw new NotImplementedException("parser.y:8999"); }
+direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET array_dimension RBRACKET {
+                    $$ = $in;
+                    declarator_add_array(ref $$, $array_dimension.dim, $array_dimension.parmonly);
+                  }
+                  | LBRACKET array_dimension RBRACKET {
+                    $$ = default_decl;
+                    declarator_add_array(ref $$, $array_dimension.dim, $array_dimension.parmonly);
+                  }
+                  | LPAREN abstract_declarator RPAREN {
+                    $$ = $abstract_declarator;
+		  }
+                  | direct_abstract_declarator[in] LPAREN parms RPAREN {
+                    $$ = $in;
+                    declarator_add_function(ref $$, $parms, null);
+		  }
+                  | direct_abstract_declarator[in] LPAREN parms RPAREN cv_ref_qualifier {
+                    $$ = $in;
+                    declarator_add_function(ref $$, $parms, $cv_ref_qualifier.qualifier);
+		  }
+                  | LPAREN parms RPAREN {
+		    $$ = default_decl;
+                    declarator_add_function(ref $$, $parms, null);
+                  }
                   ;
 
 /* A direct_abstract_declarator, which can also end in a function declarator with an exception specification.  No
@@ -1580,9 +5547,19 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET array_dimen
      void f(int (*)(int) noexcept);
    is 'p.q(noexcept).f(int).int'. */
 qualified_direct_abstract_declarator : direct_abstract_declarator
-                  | direct_abstract_declarator[in] LPAREN parms RPAREN exception_specification_no_virt_specifier { throw new NotImplementedException("parser.y:9012"); }
-                  | direct_abstract_declarator[in] LPAREN parms RPAREN cv_ref_qualifier exception_specification_no_virt_specifier { throw new NotImplementedException("parser.y:9016"); }
-                  | LPAREN parms RPAREN exception_specification_no_virt_specifier { throw new NotImplementedException("parser.y:9021"); }
+                  | direct_abstract_declarator[in] LPAREN parms RPAREN exception_specification_no_virt_specifier {
+                    $$ = $in;
+                    declarator_add_function(ref $$, $parms, add_noexcept_qualifier(null, $exception_specification_no_virt_specifier.nexcept));
+                  }
+                  | direct_abstract_declarator[in] LPAREN parms RPAREN cv_ref_qualifier exception_specification_no_virt_specifier {
+                    SwigType qualifier = add_noexcept_qualifier($cv_ref_qualifier.qualifier, $exception_specification_no_virt_specifier.nexcept);
+                    $$ = $in;
+                    declarator_add_function(ref $$, $parms, qualifier);
+                  }
+                  | LPAREN parms RPAREN exception_specification_no_virt_specifier {
+                    $$ = default_decl;
+                    declarator_add_function(ref $$, $parms, add_noexcept_qualifier(null, $exception_specification_no_virt_specifier.nexcept));
+                  }
                   ;
 
 /* The contents of an array declarator's brackets: the array's dimension, or "" if it is not specified.  C99 also allows
@@ -1590,83 +5567,164 @@ qualified_direct_abstract_declarator : direct_abstract_declarator
    parameter's array, such as 'int a[static const 3]'.  'static' and the type qualifiers do not change the function's
    type, so they are dropped.  '*' is kept as the dimension for a typemap, see Swig_vla_star_parms().  It is removed
    from a declaration's parameters, see Swig_vla_unsize_parms(). */
-array_dimension : array_qualifiers_opt { throw new NotImplementedException("parser.y:9032"); }
-                | array_qualifiers_opt expr { throw new NotImplementedException("parser.y:9036"); }
-                | array_qualifiers_opt STAR { throw new NotImplementedException("parser.y:9040"); }
+array_dimension : array_qualifiers_opt {
+                    $$.dim = NewStringEmpty();
+                    $$.parmonly = $array_qualifiers_opt;
+                  }
+                | array_qualifiers_opt expr {
+                    $$.dim = $expr.val;
+                    $$.parmonly = $array_qualifiers_opt;
+                  }
+                | array_qualifiers_opt STAR {
+                    $$.dim = NewString("*");
+                    $$.parmonly = $array_qualifiers_opt | SWIG_ARRAY_UNSPECIFIED_SIZE;
+                  }
                 ;
 
-array_qualifiers_opt : array_qualifiers_opt ARRAY_QUALIFIER { throw new NotImplementedException("parser.y:9046"); }
-                | %empty { throw new NotImplementedException("parser.y:9049"); }
+array_qualifiers_opt : array_qualifiers_opt ARRAY_QUALIFIER {
+                    $$ = SWIG_ARRAY_QUALIFIED;
+                  }
+                | %empty {
+                    $$ = SWIG_ARRAY_PLAIN;
+                  }
                 ;
 
-pointer    : pointer[in] STAR type_qualifier { throw new NotImplementedException("parser.y:9054"); }
-	   | pointer[in] STAR { throw new NotImplementedException("parser.y:9059"); }
-	   | STAR type_qualifier { throw new NotImplementedException("parser.y:9063"); }
-           | STAR { throw new NotImplementedException("parser.y:9068"); }
+pointer    : pointer[in] STAR type_qualifier {
+	     $$ = $in;
+             SwigType_add_pointer($$);
+	     SwigType_push($$,$type_qualifier);
+           }
+	   | pointer[in] STAR {
+	     $$ = $in;
+	     SwigType_add_pointer($$);
+	   }
+	   | STAR type_qualifier {
+	     $$ = NewStringEmpty();
+	     SwigType_add_pointer($$);
+	     SwigType_push($$,$type_qualifier);
+           }
+           | STAR {
+	     $$ = NewStringEmpty();
+	     SwigType_add_pointer($$);
+           }
            ;
 
 /* cv-qualifier plus C++11 ref-qualifier for non-static member functions */
-cv_ref_qualifier : type_qualifier { throw new NotImplementedException("parser.y:9075"); }
-	       | type_qualifier ref_qualifier { throw new NotImplementedException("parser.y:9078"); }
-	       | ref_qualifier { throw new NotImplementedException("parser.y:9083"); }
+cv_ref_qualifier : type_qualifier {
+		  $$.qualifier = $type_qualifier;
+	       }
+	       | type_qualifier ref_qualifier {
+		  $$.qualifier = $type_qualifier;
+		  $$.refqualifier = $ref_qualifier;
+		  SwigType_push($$.qualifier, $ref_qualifier);
+	       }
+	       | ref_qualifier {
+		  $$.qualifier = NewStringEmpty();
+		  $$.refqualifier = $ref_qualifier;
+		  SwigType_push($$.qualifier, $ref_qualifier);
+	       }
 	       ;
 
-ref_qualifier : AND { throw new NotImplementedException("parser.y:9090"); }
-	       | LAND { throw new NotImplementedException("parser.y:9094"); }
+ref_qualifier : AND {
+	          $$ = NewStringEmpty();
+	          SwigType_add_reference($$);
+	       }
+	       | LAND {
+	          $$ = NewStringEmpty();
+	          SwigType_add_rvalue_reference($$);
+	       }
 	       ;
 
-type_qualifier : type_qualifier_raw { throw new NotImplementedException("parser.y:9100"); }
-               | type_qualifier[in] type_qualifier_raw { throw new NotImplementedException("parser.y:9104"); }
+type_qualifier : type_qualifier_raw {
+	          $$ = NewStringEmpty();
+	          if ($type_qualifier_raw != null) SwigType_add_qualifier($$,$type_qualifier_raw);
+               }
+               | type_qualifier[in] type_qualifier_raw {
+		  $$ = $in;
+	          if ($type_qualifier_raw != null) SwigType_add_qualifier($$,$type_qualifier_raw);
+               }
                ;
 
-type_qualifier_raw :  CONST_QUAL { throw new NotImplementedException("parser.y:9110"); }
-                   |  VOLATILE { throw new NotImplementedException("parser.y:9111"); }
-                   |  REGISTER { throw new NotImplementedException("parser.y:9112"); }
+type_qualifier_raw :  CONST_QUAL { $$ = "const"; }
+                   |  VOLATILE { $$ = "volatile"; }
+                   |  REGISTER { $$ = null; }
                    ;
 
 /* Data type must be a built in type or an identifier for user-defined types
    This type can be preceded by a modifier. */
 
-type            : rawtype %expect 4 { throw new NotImplementedException("parser.y:9118"); }
+type            : rawtype %expect 4 {
+                   $$ = $rawtype;
+                   Replace($$,"typename ","", DOH_REPLACE_ANY);
+                }
                 ;
 
 rawtype        : qualified_type
 	       | type_right
-	       | rawtype[in] ELLIPSIS { throw new NotImplementedException("parser.y:9126"); }
+	       | rawtype[in] ELLIPSIS {
+		  $$ = $in;
+		  SwigType_add_variadic($$);
+	       }
                ;
 
-qualified_type : type_qualifier type_right { throw new NotImplementedException("parser.y:9132"); }
-               | type_right type_qualifier { throw new NotImplementedException("parser.y:9136"); }
-               | type_qualifier[type_qualifier1] type_right type_qualifier[type_qualifier2] { throw new NotImplementedException("parser.y:9140"); }
+qualified_type : type_qualifier type_right {
+                 $$ = $type_right;
+                 SwigType_push($$, $type_qualifier);
+               }
+               | type_right type_qualifier {
+                 $$ = $type_right;
+                 SwigType_push($$, $type_qualifier);
+               }
+               | type_qualifier[type_qualifier1] type_right type_qualifier[type_qualifier2] {
+                 $$ = $type_right;
+                 SwigType_push($$, $type_qualifier2);
+                 SwigType_push($$, $type_qualifier1);
+               }
                ;
 
 type_right     : keyword_type
-               | idcolon %prec NAME_AS_TYPE %expect 1 { $$ = $idcolon; }
+               | idcolon %prec NAME_AS_TYPE %expect 1 {
+		  $$ = $idcolon;
+               }
                ;
 
 /* Each type_right but a name, all starting with a keyword. */
 keyword_type   : primitive_type
                | TYPE_BOOL
                | TYPE_VOID
-               | c_enum_key idcolon { throw new NotImplementedException("parser.y:9157"); }
-               | cpptype idcolon %expect 1 { throw new NotImplementedException("parser.y:9158"); }
+               | c_enum_key idcolon { $$ = NewStringf("enum %s", $idcolon); }
+               | cpptype idcolon %expect 1 {
+                 $$ = NewStringf("%s %s", $cpptype, $idcolon);
+               }
                | decltype
                ;
 
 /* A type followed by an optional abstract declarator, such as 'int', 'int S::*' or 'int (*)(int)'. */
 type_id        : type
-               | type abstract_declarator { throw new NotImplementedException("parser.y:9166"); }
+               | type abstract_declarator {
+                 $$ = $type;
+                 SwigType_push($$, $abstract_declarator.type);
+                 Delete($abstract_declarator.type);
+               }
                ;
 
 /* The optional default of an unnamed type template parameter. */
 type_id_default : EQUAL type_id { $$ = $type_id; }
-               | %empty { throw new NotImplementedException("parser.y:9175"); }
+               | %empty { $$ = null; }
                ;
 
 /* The type-id of an array type, as in 'template<Concept T = int[2]>', where the bounds are skipped as text.  A plain name
    followed by '[' is a subscript instead, which gives 'T[3]' the same text. */
-array_type_id  : array_element_type LBRACKET { throw new NotImplementedException("parser.y:9180"); }
-               | array_type_id[in] LBRACKET { throw new NotImplementedException("parser.y:9185"); }
+array_type_id  : array_element_type LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = $array_element_type;
+                 add_array_from_scanner($$);
+               }
+               | array_type_id[in] LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = $in;
+                 add_array_from_scanner($$);
+               }
                ;
 
 array_element_type : keyword_type
@@ -1678,37 +5736,168 @@ array_element_type : keyword_type
    action of either alternative: a mid-rule action would run only after the parser had looked ahead one token
    to tell the two apart, and the captured text would then be missing the first token of the operand.  The bracket
    depth for recovering from a syntax error in the operand is taken here too. */
-decltype_prefix : DECLTYPE LPAREN { throw new NotImplementedException("parser.y:9201"); }
+decltype_prefix : DECLTYPE LPAREN {
+                 $$.text = get_raw_text_balanced('(', ')');
+                 if ($$.text == null) Exit(EXIT_FAILURE);
+                 $$.depth = bracket_depth_outside('(');
+                 trailing_rettype_state.decltype_mentions_local = 0;
+               }
                ;
 
-decltype       : decltype_prefix[prefix] expr RPAREN { throw new NotImplementedException("parser.y:9209"); }
+decltype       : decltype_prefix[prefix] expr RPAREN {
+                 $$ = decltype_type($expr);
+                 if ($$ == null)
+                   $$ = undeduced_decltype_type($prefix.text);
+                 Delete($prefix.text);
+               }
                /* An operand the expression grammar cannot parse, such as a lambda, is a syntax error recovered from by
                   skipping the rest of the operand, and the token the error was found at is discarded. */
-               | decltype_prefix[prefix] error { throw new NotImplementedException("parser.y:9217"); }
+               | decltype_prefix[prefix] error {
+                 if (skip_to_bracket_depth('(', ')', $prefix.depth) < 0) Exit(EXIT_FAILURE);
+                 yyclearin();
+                 note_names_in_trailing_rettype($prefix.text);
+                 $$ = undeduced_decltype_type($prefix.text);
+                 Delete($prefix.text);
+               }
                ;
 
-primitive_type : primitive_type_list { throw new NotImplementedException("parser.y:9226"); }
+primitive_type : primitive_type_list {
+		 String type = $primitive_type_list.type;
+		 if (type == null) type = NewString("int");
+		 if ($primitive_type_list.us != null) {
+		   $$ = NewStringf("%s %s", $primitive_type_list.us, type);
+		   Delete($primitive_type_list.us);
+                   Delete(type);
+		 } else {
+                   $$ = type;
+		 }
+		 if (Cmp($$,"signed int") == 0) {
+		   Delete($$);
+		   $$ = NewString("int");
+                 } else if (Cmp($$,"signed long") == 0) {
+		   Delete($$);
+                   $$ = NewString("long");
+                 } else if (Cmp($$,"signed short") == 0) {
+		   Delete($$);
+		   $$ = NewString("short");
+		 } else if (Cmp($$,"signed long long") == 0) {
+		   Delete($$);
+		   $$ = NewString("long long");
+		 }
+               }
                ;
 
 primitive_type_list : type_specifier
-               | type_specifier primitive_type_list[in] { throw new NotImplementedException("parser.y:9253"); }
+               | type_specifier primitive_type_list[in] {
+                    if ($type_specifier.us != null && $in.us != null) {
+		      Swig_error(cparse_file, cparse_line, "Extra %s specifier.\n", $in.us);
+		    }
+                    $$ = $in;
+                    if ($type_specifier.us != null) $$.us = $type_specifier.us;
+		    if ($type_specifier.type != null) {
+		      if ($in.type == null) $$.type = $type_specifier.type;
+		      else {
+			int err = 0;
+			if ((Cmp($type_specifier.type,"long") == 0)) {
+			  if ((Cmp($in.type,"long") == 0) || (Strncmp($in.type,"double",6) == 0)) {
+			    $$.type = NewStringf("long %s", $in.type);
+			  } else if (Cmp($in.type,"int") == 0) {
+			    $$.type = $type_specifier.type;
+			  } else {
+			    err = 1;
+			  }
+			} else if ((Cmp($type_specifier.type,"short")) == 0) {
+			  if (Cmp($in.type,"int") == 0) {
+			    $$.type = $type_specifier.type;
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp($type_specifier.type,"int") == 0) {
+			  $$.type = $in.type;
+			} else if (Cmp($type_specifier.type,"double") == 0) {
+			  if (Cmp($in.type,"long") == 0) {
+			    $$.type = NewString("long double");
+			  } else if (Cmp($in.type,"_Complex") == 0) {
+			    $$.type = NewString("double _Complex");
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp($type_specifier.type,"float") == 0) {
+			  if (Cmp($in.type,"_Complex") == 0) {
+			    $$.type = NewString("float _Complex");
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp($type_specifier.type,"_Complex") == 0) {
+			  $$.type = NewStringf("%s _Complex", $in.type);
+			} else {
+			  err = 1;
+			}
+			if (err != 0) {
+			  Swig_error(cparse_file, cparse_line, "Extra %s specifier.\n", $type_specifier.type);
+			}
+		      }
+		    }
+               }
                ; 
 
 
-type_specifier : TYPE_INT { throw new NotImplementedException("parser.y:9307"); }
-               | TYPE_SHORT { throw new NotImplementedException("parser.y:9311"); }
-               | TYPE_LONG { throw new NotImplementedException("parser.y:9315"); }
-               | TYPE_CHAR { throw new NotImplementedException("parser.y:9319"); }
-               | TYPE_WCHAR { throw new NotImplementedException("parser.y:9323"); }
-               | TYPE_FLOAT { throw new NotImplementedException("parser.y:9327"); }
-               | TYPE_DOUBLE { throw new NotImplementedException("parser.y:9331"); }
-               | TYPE_SIGNED { throw new NotImplementedException("parser.y:9335"); }
-               | TYPE_UNSIGNED { throw new NotImplementedException("parser.y:9339"); }
-               | TYPE_COMPLEX { throw new NotImplementedException("parser.y:9343"); }
-               | TYPE_NON_ISO_INT8 { throw new NotImplementedException("parser.y:9347"); }
-               | TYPE_NON_ISO_INT16 { throw new NotImplementedException("parser.y:9351"); }
-               | TYPE_NON_ISO_INT32 { throw new NotImplementedException("parser.y:9355"); }
-               | TYPE_NON_ISO_INT64 { throw new NotImplementedException("parser.y:9359"); }
+type_specifier : TYPE_INT { 
+		    $$.type = NewString("int");
+                    $$.us = null;
+               }
+               | TYPE_SHORT { 
+                    $$.type = NewString("short");
+                    $$.us = null;
+                }
+               | TYPE_LONG { 
+                    $$.type = NewString("long");
+                    $$.us = null;
+                }
+               | TYPE_CHAR { 
+                    $$.type = NewString("char");
+                    $$.us = null;
+                }
+               | TYPE_WCHAR { 
+                    $$.type = NewString("wchar_t");
+                    $$.us = null;
+                }
+               | TYPE_FLOAT { 
+                    $$.type = NewString("float");
+                    $$.us = null;
+                }
+               | TYPE_DOUBLE { 
+                    $$.type = NewString("double");
+                    $$.us = null;
+                }
+               | TYPE_SIGNED { 
+                    $$.us = NewString("signed");
+                    $$.type = null;
+                }
+               | TYPE_UNSIGNED { 
+                    $$.us = NewString("unsigned");
+                    $$.type = null;
+                }
+               | TYPE_COMPLEX { 
+                    $$.type = NewString("_Complex");
+                    $$.us = null;
+                }
+               | TYPE_NON_ISO_INT8 { 
+                    $$.type = NewString("__int8");
+                    $$.us = null;
+                }
+               | TYPE_NON_ISO_INT16 { 
+                    $$.type = NewString("__int16");
+                    $$.us = null;
+                }
+               | TYPE_NON_ISO_INT32 { 
+                    $$.type = NewString("__int32");
+                    $$.us = null;
+                }
+               | TYPE_NON_ISO_INT64 { 
+                    $$.type = NewString("__int64");
+                    $$.us = null;
+               }
                ;
 
 definetype     : expr
@@ -1722,22 +5911,32 @@ default_delete : deleted_definition
 /* For C++ deleted definition '= delete', optionally followed by the C++26 reason, such as '= delete("use g() instead")'.
    The value produced is always just "delete", so every rule reaching a deleted definition via 'default_delete' or
    'definetype' - including any rule added later, such as one for an 'auto' return type - accepts both spellings. */
-deleted_definition : DELETE_KW deleted_reason { throw new NotImplementedException("parser.y:9376"); }
+deleted_definition : DELETE_KW deleted_reason {
+                  $$ = default_dtype;
+                  $$.val = NewString("delete");
+                  $$.type = T_STRING;
+                }
                 ;
 
 /* The C++26 reason for a deleted definition is diagnostic only, so it is parsed and discarded */
-deleted_reason : LPAREN string RPAREN { throw new NotImplementedException("parser.y:9384"); }
+deleted_reason : LPAREN string RPAREN {
+                  Delete($string);
+                }
                | %empty
                ;
 
 /* For C++ explicitly defaulted functions '= default' */
-explicit_default : DEFAULT { throw new NotImplementedException("parser.y:9391"); }
+explicit_default : DEFAULT {
+		  $$ = default_dtype;
+		  $$.val = NewString("default");
+		  $$.type = T_STRING;
+		}
 		;
 
 /* Some stuff for handling enums */
 
 ename          :  identifier
-	       |  %empty { throw new NotImplementedException("parser.y:9401"); }
+	       |  %empty { $$ = null; }
 	       ;
 
 constant_directives : constant_directive
@@ -1756,53 +5955,278 @@ optional_ignored_defines
    so we propagate it back to the first item while parsing and reset it on all the subsequent ones.
  */
 
-enumlist	: enumlist_item { throw new NotImplementedException("parser.y:9420"); }
-		| enumlist_item DOXYGENPOSTSTRING { throw new NotImplementedException("parser.y:9424"); }
-		| enumlist_item DOXYGENSTRING { throw new NotImplementedException("parser.y:9429"); }
-		| enumlist_item COMMA enumlist[in] { throw new NotImplementedException("parser.y:9435"); }
-		| enumlist_item DOXYGENPOSTSTRING COMMA enumlist[in] { throw new NotImplementedException("parser.y:9445"); }
-		| enumlist_item COMMA DOXYGENPOSTSTRING enumlist[in] { throw new NotImplementedException("parser.y:9456"); }
-		| optional_ignored_defines { throw new NotImplementedException("parser.y:9467"); }
+enumlist	: enumlist_item {
+		  Setattr($enumlist_item,"_last",$enumlist_item);
+		  $$ = $enumlist_item;
+		}
+		| enumlist_item DOXYGENPOSTSTRING {
+		  Setattr($enumlist_item,"_last",$enumlist_item);
+		  set_comment($enumlist_item, $DOXYGENPOSTSTRING);
+		  $$ = $enumlist_item;
+		}
+		| enumlist_item DOXYGENSTRING {
+		  Setattr($enumlist_item, "_last", $enumlist_item);
+		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
+		  set_comment($enumlist_item, $DOXYGENSTRING);
+		  $$ = $enumlist_item;
+		}
+		| enumlist_item COMMA enumlist[in] {
+		  if ($in != null) {
+		    set_nextSibling($enumlist_item, $in);
+		    Setattr($enumlist_item,"_last",Getattr($in,"_last"));
+		    Setattr($in,"_last",null);
+		  } else {
+		    Setattr($enumlist_item,"_last",$enumlist_item);
+		  }
+		  $$ = $enumlist_item;
+		}
+		| enumlist_item DOXYGENPOSTSTRING COMMA enumlist[in] {
+		  if ($in != null) {
+		    set_nextSibling($enumlist_item, $in);
+		    Setattr($enumlist_item,"_last",Getattr($in,"_last"));
+		    Setattr($in,"_last",null);
+		  } else {
+		    Setattr($enumlist_item,"_last",$enumlist_item);
+		  }
+		  set_comment($enumlist_item, $DOXYGENPOSTSTRING);
+		  $$ = $enumlist_item;
+		}
+		| enumlist_item COMMA DOXYGENPOSTSTRING enumlist[in] {
+		  if ($in != null) {
+		    set_nextSibling($enumlist_item, $in);
+		    Setattr($enumlist_item,"_last",Getattr($in,"_last"));
+		    Setattr($in,"_last",null);
+		  } else {
+		    Setattr($enumlist_item,"_last",$enumlist_item);
+		  }
+		  set_comment($enumlist_item, $DOXYGENPOSTSTRING);
+		  $$ = $enumlist_item;
+		}
+		| optional_ignored_defines {
+		  $$ = null;
+		}
 		;
 
-enumlist_item	: optional_ignored_defines edecl_with_dox optional_ignored_defines { $$ = $edecl_with_dox; }
+enumlist_item	: optional_ignored_defines edecl_with_dox optional_ignored_defines {
+		  $$ = $edecl_with_dox;
+		}
 		;
 
 edecl_with_dox	: edecl
-		| DOXYGENSTRING edecl { throw new NotImplementedException("parser.y:9478"); }
+		| DOXYGENSTRING edecl {
+		  $$ = $edecl;
+		  set_comment($edecl, $DOXYGENSTRING);
+		}
 		;
 
-edecl          :  identifier { throw new NotImplementedException("parser.y:9484"); }
-                 | identifier EQUAL etype { throw new NotImplementedException("parser.y:9492"); }
+edecl          :  identifier {
+		   SwigType type = NewSwigType(T_INT);
+		   $$ = new_node("enumitem");
+		   Setattr($$,"name",$identifier);
+		   Setattr($$,"type",type);
+		   SetFlag($$,"feature:immutable");
+		   Delete(type);
+		 }
+                 | identifier EQUAL etype {
+		   SwigType type = NewSwigType($etype.type == T_BOOL ? T_BOOL : ($etype.type == T_CHAR ? T_CHAR : T_INT));
+		   $$ = new_node("enumitem");
+		   Setattr($$,"name",$identifier);
+		   Setattr($$,"type",type);
+		   SetFlag($$,"feature:immutable");
+		   Setattr($$,"enumvalue", $etype.val);
+		   if ($etype.stringval != null) {
+                     ulong code_point = 0;
+                     bool one_char = $etype.type == T_WCHAR && wide_char_code_point($etype.stringval, out code_point);
+                     /* A wide character is also given as a number, the only portable form when it is not ASCII, but
+                        not above 0x7FFFFFFF, which is negative with a signed 32 bit wchar_t */
+                     if (one_char && code_point <= 0x7FFFFFFF) {
+                       String numval = NewStringf("%lu", code_point);
+                       Setattr($$, "enumnumval", numval);
+                       Delete(numval);
+                     }
+                     if (!one_char || code_point <= 0x7F)
+                       Setattr($$, "enumstringval", $etype.stringval);
+		   }
+		   if ($etype.numval != null) {
+		     Setattr($$, "enumnumval", $etype.numval);
+		   }
+		   Setattr($$,"value",$identifier);
+		   Delete(type);
+                 }
                  ;
 
-etype            : expr { throw new NotImplementedException("parser.y:9520"); }
+etype            : expr {
+                   $$ = $expr;
+		   /* We get T_USER here for a typedef - unfortunately we can't
+		    * currently resolve typedefs at this stage of parsing. */
+		   if (($$.type != T_INT) && ($$.type != T_UINT) &&
+		       ($$.type != T_LONG) && ($$.type != T_ULONG) &&
+		       ($$.type != T_LONGLONG) && ($$.type != T_ULONGLONG) &&
+		       ($$.type != T_SHORT) && ($$.type != T_USHORT) &&
+		       ($$.type != T_SCHAR) && ($$.type != T_UCHAR) &&
+		       ($$.type != T_CHAR) && ($$.type != T_WCHAR) && ($$.type != T_BOOL) &&
+		       ($$.type != T_UNKNOWN) && ($$.type != T_USER)) {
+		     Swig_error(cparse_file,cparse_line,"Type error. Expecting an integral type\n");
+		   }
+                }
                ;
 
 /* Arithmetic expressions.  Used for constants, C++ templates, and other cool stuff. */
 
 expr           : valexpr
-               | type %prec EXPR_TYPE { throw new NotImplementedException("parser.y:9539"); }
+               | type %prec EXPR_TYPE {
+		 Node n;
+                 /* A parameter of a trailing return type being parsed hides anything of the same name outside the function, as
+                    a template parameter does outside the template. */
+		 int parm_type_code = trailing_rettype_parm_type_code($type);
+                 if (parm_type_code == 0)
+                   parm_type_code = nontype_template_parameter_type_code($type);
+		 note_name_in_trailing_rettype($type);
+		 $$ = default_dtype;
+		 $$.val = $type;
+		 $$.type = parm_type_code != 0 ? parm_type_code : T_UNKNOWN;
+		 /* Check if value is in scope */
+		 n = parm_type_code != 0 ? null : Swig_symbol_clookup($type,null);
+		 if (n != null) {
+                   /* A band-aid for enum values used in expressions. */
+                   if (Strcmp(nodeType(n),"enumitem") == 0) {
+                     String q = Swig_symbol_qualified(n);
+                     if (q != null) {
+                       $$.val = NewStringf("%s::%s", q, Getattr(n,"name"));
+		       $$.type = SwigType_type(Getattr(n, "type"));
+                       Delete(q);
+                     }
+		   } else {
+		     /* The declarator is part of the type, so a pointer is not taken for the type it points to. */
+		     SwigType type = node_full_type(n);
+		     if (type != null) {
+		       $$.type = value_type_code(type);
+		       Delete(type);
+		     }
+		   }
+		 }
+                 /* The name as the value text spells it, which is qualified for an enumerator. */
+                 $$.idexpr = $$.val;
+               }
 	       ;
 
 /* member access expressions and function calls */
-exprmem        : idcolon ARROW ID { throw new NotImplementedException("parser.y:9576"); }
-               | THIS ARROW ID { throw new NotImplementedException("parser.y:9581"); }
-	       | exprmem[in] ARROW ID { throw new NotImplementedException("parser.y:9589"); }
-	       | idcolon PERIOD ID { throw new NotImplementedException("parser.y:9594"); }
-	       | exprmem[in] PERIOD ID { throw new NotImplementedException("parser.y:9599"); }
+exprmem        : idcolon ARROW ID {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s->%s", $idcolon, $ID);
+                 note_name_in_trailing_rettype($idcolon);
+	       }
+               | THIS ARROW ID {
+                 $$ = default_dtype;
+                 $$.val = NewStringf("this->%s", $ID);
+                 note_this_in_trailing_rettype();
+                 $$.newtype = this_member_type($ID);
+                 if ($$.newtype != null)
+                   $$.type = value_type_code($$.newtype);
+               }
+	       | exprmem[in] ARROW ID {
+		 $$ = $in;
+		 $$.newtype = null;
+		 Printf($$.val, "->%s", $ID);
+	       }
+	       | idcolon PERIOD ID {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s.%s", $idcolon, $ID);
+                 note_name_in_trailing_rettype($idcolon);
+	       }
+	       | exprmem[in] PERIOD ID {
+		 $$ = $in;
+		 $$.newtype = null;
+		 Printf($$.val, ".%s", $ID);
+	       }
                /* A subscript, whose index is skipped as text, see subscript_dtype().  Where a type-id can start, a name
                   followed by '[' is a type instead, see NAME_AS_TYPE. */
-               | idcolon LBRACKET { throw new NotImplementedException("parser.y:9606"); }
-               | exprmem[in] LBRACKET { throw new NotImplementedException("parser.y:9614"); }
-               | exprstring LBRACKET { throw new NotImplementedException("parser.y:9618"); }
+               | idcolon LBRACKET {
+                 Define operand = default_dtype;
+                 note_name_in_trailing_rettype($idcolon);
+                 operand.val = SwigType_istemplate($idcolon) ? SwigType_namestr($idcolon) : $idcolon;
+                 operand.idexpr = $idcolon;
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = subscript_dtype(operand);
+               }
+               | exprmem[in] LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = subscript_dtype($in);
+               }
+               | exprstring LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = subscript_dtype($exprstring);
+               }
                /* The rare 'i[a]' spelling of 'a[i]'. */
-               | exprnum LBRACKET { throw new NotImplementedException("parser.y:9623"); }
-	       | exprmem[in] LPAREN { throw new NotImplementedException("parser.y:9627"); }
-	       | type LPAREN { throw new NotImplementedException("parser.y:9634"); }
+               | exprnum LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = subscript_dtype($exprnum);
+               }
+	       | exprmem[in] LPAREN {
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+		 $$ = $in;
+		 $$.newtype = null;
+		 append_expr_from_scanner($$.val);
+	       }
+	       | type LPAREN {
+		 $$ = default_dtype;
+                 /* One of the four named casts casts to its template argument, which is the type of the
+                  * expression, unlike the constructor cast and the function call this rule also matches. */
+                 int cast_type_code = named_cast_type_code($type);
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+
+		 String qty = Swig_symbol_type_qualify($type, null);
+		 SwigType call_type = null;
+		 if (cast_type_code == 0)
+		   $$.newtype = functional_cast_type($type, qty);
+		 note_name_in_trailing_rettype($type);
+		 if (cast_type_code == 0 && $$.newtype == null)
+		   call_type = member_call_type($type);
+		 if (SwigType_istemplate(qty)) {
+		   String nstr = SwigType_namestr(qty);
+		   Delete(qty);
+		   qty = nstr;
+		 }
+		 /* Try to deduce the type - this could be a C++ "constructor
+		  * cast" such as `double(4)` or a function call such as
+		  * `some_func()`.  In the latter case we get T_USER, but that
+		  * is wrong so we map it to T_UNKNOWN until we can actually
+		  * deduce the return type of a function call (which is
+		  * complicated because the return type can vary between
+		  * overloaded forms).
+		  */
+                 $$.type = cast_type_code != 0 ? cast_type_code : SwigType_type(qty);
+		 if ($$.type == T_USER) $$.type = T_UNKNOWN;
+		 $$.unary_arg_type = 0;
+		 if (call_type != null) {
+		   $$.newtype = call_type;
+		   $$.type = value_type_code(call_type);
+		 }
+
+		 $$.val = qty;
+		 append_expr_from_scanner($$.val);
+	       }
 	       /* The C++11 functional cast with a braced initialiser, such as 'long{3}' or 'Pt{1, 2}'.  Unlike the
 		* parenthesised form it is never a function call. */
-	       | type LBRACE { throw new NotImplementedException("parser.y:9675"); }
+	       | type LBRACE {
+		 String qty;
+		 if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+		 $$ = default_dtype;
+		 qty = Swig_symbol_type_qualify($type, null);
+		 $$.newtype = functional_cast_type($type, qty);
+		 if (SwigType_istemplate(qty)) {
+		   String nstr = SwigType_namestr(qty);
+		   Delete(qty);
+		   qty = nstr;
+		 }
+		 $$.type = SwigType_type(qty);
+		 if ($$.type == T_USER) $$.type = T_UNKNOWN;
+		 $$.val = qty;
+		 append_expr_from_scanner($$.val);
+	       }
 	       ;
 
 /* ------------------------------------------------------------
@@ -1830,27 +6254,83 @@ constraint     : constraint_or
                ;
 
 constraint_or  : constraint_and
-               | constraint_or LOR constraint_and { throw new NotImplementedException("parser.y:9719"); }
+               | constraint_or LOR constraint_and {
+                    $$ = Constraint_combine("or", $1, $3);
+                 }
                ;
 
 constraint_and : constraint_primary
-               | constraint_and LAND constraint_primary { throw new NotImplementedException("parser.y:9725"); }
+               | constraint_and LAND constraint_primary {
+                    $$ = Constraint_combine("and", $1, $3);
+                 }
                ;
 
-constraint_primary : idcolon { throw new NotImplementedException("parser.y:9730"); }
-               | LPAREN <node>{ $$ = default; throw new NotImplementedException("parser.y:9736"); }[atom] { $$ = $atom; }
-               | NUM_BOOL { throw new NotImplementedException("parser.y:9754"); }
-               | requires_expression { throw new NotImplementedException("parser.y:9760"); }
+constraint_primary : idcolon {
+                    /* idcolon's value is a SwigType encoded concept-id (e.g. 'AllNumeric<(T,v.Rest)>'),
+                       so it lives on a "type" attribute, not "name". */
+                    $$ = Constraint_new_atom("concept-id");
+                    Setattr($$, "type", $idcolon);
+                 }
+               | LPAREN <node>{
+                    /* Parenthesised primary - opaque captured at the scanner
+                     * level so the body can be any C++ expression, not only a
+                     * constraint.  This handles forms like '(sizeof(T) <= 4)'
+                     * that are valid constraint primaries but not constraint
+                     * expressions, and avoids the LALR(1) conflict between
+                     * 'LPAREN constraint RPAREN' and an expression alternative.
+                     * The captured text retains its surrounding parens. */
+                    String captured;
+                    if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                    captured = Copy(scanner_ccode);
+                    $$ = Constraint_new_atom("expression");
+                    Setattr($$, "value", captured);
+                    Delete(captured);
+                 }[atom] {
+                    $$ = $atom;
+                 }
+               | NUM_BOOL {
+                    /* A literal is a primary-expression, so 'requires true' and 'requires false' are constraints; no other
+                     * literal is useful, as [temp.constr.atomic] requires an atomic constraint to be of type bool. */
+                    $$ = Constraint_new_atom("expression");
+                    Setattr($$, "value", $NUM_BOOL.val);
+                 }
+               | requires_expression {
+                    $$ = Constraint_new_atom("requires-expression");
+                    appendChild($$, $requires_expression);
+                 }
                ;
 
-requires_expression : REQUIRES requirement_parameter_list_opt requirement_body { throw new NotImplementedException("parser.y:9766"); }
+requires_expression : REQUIRES requirement_parameter_list_opt requirement_body {
+                    $$ = Constraint_new_requires_expression();
+                    if ($requirement_parameter_list_opt != null)
+                      Setattr($$, "parms", $requirement_parameter_list_opt);
+                    {
+                      Node r = $requirement_body;
+                      while (r != null) {
+                        Node next = nextSibling(r);
+                        set_nextSibling(r, null);
+                        set_previousSibling(r, null);
+                        appendChild($$, r);
+                        r = next;
+                      }
+                    }
+                 }
                ;
 
-requirement_parameter_list_opt : LPAREN parms RPAREN { $$ = $parms; }
-               | %empty { throw new NotImplementedException("parser.y:9786"); }
+requirement_parameter_list_opt : LPAREN parms RPAREN {
+                    $$ = $parms;
+                 }
+               | %empty {
+                    $$ = null;
+                 }
                ;
 
-requirement_body : LBRACE { throw new NotImplementedException("parser.y:9791"); }
+requirement_body : LBRACE {
+                    if (skip_balanced('{', '}') < 0)
+                     Exit(EXIT_FAILURE);
+                    $$ = parse_requirement_seq(scanner_ccode);
+                 }
                ;
 
 /* Non-compound expression */
@@ -1860,33 +6340,106 @@ exprsimple     : exprnum
                   keyword token for it, so the expression grammar needs the token where the identifier used to
                   arrive: a default member initialiser such as 'Node *parent = this;'.  SWIG has no value for it,
                   only the text. */
-               | THIS { throw new NotImplementedException("parser.y:9805"); }
+               | THIS {
+                 $$ = default_dtype;
+                 $$.val = NewString("this");
+                 $$.type = T_UNKNOWN;
+                 note_this_in_trailing_rettype();
+                 if (trailing_rettype_state.this_type != null) {
+                   $$.newtype = Copy(trailing_rettype_state.this_type);
+                   $$.type = value_type_code($$.newtype);
+                 }
+               }
                | exprstring
-	       | CHARCONST { throw new NotImplementedException("parser.y:9816"); }
-	       | WCHARCONST { throw new NotImplementedException("parser.y:9830"); }
+	       | CHARCONST {
+		  $$ = default_dtype;
+                  $$.literal = LITERAL_CHARACTER;
+                  $$.val = NewStringf("'%(escape)s'", $CHARCONST.text);
+                  if (Len($CHARCONST.text) > 1) {
+		    /* A multicharacter constant, e.g. 'ab', has type int per the C and
+		     * C++ standards (unlike a single-character literal, which has type
+		     * char in C++). Its value is implementation-defined. */
+		    $$.type = T_INT;
+		  } else {
+                    $$.stringval = $CHARCONST.text;
+		    $$.type = T_CHAR;
+		  }
+	       }
+	       | WCHARCONST {
+                  ulong code_point;
+                  // REVIEW: wide_char_code_point is C int; converted as bool, check its C# signature.
+                  bool one_char = wide_char_code_point($WCHARCONST.text, out code_point);
+		  $$ = default_dtype;
+                  $$.stringval = $WCHARCONST.text;
+                  if (one_char && code_point > 0x7F) {
+                    /* Not ASCII, so the scanned text is a UTF-8 encoding that must not be escaped byte by byte */
+                    $$.val = NewStringf("L'\\x%lX'", code_point);
+                  } else {
+                    $$.val = NewStringf("L'%(escape)s'", $WCHARCONST.text);
+                  }
+		  $$.type = T_WCHAR;
+                  $$.literal = LITERAL_CHARACTER;
+                  $$.literalprefix = $WCHARCONST.prefix;
+	       }
 
                | sizeof_paren
 	       /* alignof(T) always has type size_t. */
-	       | ALIGNOF LPAREN { throw new NotImplementedException("parser.y:9848"); }
+	       | ALIGNOF LPAREN {
+		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		  $$ = default_dtype;
+		  $$.val = NewString("alignof");
+		  append_expr_from_scanner($$.val);
+		  $$.type = T_ULONG;
+	       }
 	       /* noexcept(X) always has type bool. */
-	       | NOEXCEPT LPAREN { throw new NotImplementedException("parser.y:9856"); }
-	       | SIZEOF ELLIPSIS LPAREN identifier RPAREN { throw new NotImplementedException("parser.y:9863"); }
+	       | NOEXCEPT LPAREN {
+		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		  $$ = default_dtype;
+		  $$.val = NewString("noexcept");
+		  append_expr_from_scanner($$.val);
+		  $$.type = T_BOOL;
+	       }
+	       | SIZEOF ELLIPSIS LPAREN identifier RPAREN {
+		  $$ = default_dtype;
+		  $$.val = NewStringf("sizeof...(%s)", $identifier);
+		  $$.type = T_ULONG;
+               }
 	       /* `sizeof expr` without parentheses is valid for an expression,
 		* but not for a type.  This doesn't support `sizeof x` (or
 		* `sizeof <unaryop> x` but that's unlikely to be seen in real
 		* code).
 		*/
-	       | SIZEOF exprsimple[in] { throw new NotImplementedException("parser.y:9873"); }
+	       | SIZEOF exprsimple[in] {
+		  $$ = default_dtype;
+		  $$.val = NewStringf("sizeof(%s)", $in.val);
+		  $$.type = T_ULONG;
+	       }
                ;
 
 /* In 'sizeof(X)' X can be a type or an expression.  X is not parsed, as the type of sizeof is always size_t, which SWIG
    handles as T_ULONG, so the text up to the closing ')' is skipped and used in the value of the expression.  A subscript
    or member access after it, as in the array count 'sizeof(a) / sizeof(a)[0]' or in 'sizeof (p)->m', is part of the
    operand, 'sizeof((a)[0])' or 'sizeof((p)->m)'. */
-sizeof_paren   : SIZEOF LPAREN { throw new NotImplementedException("parser.y:9884"); }
-               | sizeof_paren[in] LBRACKET { throw new NotImplementedException("parser.y:9891"); }
-               | sizeof_paren[in] PERIOD ID { throw new NotImplementedException("parser.y:9896"); }
-               | sizeof_paren[in] ARROW ID { throw new NotImplementedException("parser.y:9900"); }
+sizeof_paren   : SIZEOF LPAREN {
+                 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 $$ = default_dtype;
+                 $$.val = NewString("sizeof");
+                 append_expr_from_scanner($$.val);
+                 $$.type = T_ULONG;
+               }
+               | sizeof_paren[in] LBRACKET {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = $in;
+                 append_expr_from_scanner($$.val);
+               }
+               | sizeof_paren[in] PERIOD ID {
+                 $$ = $in;
+                 Printf($$.val, ".%s", $ID);
+               }
+               | sizeof_paren[in] ARROW ID {
+                 $$ = $in;
+                 Printf($$.val, "->%s", $ID);
+               }
                ;
 
 valexpr        : exprsimple
@@ -1900,23 +6453,208 @@ valexpr        : exprsimple
    the C++ compiler decides at instantiation time whether the expression
    is true or false.
    ------------------------------------------------------------ */
-               | requires_expression { throw new NotImplementedException("parser.y:9917"); }
+               | requires_expression {
+		    $$ = default_dtype;
+		    $$.val = NewString("");
+		    $$.type = T_BOOL;
+		    Delete($requires_expression);
+	       }
 
 /* grouping */
-               |  LPAREN expr RPAREN %prec CAST { throw new NotImplementedException("parser.y:9925"); }
+               |  LPAREN expr RPAREN %prec CAST {
+	            $$ = default_dtype;
+		    $$.val = NewStringf("(%s)",$expr.val);
+		    $$.stringval = Copy($expr.stringval);
+		    $$.numval = Copy($expr.numval);
+		    $$.type = $expr.type;
+		    $$.newtype = $expr.newtype;
+                    $$.untyped = $expr.untyped;
+                    $$.idexpr = $expr.idexpr;
+                    $$.unparenthesised = $expr.unparenthesised != null ? $expr.unparenthesised : $expr.val;
+                    $$.literal = $expr.literal;
+                    $$.literalprefix = $expr.literalprefix;
+	       }
                /* A subscript of a parenthesised expression, not an exprmem, which would make 'sizeof (x)[0]' ambiguous. */
-               | LPAREN expr RPAREN LBRACKET { throw new NotImplementedException("parser.y:9939"); }
+               | LPAREN expr RPAREN LBRACKET {
+                 Define operand = $expr;
+                 operand.val = NewStringf("(%s)", $expr.val);
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 $$ = subscript_dtype(operand);
+               }
 
 /* A few common casting operations */
 
-               | LPAREN expr[lhs] RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:9948"); }
-               | LPAREN expr[lhs] pointer RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:9993"); }
-               | LPAREN expr[lhs] AND RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:10008"); }
-               | LPAREN expr[lhs] LAND RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:10021"); }
-               | LPAREN expr[lhs] pointer AND RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:10034"); }
-               | LPAREN expr[lhs] pointer LAND RPAREN expr[rhs] %prec CAST { throw new NotImplementedException("parser.y:10048"); }
-               | AND expr { throw new NotImplementedException("parser.y:10062"); }
-               | STAR expr { throw new NotImplementedException("parser.y:10091"); }
+               | LPAREN expr[lhs] RPAREN expr[rhs] %prec CAST {
+		 int cast_type_code = SwigType_type($lhs.val);
+		 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 /* A cast is not an id-expression or a literal, even where it keeps the value text of the string
+                  * literal it casts. */
+                 clear_expression_form(ref $$);
+		 if ($rhs.type != T_STRING) {
+		   switch ($lhs.type) {
+		     case T_FLOAT:
+		     case T_DOUBLE:
+		     case T_LONGDOUBLE:
+		     case T_FLTCPLX:
+		     case T_DBLCPLX:
+		       $$.val = NewStringf("(%s)%s", $lhs.val, $rhs.val); /* SwigType_str and decimal points don't mix! */
+		       break;
+		     default:
+		       $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		       break;
+		   }
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+		 /* As well as C-style casts, this grammar rule currently also
+		  * matches a binary operator with a LHS in parentheses for
+		  * binary operators which also have an unary form, e.g.:
+		  *
+		  * (6)*7
+		  * (6)&7
+		  * (6)+7
+		  * (6)-7
+		  */
+		 if (cast_type_code != T_USER && cast_type_code != T_UNKNOWN) {
+		   /* $lhs is definitely a type so we know this is a cast. */
+		   $$.type = cast_type_code;
+		   $$.newtype = c_style_cast_type($lhs.val);
+		 } else if ($rhs.type == 0 || $rhs.unary_arg_type == 0) {
+		   /* Not one of the cases above, so we know this is a cast. */
+		   $$.type = cast_type_code;
+		   $$.newtype = c_style_cast_type($lhs.val);
+		 } else {
+		   $$.type = promote($lhs.type, $rhs.unary_arg_type);
+		   $$.newtype = null;
+		 }
+ 	       }
+               | LPAREN expr[lhs] pointer RPAREN expr[rhs] %prec CAST {
+                 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 clear_expression_form(ref $$);
+                 SwigType_push($lhs.val,$pointer);
+                 $$.newtype = c_style_cast_type($lhs.val);
+                 /* A string literal operand keeps its value text and type code, which a string constant is
+                  * wrapped with, but an auto variable still deduces the type cast to. */
+		 if ($rhs.type != T_STRING) {
+                   $$.type = value_type_code($$.newtype);
+		   $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+ 	       }
+               | LPAREN expr[lhs] AND RPAREN expr[rhs] %prec CAST {
+                 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 clear_expression_form(ref $$);
+                 SwigType_add_reference($lhs.val);
+                 $$.newtype = c_style_cast_type($lhs.val);
+		 if ($rhs.type != T_STRING) {
+                   $$.type = value_type_code($$.newtype);
+		   $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+ 	       }
+               | LPAREN expr[lhs] LAND RPAREN expr[rhs] %prec CAST {
+                 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 clear_expression_form(ref $$);
+                 SwigType_add_rvalue_reference($lhs.val);
+                 $$.newtype = c_style_cast_type($lhs.val);
+		 if ($rhs.type != T_STRING) {
+                   $$.type = value_type_code($$.newtype);
+		   $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+ 	       }
+               | LPAREN expr[lhs] pointer AND RPAREN expr[rhs] %prec CAST {
+                 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 clear_expression_form(ref $$);
+                 SwigType_push($lhs.val,$pointer);
+                 SwigType_add_reference($lhs.val);
+                 $$.newtype = c_style_cast_type($lhs.val);
+		 if ($rhs.type != T_STRING) {
+                   $$.type = value_type_code($$.newtype);
+		   $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+ 	       }
+               | LPAREN expr[lhs] pointer LAND RPAREN expr[rhs] %prec CAST {
+                 $$ = $rhs;
+		 $$.unary_arg_type = 0;
+                 clear_expression_form(ref $$);
+                 SwigType_push($lhs.val,$pointer);
+                 SwigType_add_rvalue_reference($lhs.val);
+                 $$.newtype = c_style_cast_type($lhs.val);
+		 if ($rhs.type != T_STRING) {
+                   $$.type = value_type_code($$.newtype);
+		   $$.val = NewStringf("(%s) %s", SwigType_str($lhs.val,null), $rhs.val);
+		   $$.stringval = null;
+		   $$.numval = null;
+		 }
+ 	       }
+               | AND expr {
+		 $$ = $expr;
+                 clear_expression_form(ref $$);
+                 if ($expr.idexpr != null) {
+                   /* The address of a name can be a pointer to member, or have no type at all. */
+                   $$.newtype = address_of_name_type($expr.idexpr, $expr.unparenthesised != null ? 1 : 0);
+                   // REVIEW: $$.untyped is a C int or bool; the C# type must be checked.
+                   $$.untyped = $$.newtype == null ? 1 : 0;
+                 } else {
+                   $$.newtype = address_type($expr.newtype);
+                 }
+		 $$.val = NewStringf("&%s", $expr.val);
+		 $$.stringval = null;
+		 $$.numval = null;
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)&7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 $$.unary_arg_type = $expr.type;
+		 switch ($$.type) {
+		   case T_CHAR:
+		     $$.type = T_STRING;
+		     break;
+		   case T_WCHAR:
+		     $$.type = T_WSTRING;
+		     break;
+		   default:
+		     $$.type = T_POINTER; break;
+		 }
+	       }
+               | STAR expr {
+		 /* A string literal keeps the character type code handled below. */
+		 bool literal = $expr.type == T_STRING || $expr.type == T_WSTRING;
+		 SwigType operand_type = literal ? null : deduce_type($expr, 1);
+		 $$ = $expr;
+		 $$.newtype = dereference_type(operand_type);
+		 Delete(operand_type);
+		 $$.val = NewStringf("*%s", $expr.val);
+		 $$.stringval = null;
+		 $$.numval = null;
+                 clear_expression_form(ref $$);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)*7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 $$.unary_arg_type = $expr.type;
+		 switch ($$.type) {
+		   case T_STRING:
+		     $$.type = T_CHAR;
+		     break;
+		   case T_WSTRING:
+		     $$.type = T_WCHAR;
+		     break;
+		   default:
+		     $$.type = $$.newtype != null ? value_type_code($$.newtype) : T_UNKNOWN; break;
+		 }
+	       }
 	       ;
 
 exprnum        :  NUM_INT
@@ -1931,38 +6669,125 @@ exprnum        :  NUM_INT
                |  NUM_BOOL
                ;
 
-exprstring     : string_literal { throw new NotImplementedException("parser.y:10132"); }
-               | wstring { throw new NotImplementedException("parser.y:10141"); }
+exprstring     : string_literal {
+                 $$ = default_dtype;
+                 Delete($string_literal.widetext);
+                 $$.stringval = $string_literal.text;
+                 $$.val = NewStringf("\"%(escape)s\"", $string_literal.text);
+                 $$.type = T_STRING;
+                 $$.literal = LITERAL_STRING;
+                 $$.literalprefix = $string_literal.prefix;
+               }
+               | wstring {
+                 $$ = default_dtype;
+                 $$.stringval = $wstring.text;
+                 $$.val = NewStringf("L\"%(wideescape)s\"", $wstring.text);
+                 $$.type = T_WSTRING;
+                 $$.literal = LITERAL_STRING;
+                 $$.literalprefix = $wstring.prefix;
+               }
                ;
 
-exprcompound   : expr[lhs] PLUS expr[rhs] { throw new NotImplementedException("parser.y:10151"); }
-               | expr[lhs] MINUS expr[rhs] { throw new NotImplementedException("parser.y:10156"); }
-               | expr[lhs] STAR expr[rhs] { throw new NotImplementedException("parser.y:10161"); }
-               | expr[lhs] SLASH expr[rhs] { throw new NotImplementedException("parser.y:10166"); }
-               | expr[lhs] MODULO expr[rhs] { throw new NotImplementedException("parser.y:10171"); }
-               | expr[lhs] AND expr[rhs] { throw new NotImplementedException("parser.y:10176"); }
-               | expr[lhs] OR expr[rhs] { throw new NotImplementedException("parser.y:10181"); }
-               | expr[lhs] XOR expr[rhs] { throw new NotImplementedException("parser.y:10186"); }
-               | expr[lhs] LSHIFT expr[rhs] { throw new NotImplementedException("parser.y:10191"); }
-               | expr[lhs] RSHIFT expr[rhs] { throw new NotImplementedException("parser.y:10196"); }
-               | expr[lhs] LAND expr[rhs] { throw new NotImplementedException("parser.y:10201"); }
-               | expr[lhs] LOR expr[rhs] { throw new NotImplementedException("parser.y:10206"); }
-               | expr[lhs] EQUALTO expr[rhs] { throw new NotImplementedException("parser.y:10211"); }
-               | expr[lhs] NOTEQUALTO expr[rhs] { throw new NotImplementedException("parser.y:10216"); }
+exprcompound   : expr[lhs] PLUS expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s+%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] MINUS expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s-%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] STAR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s*%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] SLASH expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s/%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] MODULO expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s%%%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] AND expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] OR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s|%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] XOR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s^%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] LSHIFT expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s << %s", $lhs.val, $rhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+               | expr[lhs] RSHIFT expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s >> %s", $lhs.val, $rhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+               | expr[lhs] LAND expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&&%s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] LOR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s||%s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] EQUALTO expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s==%s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] NOTEQUALTO expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s!=%s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 	       /* Trying to parse `>` in the general case results in conflicts
 		* in the parser, but all user-reported cases are actually inside
 		* parentheses and we can handle that case.
 		*/
-	       | LPAREN expr[lhs] GREATERTHAN expr[rhs] RPAREN { throw new NotImplementedException("parser.y:10225"); }
+	       | LPAREN expr[lhs] GREATERTHAN expr[rhs] RPAREN {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("(%s > %s)", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
 	       /* Similarly for `<` except trying to handle exprcompound on the
 		* left side gives a shift/reduce conflict, so also restrict
 		* handling to non-compound subexpressions there.  Again this
 		* covers all user-reported cases.
 		*/
-               | LPAREN exprsimple[lhs] LESSTHAN expr[rhs] RPAREN { throw new NotImplementedException("parser.y:10236"); }
-               | expr[lhs] GREATERTHANOREQUALTO expr[rhs] { throw new NotImplementedException("parser.y:10241"); }
-               | expr[lhs] LESSTHANOREQUALTO expr[rhs] { throw new NotImplementedException("parser.y:10246"); }
+               | LPAREN exprsimple[lhs] LESSTHAN expr[rhs] RPAREN {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("(%s < %s)", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] GREATERTHANOREQUALTO expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s >= %s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] LESSTHANOREQUALTO expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s <= %s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
 	       // C++17 fold expressions.
 	       //
@@ -1975,79 +6800,294 @@ exprcompound   : expr[lhs] PLUS expr[rhs] { throw new NotImplementedException("p
 	       // these operators in expressions at all!):
 	       //
 	       // = += -= *= /= %= ^= &= |= <<= >>= , .* ->*.
-	       | expr[lhs] PLUS ELLIPSIS { throw new NotImplementedException("parser.y:10263"); }
-	       | expr[lhs] MINUS ELLIPSIS { throw new NotImplementedException("parser.y:10268"); }
-	       | expr[lhs] STAR ELLIPSIS { throw new NotImplementedException("parser.y:10273"); }
-	       | expr[lhs] SLASH ELLIPSIS { throw new NotImplementedException("parser.y:10278"); }
-	       | expr[lhs] MODULO ELLIPSIS { throw new NotImplementedException("parser.y:10283"); }
-	       | expr[lhs] AND ELLIPSIS { throw new NotImplementedException("parser.y:10288"); }
-	       | expr[lhs] OR ELLIPSIS { throw new NotImplementedException("parser.y:10293"); }
-	       | expr[lhs] XOR ELLIPSIS { throw new NotImplementedException("parser.y:10298"); }
-	       | expr[lhs] LSHIFT ELLIPSIS { throw new NotImplementedException("parser.y:10303"); }
-	       | expr[lhs] RSHIFT ELLIPSIS { throw new NotImplementedException("parser.y:10308"); }
-	       | expr[lhs] LAND ELLIPSIS { throw new NotImplementedException("parser.y:10313"); }
-	       | expr[lhs] LOR ELLIPSIS { throw new NotImplementedException("parser.y:10318"); }
-	       | expr[lhs] EQUALTO ELLIPSIS { throw new NotImplementedException("parser.y:10323"); }
-	       | expr[lhs] NOTEQUALTO ELLIPSIS { throw new NotImplementedException("parser.y:10328"); }
+	       | expr[lhs] PLUS ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s+...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] MINUS ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s-...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] STAR ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s*...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] SLASH ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s/...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] MODULO ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s%%...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] AND ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] OR ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s|...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] XOR ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s^...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] LSHIFT ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s << ...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] RSHIFT ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s >> ...", $lhs.val);
+		 $$.type = promote_type($lhs.type);
+	       }
+	       | expr[lhs] LAND ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&&...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] LOR ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s||...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] EQUALTO ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s==...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] NOTEQUALTO ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s!=...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 	       /* Trying to parse `>` in the general case results in conflicts
 		* in the parser, but all user-reported cases are actually inside
 		* parentheses and we can handle that case.
 		*/
-	       | LPAREN expr[lhs] GREATERTHAN ELLIPSIS RPAREN { throw new NotImplementedException("parser.y:10337"); }
+	       | LPAREN expr[lhs] GREATERTHAN ELLIPSIS RPAREN {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("(%s > ...)", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 	       /* Similarly for `<` except trying to handle exprcompound on the
 		* left side gives a shift/reduce conflict, so also restrict
 		* handling to non-compound subexpressions there.  Again this
 		* covers all user-reported cases.
 		*/
-	       | LPAREN exprsimple[lhs] LESSTHAN ELLIPSIS RPAREN { throw new NotImplementedException("parser.y:10347"); }
-	       | expr[lhs] GREATERTHANOREQUALTO ELLIPSIS { throw new NotImplementedException("parser.y:10352"); }
-	       | expr[lhs] LESSTHANOREQUALTO ELLIPSIS { throw new NotImplementedException("parser.y:10357"); }
+	       | LPAREN exprsimple[lhs] LESSTHAN ELLIPSIS RPAREN {
+		 $$ = default_dtype;
+		 // REVIEW: the format has two %s but one argument; kept as in C.
+		 $$.val = NewStringf("(%s < %s)", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] GREATERTHANOREQUALTO ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s >= ...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] LESSTHANOREQUALTO ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s <= ...", $lhs.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
-	       | expr[lhs] LESSEQUALGREATER expr[rhs] { throw new NotImplementedException("parser.y:10363"); }
-	       | expr[expr1] QUESTIONMARK expr[expr2] COLON expr[expr3] %prec QUESTIONMARK { throw new NotImplementedException("parser.y:10378"); }
-               | MINUS expr[in] %prec UMINUS { throw new NotImplementedException("parser.y:10385"); }
-               | PLUS expr[in] %prec UMINUS { throw new NotImplementedException("parser.y:10411"); }
-               | NOT expr[in] { throw new NotImplementedException("parser.y:10422"); }
-               | LNOT expr[in] { throw new NotImplementedException("parser.y:10427"); }
+	       | expr[lhs] LESSEQUALGREATER expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s <=> %s", $lhs.val, $rhs.val);
+		 /* `<=>` returns one of `std::strong_ordering`,
+		  * `std::partial_ordering` or `std::weak_ordering`.  The main
+		  * thing to do with the return value in this context is to
+		  * compare it with another ordering of the same type or
+		  * with a literal 0.  We set .type = T_USER here which does
+		  * what we want for the comparison operators, and also means
+		  * that deduce_type() won't deduce a type for this (which is
+		  * better than it deducing the wrong type).
+		  */
+		 $$.type = T_USER;
+		 $$.unary_arg_type = 0;
+	       }
+	       | expr[expr1] QUESTIONMARK expr[expr2] COLON expr[expr3] %prec QUESTIONMARK {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s?%s:%s", $expr1.val, $expr2.val, $expr3.val);
+		 /* This may not be exactly right, but is probably good enough
+		  * for the purposes of parsing constant expressions. */
+		 $$.type = promote($expr2.type, $expr3.type);
+	       }
+               | MINUS expr[in] %prec UMINUS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("-%s",$in.val);
+		 if ($in.numval != null) {
+		   switch ($in.type) {
+		     case T_CHAR: // Unsigned on some architectures.
+		     case T_UCHAR:
+		     case T_USHORT:
+		     case T_UINT:
+		     case T_ULONG:
+		     case T_ULONGLONG:
+		       // Avoid negative numval with an unsigned type.
+		       break;
+		     default:
+		       $$.numval = NewStringf("-%s", $in.numval);
+		       break;
+		   }
+		   Delete($in.numval);
+		 }
+		 $$.type = promote_type($in.type);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)-7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 $$.unary_arg_type = $in.type;
+	       }
+               | PLUS expr[in] %prec UMINUS {
+		 $$ = default_dtype;
+                 $$.val = NewStringf("+%s",$in.val);
+		 $$.numval = $in.numval;
+		 $$.type = promote_type($in.type);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)+7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 $$.unary_arg_type = $in.type;
+	       }
+               | NOT expr[in] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("~%s",$in.val);
+		 $$.type = promote_type($in.type);
+	       }
+               | LNOT expr[in] {
+		 $$ = default_dtype;
+                 $$.val = NewStringf("!%s", $in.val);
+		 $$.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
                ;
 
-variadic_opt  : ELLIPSIS { throw new NotImplementedException("parser.y:10434"); }
-	      | %empty { throw new NotImplementedException("parser.y:10437"); }
+variadic_opt  : ELLIPSIS {
+		$$ = 1;
+	      }
+	      | %empty {
+	        $$ = 0;
+	      }
 	      ;
 
 inherit        : raw_inherit
                ;
 
-raw_inherit     : COLON { throw new NotImplementedException("parser.y:10445"); } base_list { throw new NotImplementedException("parser.y:10445"); }
-                | %empty { throw new NotImplementedException("parser.y:10446"); }
+raw_inherit     : COLON { inherit_list = 1; } base_list { $$ = $base_list; inherit_list = 0; }
+                | %empty { $$ = null; }
                 ;
 
-base_list      : base_specifier { throw new NotImplementedException("parser.y:10449"); }
+base_list      : base_specifier {
+		   Hash list = NewHash();
+		   Node basenode = $base_specifier;
+		   Node name = Getattr(basenode,"name");
+		   List lpublic = NewList();
+		   List lprotected = NewList();
+		   List lprivate = NewList();
+		   Setattr(list,"public",lpublic);
+		   Setattr(list,"protected",lprotected);
+		   Setattr(list,"private",lprivate);
+		   Delete(lpublic);
+		   Delete(lprotected);
+		   Delete(lprivate);
+		   Append(Getattr(list,Getattr(basenode,"access")),name);
+	           $$ = list;
+               }
 
-               | base_list[in] COMMA base_specifier { throw new NotImplementedException("parser.y:10466"); }
+               | base_list[in] COMMA base_specifier {
+		   Hash list = $in;
+		   Node basenode = $base_specifier;
+		   Node name = Getattr(basenode,"name");
+		   Append(Getattr(list,Getattr(basenode,"access")),name);
+                   $$ = list;
+               }
                ;
 
-base_specifier : opt_virtual <intvalue>{ $$ = default; throw new NotImplementedException("parser.y:10475"); }[line] idcolon variadic_opt { throw new NotImplementedException("parser.y:10477"); }
-	       | opt_virtual access_specifier <intvalue>{ $$ = default; throw new NotImplementedException("parser.y:10494"); }[line] opt_virtual idcolon variadic_opt { throw new NotImplementedException("parser.y:10496"); }
+base_specifier : opt_virtual <intvalue>{
+		 $$ = cparse_line;
+	       }[line] idcolon variadic_opt {
+		 $$ = NewHash();
+		 Setfile($$, cparse_file);
+		 Setline($$, $line);
+		 Setattr($$, "name", $idcolon);
+		 Setfile($idcolon, cparse_file);
+		 Setline($idcolon, $line);
+                 if (last_cpptype != null && (Strcmp(last_cpptype,"struct") != 0)) {
+		   Setattr($$,"access","private");
+		   Swig_warning(WARN_PARSE_NO_ACCESS, Getfile($$), Getline($$), "No access specifier given for base class '%s' (ignored).\n", SwigType_namestr($idcolon));
+                 } else {
+		   Setattr($$,"access","public");
+		 }
+		 if ($variadic_opt != 0) {
+		   SwigType_add_variadic(Getattr($$, "name"));
+		 }
+               }
+	       | opt_virtual access_specifier <intvalue>{
+		 $$ = cparse_line;
+	       }[line] opt_virtual idcolon variadic_opt {
+		 $$ = NewHash();
+		 Setfile($$, cparse_file);
+		 Setline($$, $line);
+		 Setattr($$, "name", $idcolon);
+		 Setfile($idcolon, cparse_file);
+		 Setline($idcolon, $line);
+		 Setattr($$, "access", $access_specifier);
+		 if (Strcmp($access_specifier, "public") != 0) {
+		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile($$), Getline($$), "%s inheritance from base '%s' (ignored).\n", $access_specifier, SwigType_namestr($idcolon));
+		 }
+		 if ($variadic_opt != 0) {
+		   SwigType_add_variadic(Getattr($$, "name"));
+		 }
+               }
                ;
 
-access_specifier :  PUBLIC { throw new NotImplementedException("parser.y:10513"); }
-               | PRIVATE { throw new NotImplementedException("parser.y:10514"); }
-               | PROTECTED { throw new NotImplementedException("parser.y:10515"); }
+access_specifier :  PUBLIC { $$ = "public"; }
+               | PRIVATE { $$ = "private"; }
+               | PROTECTED { $$ = "protected"; }
                ;
 
-templcpptype   : CLASS variadic_opt { throw new NotImplementedException("parser.y:10518"); }
-               | TYPENAME variadic_opt { throw new NotImplementedException("parser.y:10523"); }
+templcpptype   : CLASS variadic_opt {
+                   $$ = NewString("class");
+		   if (inherit_list == 0) last_cpptype = $$;
+		   if ($variadic_opt != 0) SwigType_add_variadic($$);
+               }
+               | TYPENAME variadic_opt {
+                   $$ = NewString("typename");
+		   if (inherit_list == 0) last_cpptype = $$;
+		   if ($variadic_opt != 0) SwigType_add_variadic($$);
+               }
                ;
 
 cpptype        : templcpptype
-               | STRUCT { throw new NotImplementedException("parser.y:10531"); }
-               | UNION { throw new NotImplementedException("parser.y:10535"); }
+               | STRUCT {
+                   $$ = NewString("struct");
+		   if (inherit_list == 0) last_cpptype = $$;
+               }
+               | UNION {
+                   $$ = NewString("union");
+		   if (inherit_list == 0) last_cpptype = $$;
+               }
                ;
 
-classkey       : CLASS { throw new NotImplementedException("parser.y:10541"); }
-               | STRUCT { throw new NotImplementedException("parser.y:10544"); }
-               | UNION { throw new NotImplementedException("parser.y:10547"); }
+classkey       : CLASS {
+		   if (inherit_list == 0) last_cpptype = NewString("class");
+               }
+               | STRUCT {
+		   if (inherit_list == 0) last_cpptype = NewString("struct");
+               }
+               | UNION {
+		   if (inherit_list == 0) last_cpptype = NewString("union");
+               }
                ;
 
 classkeyopt    : classkey
@@ -2058,14 +7098,24 @@ opt_virtual    : VIRTUAL
                | %empty
                ;
 
-virt_specifier_seq : OVERRIDE { throw new NotImplementedException("parser.y:10560"); }
-	       | FINAL { throw new NotImplementedException("parser.y:10563"); }
-	       | FINAL OVERRIDE { throw new NotImplementedException("parser.y:10566"); }
-	       | OVERRIDE FINAL { throw new NotImplementedException("parser.y:10569"); }
+virt_specifier_seq : OVERRIDE {
+                   $$ = null;
+	       }
+	       | FINAL {
+                   $$ = NewString("1");
+	       }
+	       | FINAL OVERRIDE {
+                   $$ = NewString("1");
+	       }
+	       | OVERRIDE FINAL {
+                   $$ = NewString("1");
+	       }
                ;
 
 virt_specifier_seq_opt : virt_specifier_seq
-               | %empty { throw new NotImplementedException("parser.y:10575"); }
+               | %empty {
+                   $$ = null;
+               }
                ;
 
 /* ------------------------------------------------------------
@@ -2075,55 +7125,159 @@ virt_specifier_seq_opt : virt_specifier_seq
    the wrapping cpp_template_decl rule can attach it to the resulting node.
    Returns NULL when no clause is present.
    ------------------------------------------------------------ */
-requires_clause_opt : REQUIRES constraint { $$ = $constraint; }
-               | %empty { throw new NotImplementedException("parser.y:10590"); }
+requires_clause_opt : REQUIRES constraint {
+                   $$ = $constraint;
+               }
+               | %empty {
+                   $$ = null;
+               }
                ;
 
-class_virt_specifier_opt : FINAL { throw new NotImplementedException("parser.y:10595"); }
-               | %empty { throw new NotImplementedException("parser.y:10598"); }
+class_virt_specifier_opt : FINAL {
+                   $$ = NewString("1");
+               }
+               | %empty {
+                   $$ = null;
+               }
                ;
 
 /* A 'throw' or 'noexcept' specifier, which is exception_specification without its virt-specifiers, for the end of a
    function declarator in the parentheses of another declarator or in an abstract declarator. */
-exception_specification_no_virt_specifier : THROW LPAREN parms RPAREN { throw new NotImplementedException("parser.y:10605"); }
-               | NOEXCEPT { throw new NotImplementedException("parser.y:10610"); }
-               | NOEXCEPT LPAREN expr RPAREN { throw new NotImplementedException("parser.y:10614"); }
+exception_specification_no_virt_specifier : THROW LPAREN parms RPAREN {
+                    $$ = default_dtype;
+                    $$.throws = $parms;
+                    $$.throwf = NewString("1");
+               }
+               | NOEXCEPT {
+                    $$ = default_dtype;
+                    $$.nexcept = NewString("true");
+               }
+               | NOEXCEPT LPAREN expr RPAREN {
+                    $$ = default_dtype;
+                    $$.nexcept = $expr.val;
+               }
                ;
 
 exception_specification : exception_specification_no_virt_specifier
-	       | virt_specifier_seq { throw new NotImplementedException("parser.y:10621"); }
-	       | THROW LPAREN parms RPAREN virt_specifier_seq { throw new NotImplementedException("parser.y:10625"); }
-	       | NOEXCEPT virt_specifier_seq { throw new NotImplementedException("parser.y:10631"); }
+	       | virt_specifier_seq {
+		    $$ = default_dtype;
+                    $$.final = $virt_specifier_seq;
+	       }
+	       | THROW LPAREN parms RPAREN virt_specifier_seq {
+		    $$ = default_dtype;
+                    $$.throws = $parms;
+                    $$.throwf = NewString("1");
+                    $$.final = $virt_specifier_seq;
+	       }
+	       | NOEXCEPT virt_specifier_seq {
+		    $$ = default_dtype;
+                    $$.nexcept = NewString("true");
+		    $$.final = $virt_specifier_seq;
+	       }
 	       ;	
 
 /* The qualifiers that can end a function declarator in the parentheses of another declarator, as for the member
    function f in:
      int (*f() const noexcept)(int);
    They are those of qualifiers_exception_specification except for a virt-specifier, which follows the whole declarator. */
-function_qualifiers : cv_ref_qualifier { throw new NotImplementedException("parser.y:10642"); }
+function_qualifiers : cv_ref_qualifier {
+                    $$ = default_dtype;
+                    $$.qualifier = $cv_ref_qualifier.qualifier;
+                    $$.refqualifier = $cv_ref_qualifier.refqualifier;
+               }
                | exception_specification_no_virt_specifier
-               | cv_ref_qualifier exception_specification_no_virt_specifier { throw new NotImplementedException("parser.y:10648"); }
+               | cv_ref_qualifier exception_specification_no_virt_specifier {
+                    $$ = $exception_specification_no_virt_specifier;
+                    $$.qualifier = $cv_ref_qualifier.qualifier;
+                    $$.refqualifier = $cv_ref_qualifier.refqualifier;
+               }
                ;
 
-qualifiers_exception_specification : cv_ref_qualifier { throw new NotImplementedException("parser.y:10655"); }
-               | exception_specification { $$ = $exception_specification; }
-               | cv_ref_qualifier exception_specification { throw new NotImplementedException("parser.y:10663"); }
+qualifiers_exception_specification : cv_ref_qualifier {
+		    $$ = default_dtype;
+                    $$.qualifier = $cv_ref_qualifier.qualifier;
+                    $$.refqualifier = $cv_ref_qualifier.refqualifier;
+               }
+               | exception_specification {
+		    $$ = $exception_specification;
+               }
+               | cv_ref_qualifier exception_specification {
+		    $$ = $exception_specification;
+                    $$.qualifier = $cv_ref_qualifier.qualifier;
+                    $$.refqualifier = $cv_ref_qualifier.refqualifier;
+               }
                ;
 
 /* A virt-specifier-seq follows a trailing requires-clause, as in 'int m() requires C<T> final;', never precedes it.
  * Without a requires-clause it comes through qualifiers_exception_specification, as it always has. */
 cpp_const      : qualifiers_exception_specification
-               | qualifiers_exception_specification REQUIRES constraint virt_specifier_seq_opt { throw new NotImplementedException("parser.y:10673"); }
-               | REQUIRES constraint virt_specifier_seq_opt { throw new NotImplementedException("parser.y:10679"); }
-               | %empty { throw new NotImplementedException("parser.y:10684"); }
+               | qualifiers_exception_specification REQUIRES constraint virt_specifier_seq_opt {
+                 $$ = $qualifiers_exception_specification;
+                 $$.constraint_node = $constraint;
+                 if ($virt_specifier_seq_opt != null)
+                   $$.final = $virt_specifier_seq_opt;
+               }
+               | REQUIRES constraint virt_specifier_seq_opt {
+                 $$ = default_dtype;
+                 $$.constraint_node = $constraint;
+                 $$.final = $virt_specifier_seq_opt;
+               }
+               | %empty {
+                 $$ = default_dtype;
+               }
                ;
 
-ctor_end       : cpp_const ctor_initializer SEMI { throw new NotImplementedException("parser.y:10689"); }
-               | cpp_const ctor_initializer LBRACE { throw new NotImplementedException("parser.y:10700"); }
-               | LPAREN parms RPAREN cpp_const def_args SEMI { throw new NotImplementedException("parser.y:10711"); }
-               | LPAREN parms RPAREN cpp_const LBRACE { throw new NotImplementedException("parser.y:10718"); }
-               | EQUAL definetype SEMI { throw new NotImplementedException("parser.y:10722"); }
-               | exception_specification EQUAL default_delete SEMI { throw new NotImplementedException("parser.y:10728"); }
+ctor_end       : cpp_const ctor_initializer SEMI {
+                    Clear(scanner_ccode);
+		    $$ = default_decl;
+		    $$.throws = $cpp_const.throws;
+		    $$.throwf = $cpp_const.throwf;
+		    $$.nexcept = $cpp_const.nexcept;
+		    $$.final = $cpp_const.final;
+		    $$.constraint_node = $cpp_const.constraint_node;
+                    if ($cpp_const.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+               }
+               | cpp_const ctor_initializer LBRACE {
+                    if ($cpp_const.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+                    if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		    $$ = default_decl;
+                    $$.throws = $cpp_const.throws;
+                    $$.throwf = $cpp_const.throwf;
+                    $$.nexcept = $cpp_const.nexcept;
+                    $$.final = $cpp_const.final;
+		    $$.constraint_node = $cpp_const.constraint_node;
+               }
+               | LPAREN parms RPAREN cpp_const def_args SEMI {
+                    Clear(scanner_ccode);
+                    $$ = parenthesised_name_function_end($parms, $cpp_const);
+                    $$.defarg = $def_args.val;
+                    $$.stringdefarg = $def_args.stringval;
+                    $$.numdefarg = $def_args.numval;
+               }
+               | LPAREN parms RPAREN cpp_const LBRACE {
+                    if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                    $$ = parenthesised_name_function_end($parms, $cpp_const);
+               }
+               | EQUAL definetype SEMI { 
+		    $$ = default_decl;
+                    $$.defarg = $definetype.val; 
+		    $$.stringdefarg = $definetype.stringval;
+		    $$.numdefarg = $definetype.numval;
+               }
+               | exception_specification EQUAL default_delete SEMI {
+		    $$ = default_decl;
+                    $$.defarg = $default_delete.val;
+		    $$.stringdefarg = $default_delete.stringval;
+		    $$.numdefarg = $default_delete.numval;
+                    $$.throws = $exception_specification.throws;
+                    $$.throwf = $exception_specification.throwf;
+                    $$.nexcept = $exception_specification.nexcept;
+                    $$.final = $exception_specification.final;
+                    if ($exception_specification.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+               }
                ;
 
 ctor_initializer : COLON mem_initializer_list
@@ -2136,7 +7290,10 @@ mem_initializer_list : mem_initializer
                | mem_initializer_list COMMA mem_initializer ELLIPSIS
                ;
 
-mem_initializer : idcolon LPAREN { throw new NotImplementedException("parser.y:10752"); }
+mem_initializer : idcolon LPAREN {
+		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+		  Clear(scanner_ccode);
+		}
                 /* Uniform initialization in C++11.
 		   Example:
                    struct MyStruct {
@@ -2145,100 +7302,243 @@ mem_initializer : idcolon LPAREN { throw new NotImplementedException("parser.y:1
                      double y_;
                    };
                 */
-                | idcolon LBRACE { throw new NotImplementedException("parser.y:10764"); }
+                | idcolon LBRACE {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		  Clear(scanner_ccode);
+		}
                 ;
 
-less_valparms_greater : LESSTHAN valparms GREATERTHAN { throw new NotImplementedException("parser.y:10770"); }
+less_valparms_greater : LESSTHAN valparms GREATERTHAN {
+                     String s = NewStringEmpty();
+                     SwigType_add_template(s,$valparms);
+		     $$ = s;
+		     scanner_last_id(1);
+                }
 		;
 
 /* Identifiers including the C++11 identifiers with special meaning */
 identifier     : ID
-	       | OVERRIDE { throw new NotImplementedException("parser.y:10780"); }
-	       | FINAL { throw new NotImplementedException("parser.y:10781"); }
+	       | OVERRIDE { $$ = Swig_copy_string("override"); }
+	       | FINAL { $$ = Swig_copy_string("final"); }
 	       ;
 
 idstring       : identifier
-               | default_delete { throw new NotImplementedException("parser.y:10785"); }
-               | string { throw new NotImplementedException("parser.y:10786"); }
+               | default_delete { $$ = Char($default_delete.val); }
+               | string { $$ = Char($string); }
                ;
 
 idstringopt    : idstring
-               | %empty { throw new NotImplementedException("parser.y:10790"); }
+               | %empty { $$ = null; }
                ;
 
-idcolon        : idtemplate idcolontail { throw new NotImplementedException("parser.y:10793"); }
-               | NONID DCOLON idtemplatetemplate idcolontail { throw new NotImplementedException("parser.y:10797"); }
-               | idtemplate { throw new NotImplementedException("parser.y:10801"); }
-               | NONID DCOLON idtemplatetemplate { throw new NotImplementedException("parser.y:10804"); }
-               | OPERATOR %expect 1 { $$ = $OPERATOR; }
-               | OPERATOR less_valparms_greater { throw new NotImplementedException("parser.y:10810"); }
-               | NONID DCOLON OPERATOR { throw new NotImplementedException("parser.y:10815"); }
+idcolon        : idtemplate idcolontail { 
+		 $$ = NewStringf("%s%s", $idtemplate, $idcolontail);
+		 Delete($idcolontail);
+               }
+               | NONID DCOLON idtemplatetemplate idcolontail {
+		 $$ = NewStringf("::%s%s",$idtemplatetemplate,$idcolontail);
+                 Delete($idcolontail);
+               }
+               | idtemplate {
+		 $$ = NewString($idtemplate);
+   	       }
+               | NONID DCOLON idtemplatetemplate {
+		 $$ = NewStringf("::%s",$idtemplatetemplate);
+               }
+               | OPERATOR %expect 1 {
+		 $$ = $OPERATOR;
+	       }
+               | OPERATOR less_valparms_greater {
+		 $$ = $OPERATOR;
+		 Append($$, $less_valparms_greater);
+		 Delete($less_valparms_greater);
+	       }
+               | NONID DCOLON OPERATOR {
+		 $$ = $OPERATOR;
+		 Insert($$, 0, "::");
+               }
                ;
 
-idcolontail    : DCOLON idtemplatetemplate idcolontail[in] { throw new NotImplementedException("parser.y:10821"); }
-               | DCOLON idtemplatetemplate { throw new NotImplementedException("parser.y:10825"); }
-               | DCOLON OPERATOR { throw new NotImplementedException("parser.y:10828"); }
-               | DCNOT idtemplate { throw new NotImplementedException("parser.y:10832"); }
+idcolontail    : DCOLON idtemplatetemplate idcolontail[in] {
+                   $$ = NewStringf("::%s%s",$idtemplatetemplate,$in);
+		   Delete($in);
+               }
+               | DCOLON idtemplatetemplate {
+                   $$ = NewStringf("::%s",$idtemplatetemplate);
+               }
+               | DCOLON OPERATOR {
+		   $$ = $OPERATOR;
+		   Insert($$, 0, "::");
+               }
+               | DCNOT idtemplate {
+		 $$ = NewStringf("::~%s",$idtemplate);
+               }
                ;
 
 
-idtemplate    : identifier %prec NAME_AS_TYPE { throw new NotImplementedException("parser.y:10838"); }
-	      | identifier less_valparms_greater { throw new NotImplementedException("parser.y:10841"); }
+idtemplate    : identifier %prec NAME_AS_TYPE {
+		$$ = NewString($identifier);
+	      }
+	      | identifier less_valparms_greater {
+		$$ = NewString($identifier);
+		Append($$, $less_valparms_greater);
+		Delete($less_valparms_greater);
+	      }
               ;
 
 idtemplatetemplate : idtemplate
-	      | TEMPLATE identifier less_valparms_greater { throw new NotImplementedException("parser.y:10849"); }
+	      | TEMPLATE identifier less_valparms_greater {
+		$$ = NewString($identifier);
+		Append($$, $less_valparms_greater);
+		Delete($less_valparms_greater);
+	      }
               ;
 
 /* Identifier, but no templates */
-idcolonnt     : identifier idcolontailnt { throw new NotImplementedException("parser.y:10857"); }
-               | NONID DCOLON identifier idcolontailnt { throw new NotImplementedException("parser.y:10861"); }
-               | identifier { throw new NotImplementedException("parser.y:10865"); }     
-               | NONID DCOLON identifier { throw new NotImplementedException("parser.y:10868"); }
-               | OPERATOR { $$ = $OPERATOR; }
-               | NONID DCOLON OPERATOR { throw new NotImplementedException("parser.y:10874"); }
+idcolonnt     : identifier idcolontailnt {
+		 $$ = NewStringf("%s%s", $identifier, $idcolontailnt);
+		 Delete($idcolontailnt);
+               }
+               | NONID DCOLON identifier idcolontailnt {
+		 $$ = NewStringf("::%s%s",$identifier,$idcolontailnt);
+                 Delete($idcolontailnt);
+               }
+               | identifier {
+		 $$ = NewString($identifier);
+   	       }     
+               | NONID DCOLON identifier {
+		 $$ = NewStringf("::%s",$identifier);
+               }
+               | OPERATOR {
+		 $$ = $OPERATOR;
+	       }
+               | NONID DCOLON OPERATOR {
+		 $$ = $OPERATOR;
+		 Insert($$, 0, "::");
+               }
                ;
 
-idcolontailnt   : DCOLON identifier idcolontailnt[in] { throw new NotImplementedException("parser.y:10880"); }
-               | DCOLON identifier { throw new NotImplementedException("parser.y:10884"); }
-               | DCOLON OPERATOR { throw new NotImplementedException("parser.y:10887"); }
-               | DCNOT identifier { throw new NotImplementedException("parser.y:10891"); }
+idcolontailnt   : DCOLON identifier idcolontailnt[in] {
+                   $$ = NewStringf("::%s%s",$identifier,$in);
+		   Delete($in);
+               }
+               | DCOLON identifier {
+                   $$ = NewStringf("::%s",$identifier);
+               }
+               | DCOLON OPERATOR {
+		   $$ = $OPERATOR;
+		   Insert($$, 0, "::");
+               }
+               | DCNOT identifier {
+		 $$ = NewStringf("::~%s",$identifier);
+               }
                ;
 
 /* Concatenated strings.  A directive only needs the text, while an expression also needs the encoding prefix. */
-string         : string_literal { throw new NotImplementedException("parser.y:10897"); }
+string         : string_literal {
+                   Delete($string_literal.widetext);
+                   $$ = $string_literal.text;
+               }
                ;
-string_literal : string_literal[in] STRING { throw new NotImplementedException("parser.y:10902"); }
+string_literal : string_literal[in] STRING {
+		   $$ = $in;
+                   append_string_literal(ref $$, $STRING);
+	       }
 	       | STRING
 	       ;
-wstring	       : wstring[in] WSTRING { throw new NotImplementedException("parser.y:10908"); }
-	       | wstring[in] STRING { throw new NotImplementedException("parser.y:10913"); }
-               | string_literal[in] WSTRING { throw new NotImplementedException("parser.y:10918"); }
+wstring	       : wstring[in] WSTRING {
+		   // Concatenated wide strings: L"str1" L"str2"
+		   $$ = $in;
+                   append_string_literal(ref $$, $WSTRING);
+	       }
+	       | wstring[in] STRING {
+		   // Concatenated wide string and normal string literal: L"str1" "str2" (C++11).
+		   $$ = $in;
+                   append_string_literal(ref $$, $STRING);
+	       }
+               | string_literal[in] WSTRING {
+		   // Concatenated normal string and wide string literal: "str1" L"str2" (C++11).
+		   $$ = $in;
+                   append_string_literal(ref $$, $WSTRING);
+	       }
 	       | WSTRING
 	       ;
 
 stringbrace    : string
-               | LBRACE { throw new NotImplementedException("parser.y:10927"); }
+               | LBRACE {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		  $$ = NewString(scanner_ccode);
+               }
               | HBLOCK
                ;
 
-options        : LPAREN kwargs RPAREN { throw new NotImplementedException("parser.y:10934"); }   
-               | %empty { throw new NotImplementedException("parser.y:10947"); };
+options        : LPAREN kwargs RPAREN {
+                  Hash n;
+                  $$ = NewHash();
+                  n = $kwargs;
+                  while (n != null) {
+                     String name, value;
+                     name = Getattr(n,"name");
+                     value = Getattr(n,"value");
+		     if (value == null) value = "1";
+                     Setattr($$,name, value);
+		     n = nextSibling(n);
+		  }
+               }   
+               | %empty { $$ = null; };
 
  
 /* Keyword arguments */
-kwargs	       : kwargs_builder { throw new NotImplementedException("parser.y:10951"); }
+kwargs	       : kwargs_builder {
+		 $$ = $kwargs_builder.node;
+	       }
 	       ;
 
-kwargs_builder : idstring EQUAL stringnum { throw new NotImplementedException("parser.y:10956"); }
-	       | kwargs_builder[in] COMMA idstring EQUAL stringnum { throw new NotImplementedException("parser.y:10963"); }
-	       | idstring { throw new NotImplementedException("parser.y:10972"); }
-	       | kwargs_builder[in] COMMA idstring { throw new NotImplementedException("parser.y:10977"); }
-	       | idstring EQUAL stringtype { throw new NotImplementedException("parser.y:10984"); }
-	       | kwargs_builder[in] COMMA idstring EQUAL stringtype { throw new NotImplementedException("parser.y:10989"); }
+kwargs_builder : idstring EQUAL stringnum {
+		 Node n = NewHash();
+		 Setattr(n, "name", $idstring);
+		 Setattr(n, "value", $stringnum);
+		 Delete($stringnum);
+		 $$.node = $$.last = n;
+	       }
+	       | kwargs_builder[in] COMMA idstring EQUAL stringnum {
+		 $$ = $in;
+		 Node n = NewHash();
+		 Setattr(n, "name", $idstring);
+		 Setattr(n, "value", $stringnum);
+		 Delete($stringnum);
+		 set_nextSibling($$.last, n);
+		 $$.last = n;
+	       }
+	       | idstring {
+		 Node n = NewHash();
+		 Setattr(n, "name", $idstring);
+		 $$.node = $$.last = n;
+	       }
+	       | kwargs_builder[in] COMMA idstring {
+		 $$ = $in;
+		 Node n = NewHash();
+		 Setattr(n, "name", $idstring);
+		 set_nextSibling($$.last, n);
+		 $$.last = n;
+	       }
+	       | idstring EQUAL stringtype {
+		 Node n = $stringtype;
+		 Setattr(n, "name", $idstring);
+		 $$.node = $$.last = n;
+	       }
+	       | kwargs_builder[in] COMMA idstring EQUAL stringtype {
+		 $$ = $in;
+		 Node n = $stringtype;
+		 Setattr(n, "name", $idstring);
+		 set_nextSibling($$.last, n);
+		 $$.last = n;
+	       }
 	       ;
 
 stringnum      : string
-               | exprnum { throw new NotImplementedException("parser.y:10999"); }
+               | exprnum {
+		 $$ = $exprnum.val;
+               }
                ;
 

@@ -3664,187 +3664,634 @@ public static partial class parser_y {
 
   /* program: interface  */
   private static void yyreduce_2()
-                            { throw new NotImplementedException("parser.y:3880"); }
+                            {
+                   if (classes == null) classes = NewHash();
+		   Setattr(yyvs[yyvsp + (0)].node,"classes",classes);
+		   Setattr(yyvs[yyvsp + (0)].node,"name",ModuleName);
+
+		   if ((module_node == null) && ModuleName != null) {
+		     module_node = new_node("module");
+		     Setattr(module_node,"name",ModuleName);
+		   }
+		   Setattr(yyvs[yyvsp + (0)].node,"module",module_node);
+	           top = yyvs[yyvsp + (0)].node;
+               }
 
   /* program: PARSETYPE parm END  */
   private static void yyreduce_3()
-                                    { throw new NotImplementedException("parser.y:3892"); }
+                                    {
+                 top = Copy(Getattr(yyvs[yyvsp + (-1)].p,"type"));
+		 Delete(yyvs[yyvsp + (-1)].p);
+               }
 
   /* program: PARSETYPE error  */
   private static void yyreduce_4()
-                                 { throw new NotImplementedException("parser.y:3896"); }
+                                 {
+                 top = null;
+               }
 
   /* program: PARSEPARM parm END  */
   private static void yyreduce_5()
-                                    { throw new NotImplementedException("parser.y:3899"); }
+                                    {
+                 top = yyvs[yyvsp + (-1)].p;
+               }
 
   /* program: PARSEPARM error  */
   private static void yyreduce_6()
-                                 { throw new NotImplementedException("parser.y:3902"); }
+                                 {
+                 top = null;
+               }
 
   /* program: PARSEPARMS LPAREN parms RPAREN END  */
   private static void yyreduce_7()
-                                                    { throw new NotImplementedException("parser.y:3905"); }
+                                                    {
+                 Swig_vla_unsize_parms(yyvs[yyvsp + (-2)].pl);
+                 top = yyvs[yyvsp + (-2)].pl;
+               }
 
   /* program: PARSEPARMS error  */
   private static void yyreduce_8()
-                                  { throw new NotImplementedException("parser.y:3909"); }
+                                  {
+                 top = null;
+               }
 
   /* interface: interface declaration  */
   private static void yyreduce_9()
-                                           { throw new NotImplementedException("parser.y:3914"); }
+                                           {
+                   /* add declaration to end of linked list (the declaration isn't always a single declaration, sometimes it is a linked list itself) */
+                   if (currentDeclComment != null) {
+		     set_comment(yyvs[yyvsp + (0)].node, currentDeclComment);
+		     currentDeclComment = null;
+                   }
+                   appendChild(yyvs[yyvsp + (-1)].node,yyvs[yyvsp + (0)].node);
+                   yyval.node = yyvs[yyvsp + (-1)].node;
+               }
 
   /* interface: interface DOXYGENSTRING  */
   private static void yyreduce_10()
-                                             { throw new NotImplementedException("parser.y:3923"); }
+                                             {
+		   Delete(currentDeclComment);
+                   currentDeclComment = yyvs[yyvsp + (0)].str;
+                   yyval.node = yyvs[yyvsp + (-1)].node;
+               }
 
   /* interface: interface DOXYGENPOSTSTRING  */
   private static void yyreduce_11()
-                                                 { throw new NotImplementedException("parser.y:3928"); }
+                                                 {
+                   Node node = lastChild(yyvs[yyvsp + (-1)].node);
+                   if (node != null) {
+		     set_comment(node, yyvs[yyvsp + (0)].str);
+		   } else {
+		     Delete(yyvs[yyvsp + (0)].str);
+		   }
+                   yyval.node = yyvs[yyvsp + (-1)].node;
+               }
 
   /* interface: %empty  */
   private static void yyreduce_12()
-                        { throw new NotImplementedException("parser.y:3937"); }
+                        {
+                   yyval.node = new_node("top");
+               }
 
   /* declaration: SEMI  */
   private static void yyreduce_16()
-                      { throw new NotImplementedException("parser.y:3945"); }
+                      { yyval.node = null; }
 
   /* declaration: error  */
   private static void yyreduce_17()
-                       { throw new NotImplementedException("parser.y:3946"); }
+                       {
+		  if (cparse_unknown_directive != null) {
+		      Swig_error(cparse_file, cparse_line, "Unknown directive '%s'.\n", cparse_unknown_directive);
+		  } else {
+		      Swig_error(cparse_file, cparse_line, "Syntax error in input(1).\n");
+		  }
+		  Exit(EXIT_FAILURE);
+               }
 
   /* declaration: c_constructor_decl  */
   private static void yyreduce_18()
-                                    { throw new NotImplementedException("parser.y:3955"); }
+                                    {
+                  if (yyval.node != null) {
+   		      add_symbols(yyval.node);
+                      default_arguments(yyval.node);
+                  }
+                  yyval.node = yyvs[yyvsp + (0)].node;
+	       }
 
   /* declaration: error CONVERSIONOPERATOR  */
   private static void yyreduce_19()
-                                          { throw new NotImplementedException("parser.y:3972"); }
+                                          {
+                  yyval.node = null;
+		  Delete(yyvs[yyvsp + (0)].str);
+                  skip_decl();
+               }
 
   /* $@1: %empty  */
   private static void yyreduce_39()
-                                                             { throw new NotImplementedException("parser.y:4008"); }
+                                                             {
+               Node cls;
+	       String clsname;
+	       extendmode = 1;
+	       cplus_mode = CPLUS_PUBLIC;
+	       if (classes == null) classes = NewHash();
+	       if (classes_typedefs == null) classes_typedefs = NewHash();
+	       clsname = make_class_name(yyvs[yyvsp + (-1)].str);
+	       cls = Getattr(classes,clsname);
+	       if (cls == null) {
+	         cls = Getattr(classes_typedefs, clsname);
+		 if (cls == null) {
+		   /* No previous definition. Create a new scope */
+		   Node am = Getattr(Swig_extend_hash(),clsname);
+		   if (am == null) {
+		     Swig_symbol_newscope();
+		     Swig_symbol_setscopename(yyvs[yyvsp + (-1)].str);
+		     prev_symtab = null;
+		   } else {
+		     prev_symtab = Swig_symbol_setscope(Getattr(am,"symtab"));
+		   }
+		   current_class = null;
+		 } else {
+		   /* Previous typedef class definition.  Use its symbol table.
+		      Deprecated, just the real name should be used.
+		      Note that %extend before the class typedef never worked, only %extend after the class typedef. */
+		   prev_symtab = Swig_symbol_setscope(Getattr(cls, "symtab"));
+		   current_class = cls;
+		   var warnfilter = SWIG_WARN_NODE_BEGIN(cls);
+		   Swig_warning(WARN_PARSE_EXTEND_NAME, cparse_file, cparse_line, "Deprecated %%extend name used - the %s name '%s' should be used instead of the typedef name '%s'.\n", Getattr(cls, "kind"), SwigType_namestr(Getattr(cls, "name")), yyvs[yyvsp + (-1)].str);
+		   SWIG_WARN_NODE_END(warnfilter);
+		 }
+	       } else {
+		 /* Previous class definition.  Use its symbol table */
+		 prev_symtab = Swig_symbol_setscope(Getattr(cls,"symtab"));
+		 current_class = cls;
+	       }
+	       Classprefix = NewString(yyvs[yyvsp + (-1)].str);
+	       Namespaceprefix= Swig_symbol_qualifiedscopename(null);
+	       Delete(clsname);
+	     }
 
   /* extend_directive: EXTEND options classkeyopt idcolon LBRACE $@1 cpp_members RBRACE  */
   private static void yyreduce_40()
-                                                                                                                                        { throw new NotImplementedException("parser.y:4048"); }
+                                  {
+               String clsname;
+	       extendmode = 0;
+               yyval.node = new_node("extend");
+	       Setattr(yyval.node,"symtab",Swig_symbol_popscope());
+	       if (prev_symtab != null) {
+		 Swig_symbol_setscope(prev_symtab);
+	       }
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+               clsname = make_class_name(yyvs[yyvsp + (-4)].str);
+	       Setattr(yyval.node,"name",clsname);
+
+	       mark_nodes_as_extend(yyvs[yyvsp + (-1)].node);
+	       if (current_class != null) {
+		 /* We add the extension to the previously defined class */
+		 appendChild(yyval.node, yyvs[yyvsp + (-1)].node);
+		 appendChild(current_class,yyval.node);
+	       } else {
+		 /* We store the extensions in the extensions hash */
+		 Node am = Getattr(Swig_extend_hash(),clsname);
+		 if (am != null) {
+		   /* Append the members to the previous extend methods */
+		   appendChild(am, yyvs[yyvsp + (-1)].node);
+		 } else {
+		   appendChild(yyval.node, yyvs[yyvsp + (-1)].node);
+		   Setattr(Swig_extend_hash(),clsname,yyval.node);
+		 }
+	       }
+	       current_class = null;
+	       Delete(Classprefix);
+	       Delete(clsname);
+	       Classprefix = null;
+	       prev_symtab = null;
+	       yyval.node = null;
+
+	     }
 
   /* apply_directive: APPLY typemap_parm LBRACE tm_list RBRACE  */
   private static void yyreduce_41()
-                                                           { throw new NotImplementedException("parser.y:4090"); }
+                                                           {
+                    yyval.node = new_node("apply");
+                    Setattr(yyval.node,"pattern",Getattr(yyvs[yyvsp + (-3)].p,"pattern"));
+		    appendChild(yyval.node,yyvs[yyvsp + (-1)].p);
+               }
 
   /* clear_directive: CLEAR tm_list SEMI  */
   private static void yyreduce_42()
-                                     { throw new NotImplementedException("parser.y:4100"); }
+                                     {
+		 yyval.node = new_node("clear");
+		 appendChild(yyval.node,yyvs[yyvsp + (-1)].p);
+               }
 
   /* constant_directive: CONSTANT identifier EQUAL definetype SEMI  */
   private static void yyreduce_43()
-                                                                { throw new NotImplementedException("parser.y:4114"); }
+                                                                {
+		 SwigType type = NewSwigType(yyvs[yyvsp + (-1)].dtype.type);
+		 if (Len(type) > 0) {
+		   yyval.node = new_node("constant");
+		   Setattr(yyval.node, "name", yyvs[yyvsp + (-3)].id);
+		   Setattr(yyval.node, "type", type);
+		   Setattr(yyval.node, "value", yyvs[yyvsp + (-1)].dtype.val);
+		   if (yyvs[yyvsp + (-1)].dtype.stringval != null) Setattr(yyval.node, "stringval", yyvs[yyvsp + (-1)].dtype.stringval);
+		   if (yyvs[yyvsp + (-1)].dtype.numval != null) Setattr(yyval.node, "numval", yyvs[yyvsp + (-1)].dtype.numval);
+		   Setattr(yyval.node, "storage", "%constant");
+		   SetFlag(yyval.node, "feature:immutable");
+		   add_symbols(yyval.node);
+		   Delete(type);
+		 } else {
+		   Swig_warning(WARN_PARSE_UNSUPPORTED_VALUE, cparse_file, cparse_line, "Unsupported constant value (ignored)\n");
+		   yyval.node = null;
+		 }
+	       }
 
   /* constant_directive: CONSTANT type declarator def_args SEMI  */
   private static void yyreduce_44()
-                                                        { throw new NotImplementedException("parser.y:4132"); }
+                                                        {
+                 check_parameter_only_array(ref yyvs[yyvsp + (-2)].decl);
+		 SwigType_push(yyvs[yyvsp + (-3)].type, yyvs[yyvsp + (-2)].decl.type);
+		 /* Sneaky callback function trick */
+		 if (SwigType_isfunction(yyvs[yyvsp + (-3)].type)) {
+		   SwigType_add_pointer(yyvs[yyvsp + (-3)].type);
+		 }
+		 yyval.node = new_node("constant");
+		 Setattr(yyval.node, "name", yyvs[yyvsp + (-2)].decl.id);
+		 Setattr(yyval.node, "type", yyvs[yyvsp + (-3)].type);
+		 Setattr(yyval.node, "value", yyvs[yyvsp + (-1)].dtype.val);
+		 if (yyvs[yyvsp + (-1)].dtype.stringval != null) Setattr(yyval.node, "stringval", yyvs[yyvsp + (-1)].dtype.stringval);
+		 if (yyvs[yyvsp + (-1)].dtype.numval != null) Setattr(yyval.node, "numval", yyvs[yyvsp + (-1)].dtype.numval);
+		 Setattr(yyval.node, "storage", "%constant");
+		 SetFlag(yyval.node, "feature:immutable");
+		 add_symbols(yyval.node);
+               }
 
   /* constant_directive: CONSTANT type direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier def_args SEMI  */
   private static void yyreduce_45()
-                                                                                                       { throw new NotImplementedException("parser.y:4151"); }
+                                                                                                       {
+                 reject_explicit_object_parameter(yyvs[yyvsp + (-4)].pl);
+                 Swig_vla_unsize_parms(yyvs[yyvsp + (-4)].pl);
+                 SwigType_add_function(yyvs[yyvsp + (-7)].type, yyvs[yyvsp + (-4)].pl);
+		 SwigType_push(yyvs[yyvsp + (-7)].type, yyvs[yyvsp + (-2)].dtype.qualifier);
+		 SwigType_push(yyvs[yyvsp + (-7)].type, yyvs[yyvsp + (-6)].decl.type);
+		 /* Sneaky callback function trick */
+		 if (SwigType_isfunction(yyvs[yyvsp + (-7)].type)) {
+		   SwigType_add_pointer(yyvs[yyvsp + (-7)].type);
+		 }
+		 yyval.node = new_node("constant");
+		 Setattr(yyval.node, "name", yyvs[yyvsp + (-6)].decl.id);
+		 Setattr(yyval.node, "type", yyvs[yyvsp + (-7)].type);
+		 Setattr(yyval.node, "value", yyvs[yyvsp + (-1)].dtype.val);
+		 if (yyvs[yyvsp + (-1)].dtype.stringval != null) Setattr(yyval.node, "stringval", yyvs[yyvsp + (-1)].dtype.stringval);
+		 if (yyvs[yyvsp + (-1)].dtype.numval != null) Setattr(yyval.node, "numval", yyvs[yyvsp + (-1)].dtype.numval);
+		 Setattr(yyval.node, "storage", "%constant");
+		 SetFlag(yyval.node, "feature:immutable");
+		 add_symbols(yyval.node);
+	       }
 
   /* constant_directive: CONSTANT error SEMI  */
   private static void yyreduce_46()
-                                     { throw new NotImplementedException("parser.y:4171"); }
+                                     {
+		 Swig_warning(WARN_PARSE_BAD_VALUE,cparse_file,cparse_line,"Bad constant value (ignored).\n");
+		 yyval.node = null;
+	       }
 
   /* constant_directive: CONSTANT error END  */
   private static void yyreduce_47()
-                                    { throw new NotImplementedException("parser.y:4175"); }
+                                    {
+		 Swig_error(cparse_file,cparse_line,"Missing semicolon (';') after %%constant.\n");
+		 Exit(EXIT_FAILURE);
+	       }
 
   /* echo_directive: ECHO HBLOCK  */
   private static void yyreduce_48()
-                             { throw new NotImplementedException("parser.y:4186"); }
+                             {
+		 string temp;
+		 Replace(yyvs[yyvsp + (0)].str,"$file",cparse_file, DOH_REPLACE_ANY);
+		 temp = snprintf("%d", cparse_line);
+		 Replace(yyvs[yyvsp + (0)].str,"$line",temp,DOH_REPLACE_ANY);
+		 Printf(stderr,"%s\n", yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+                 yyval.node = null;
+	       }
 
   /* echo_directive: ECHO string  */
   private static void yyreduce_49()
-                             { throw new NotImplementedException("parser.y:4195"); }
+                             {
+		 string temp;
+		 String s = yyvs[yyvsp + (0)].str;
+		 Replace(s,"$file",cparse_file, DOH_REPLACE_ANY);
+		 temp = snprintf("%d", cparse_line);
+		 Replace(s,"$line",temp,DOH_REPLACE_ANY);
+		 Printf(stderr,"%s\n", s);
+		 Delete(s);
+                 yyval.node = null;
+               }
 
   /* stringtype: string LBRACE parm RBRACE  */
   private static void yyreduce_50()
-                                          { throw new NotImplementedException("parser.y:4208"); }
+                                          {
+                 yyval.node = NewHash();
+                 Setattr(yyval.node,"value",yyvs[yyvsp + (-3)].str);
+		 Setattr(yyval.node,"type",Getattr(yyvs[yyvsp + (-1)].p,"type"));
+               }
 
   /* fname: string  */
   private static void yyreduce_51()
-                       { throw new NotImplementedException("parser.y:4215"); }
+                       {
+                 yyval.node = NewHash();
+                 Setattr(yyval.node,"value",yyvs[yyvsp + (0)].str);
+              }
 
   /* fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK  */
   private static void yyreduce_53()
-                                                                     { throw new NotImplementedException("parser.y:4230"); }
+                                                                     {
+                   Hash p = yyvs[yyvsp + (-2)].node;
+		   yyval.node = new_node("fragment");
+		   Setattr(yyval.node,"value",Getattr(yyvs[yyvsp + (-4)].node,"value"));
+		   Setattr(yyval.node,"type",Getattr(yyvs[yyvsp + (-4)].node,"type"));
+		   Setattr(yyval.node,"section",Getattr(p,"name"));
+		   Setattr(yyval.node,"kwargs",nextSibling(p));
+		   Setattr(yyval.node,"code",yyvs[yyvsp + (0)].str);
+		   Delete(yyvs[yyvsp + (0)].str);
+                 }
 
   /* fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN LBRACE  */
   private static void yyreduce_54()
-                                                                    { throw new NotImplementedException("parser.y:4240"); }
+                                                                    {
+		   Hash p = yyvs[yyvsp + (-2)].node;
+		   String code;
+		   if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		   yyval.node = new_node("fragment");
+		   Setattr(yyval.node,"value",Getattr(yyvs[yyvsp + (-4)].node,"value"));
+		   Setattr(yyval.node,"type",Getattr(yyvs[yyvsp + (-4)].node,"type"));
+		   Setattr(yyval.node,"section",Getattr(p,"name"));
+		   Setattr(yyval.node,"kwargs",nextSibling(p));
+		   Delitem(scanner_ccode,0);
+		   Delitem(scanner_ccode,DOH_END);
+		   code = Copy(scanner_ccode);
+		   Setattr(yyval.node,"code",code);
+		   Delete(code);
+                 }
 
   /* fragment_directive: FRAGMENT LPAREN fname RPAREN SEMI  */
   private static void yyreduce_55()
-                                                     { throw new NotImplementedException("parser.y:4255"); }
+                                                     {
+		   yyval.node = new_node("fragment");
+		   Setattr(yyval.node,"value",Getattr(yyvs[yyvsp + (-2)].node,"value"));
+		   Setattr(yyval.node,"type",Getattr(yyvs[yyvsp + (-2)].node,"type"));
+		   Setattr(yyval.node,"emitonly","1");
+		 }
 
   /* @2: %empty  */
   private static void yyreduce_56()
-                                                             { yyval.loc = default; throw new NotImplementedException("parser.y:4268"); }
+                                                             {
+		     yyval.loc.filename = Copy(cparse_file);
+		     yyval.loc.line = cparse_line;
+		     scanner_set_location(yyvs[yyvsp + (-1)].str,1);
+                     if (yyvs[yyvsp + (-2)].node != null) {
+		       String maininput = Getattr(yyvs[yyvsp + (-2)].node, "maininput");
+		       if (maininput != null)
+		         scanner_set_main_input_file(NewString(maininput));
+		     }
+               }
 
   /* include_directive: includetype options string BEGINFILE @2 interface ENDOFFILE  */
   private static void yyreduce_57()
-                                                                                                                                                            { throw new NotImplementedException("parser.y:4277"); }
+                                          {
+                     String mname = null;
+                     yyval.node = yyvs[yyvsp + (-1)].node;
+		     scanner_set_location(yyvs[yyvsp + (-2)].loc.filename, yyvs[yyvsp + (-2)].loc.line + 1);
+		     Delete(yyvs[yyvsp + (-2)].loc.filename);
+		     switch (yyvs[yyvsp + (-6)].includetype) {
+		       case INCLUDE_INCLUDE:
+			 set_nodeType(yyval.node, "include");
+			 break;
+		       case INCLUDE_IMPORT:
+			 mname = yyvs[yyvsp + (-5)].node != null ? Getattr(yyvs[yyvsp + (-5)].node, "module") : null;
+			 set_nodeType(yyval.node, "import");
+			 if (import_mode != 0) --import_mode;
+			 break;
+		     }
+
+		     Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].str);
+		     /* Search for the module (if any) */
+		     {
+			 Node n = firstChild(yyval.node);
+			 while (n != null) {
+			     if (Strcmp(nodeType(n),"module") == 0) {
+			         if (mname != null) {
+				   Setattr(n,"name", mname);
+				   mname = null;
+				 }
+				 Setattr(yyval.node,"module",Getattr(n,"name"));
+				 break;
+			     }
+			     n = nextSibling(n);
+			 }
+			 if (mname != null) {
+			   /* There is no module node in the import
+			      node, ie, you imported a .h file
+			      directly.  We are forced then to create
+			      a new import node with a module node.
+			   */
+			   Node nint = new_node("import");
+			   Node mnode = new_node("module");
+			   Setattr(mnode,"name", mname);
+                           Setattr(mnode,"options",yyvs[yyvsp + (-5)].node);
+			   appendChild(nint,mnode);
+			   Delete(mnode);
+			   appendChild(nint,firstChild(yyval.node));
+			   yyval.node = nint;
+			   Setattr(yyval.node,"module",mname);
+			 }
+		     }
+		     Setattr(yyval.node,"options",yyvs[yyvsp + (-5)].node);
+               }
 
   /* includetype: INCLUDE  */
   private static void yyreduce_58()
-                         { throw new NotImplementedException("parser.y:4329"); }
+                         { yyval.includetype = INCLUDE_INCLUDE; }
 
   /* includetype: IMPORT  */
   private static void yyreduce_59()
-                         { throw new NotImplementedException("parser.y:4330"); }
+                         { yyval.includetype = INCLUDE_IMPORT; ++import_mode;}
 
   /* inline_directive: INLINE HBLOCK  */
   private static void yyreduce_60()
-                                 { throw new NotImplementedException("parser.y:4337"); }
+                                 {
+                 String cpps;
+		 if (Namespaceprefix != null) {
+		   Swig_error(cparse_file, cparse_start_line, "%%inline directive inside a namespace is disallowed.\n");
+		   yyval.node = null;
+		 } else {
+		   yyval.node = new_node("insert");
+		   Setattr(yyval.node,"code",yyvs[yyvsp + (0)].str);
+		   /* Need to run through the preprocessor */
+		   Seek(yyvs[yyvsp + (0)].str,0,SEEK_SET);
+		   Setline(yyvs[yyvsp + (0)].str,cparse_start_line);
+		   Setfile(yyvs[yyvsp + (0)].str,cparse_file);
+		   cpps = Preprocessor_parse(yyvs[yyvsp + (0)].str);
+		   scanner_start_inline(cpps, cparse_start_line);
+		   Delete(cpps);
+		 }
+		 Delete(yyvs[yyvsp + (0)].str);
+	       }
 
   /* inline_directive: INLINE LBRACE  */
   private static void yyreduce_61()
-                               { throw new NotImplementedException("parser.y:4355"); }
+                               {
+                 String cpps;
+		 int start_line = cparse_line;
+		 if (Namespaceprefix != null) {
+		   Swig_error(cparse_file, cparse_start_line, "%%inline directive inside a namespace is disallowed.\n");
+		 }
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 if (Namespaceprefix != null) {
+		   yyval.node = null;
+		 } else {
+		   String code;
+                   yyval.node = new_node("insert");
+		   Delitem(scanner_ccode,0);
+		   Delitem(scanner_ccode,DOH_END);
+		   code = Copy(scanner_ccode);
+		   Setattr(yyval.node,"code", code);
+		   Delete(code);
+		   cpps=Copy(scanner_ccode);
+		   scanner_start_inline(cpps, start_line);
+		   Delete(cpps);
+		 }
+               }
 
   /* insert_directive: HBLOCK  */
   private static void yyreduce_62()
-                          { throw new NotImplementedException("parser.y:4389"); }
+                          {
+                 yyval.node = new_node("insert");
+		 Setattr(yyval.node,"code",yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+	       }
 
   /* insert_directive: INSERT LPAREN idstring RPAREN string  */
   private static void yyreduce_63()
-                                                      { throw new NotImplementedException("parser.y:4394"); }
+                                                      {
+		 String code = NewStringEmpty();
+		 yyval.node = new_node("insert");
+		 Setattr(yyval.node,"section",yyvs[yyvsp + (-2)].id);
+		 Setattr(yyval.node,"code",code);
+		 if (Swig_insert_file(yyvs[yyvsp + (0)].str,code) < 0) {
+		   Swig_error(cparse_file, cparse_line, "Couldn't find '%s'.\n", yyvs[yyvsp + (0)].str);
+		   yyval.node = null;
+		 }
+               }
 
   /* insert_directive: INSERT LPAREN idstring RPAREN HBLOCK  */
   private static void yyreduce_64()
-                                                      { throw new NotImplementedException("parser.y:4404"); }
+                                                      {
+		 yyval.node = new_node("insert");
+		 Setattr(yyval.node,"section",yyvs[yyvsp + (-2)].id);
+		 Setattr(yyval.node,"code",yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* insert_directive: INSERT LPAREN idstring RPAREN LBRACE  */
   private static void yyreduce_65()
-                                                      { throw new NotImplementedException("parser.y:4410"); }
+                                                      {
+		 String code;
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 yyval.node = new_node("insert");
+		 Setattr(yyval.node,"section",yyvs[yyvsp + (-2)].id);
+		 Delitem(scanner_ccode,0);
+		 Delitem(scanner_ccode,DOH_END);
+		 code = Copy(scanner_ccode);
+		 Setattr(yyval.node,"code", code);
+		 Delete(code);
+	       }
 
   /* module_directive: MODULE options idstring  */
   private static void yyreduce_66()
-                                          { throw new NotImplementedException("parser.y:4428"); }
+                                          {
+                 yyval.node = new_node("module");
+		 if (yyvs[yyvsp + (-1)].node != null) {
+		   Setattr(yyval.node,"options",yyvs[yyvsp + (-1)].node);
+		   if (Getattr(yyvs[yyvsp + (-1)].node,"directors") != null) {
+		     Wrapper_director_mode_set(1);
+		     if (cparse_cplusplus == 0) {
+		       Swig_error(cparse_file, cparse_line, "Directors are not supported for C code and require the -c++ option\n");
+		     }
+		   }
+		   if (Getattr(yyvs[yyvsp + (-1)].node,"dirprot") != null) {
+		     Wrapper_director_protected_mode_set(1);
+		   }
+		   if (Getattr(yyvs[yyvsp + (-1)].node,"allprotected") != null) {
+		     Wrapper_all_protected_mode_set(1);
+		   }
+		   if (Getattr(yyvs[yyvsp + (-1)].node,"templatereduce") != null) {
+		     template_reduce = 1;
+		   }
+		   if (Getattr(yyvs[yyvsp + (-1)].node,"notemplatereduce") != null) {
+		     template_reduce = 0;
+		   }
+		 }
+		 if (ModuleName == null) ModuleName = NewString(yyvs[yyvsp + (0)].id);
+		 if (import_mode == 0) {
+		   /* first module included, we apply global
+		      ModuleName, which can be modify by -module */
+		   String mname = Copy(ModuleName);
+		   Setattr(yyval.node,"name",mname);
+		   Delete(mname);
+		 } else {
+		   /* import mode, we just pass the idstring */
+		   Setattr(yyval.node,"name",yyvs[yyvsp + (0)].id);
+		 }
+		 if (module_node == null) module_node = yyval.node;
+	       }
 
   /* native_directive: NATIVE LPAREN identifier RPAREN storage_class identifier SEMI  */
   private static void yyreduce_67()
-                                                                                                  { throw new NotImplementedException("parser.y:4471"); }
+                                                                                                  {
+                 yyval.node = new_node("native");
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].id);
+		 Setattr(yyval.node,"wrap:name",yyvs[yyvsp + (-1)].id);
+		 Delete(yyvs[yyvsp + (-2)].str);
+	         add_symbols(yyval.node);
+	       }
 
   /* native_directive: NATIVE LPAREN identifier RPAREN storage_class type declarator SEMI  */
   private static void yyreduce_68()
-                                                                                    { throw new NotImplementedException("parser.y:4478"); }
+                                                                                    {
+		 if (!SwigType_isfunction(yyvs[yyvsp + (-1)].decl.type)) {
+		   Swig_error(cparse_file,cparse_line,"%%native declaration '%s' is not a function.\n", yyvs[yyvsp + (-1)].decl.id);
+		   yyval.node = null;
+		 } else {
+		     Delete(SwigType_pop_function(yyvs[yyvsp + (-1)].decl.type));
+		     /* Need check for function here */
+		     SwigType_push(yyvs[yyvsp + (-2)].type,yyvs[yyvsp + (-1)].decl.type);
+		     yyval.node = new_node("native");
+	             Setattr(yyval.node,"name",yyvs[yyvsp + (-5)].id);
+		     Setattr(yyval.node,"wrap:name",yyvs[yyvsp + (-1)].decl.id);
+		     Setattr(yyval.node,"type",yyvs[yyvsp + (-2)].type);
+		     Setattr(yyval.node,"parms",yyvs[yyvsp + (-1)].decl.parms);
+		     Setattr(yyval.node,"decl",yyvs[yyvsp + (-1)].decl.type);
+		 }
+		 Delete(yyvs[yyvsp + (-3)].str);
+	         add_symbols(yyval.node);
+	       }
 
   /* pragma_directive: PRAGMA pragma_lang identifier EQUAL pragma_arg  */
   private static void yyreduce_69()
-                                                                  { throw new NotImplementedException("parser.y:4505"); }
+                                                                  {
+                 yyval.node = new_node("pragma");
+		 Setattr(yyval.node,"lang",yyvs[yyvsp + (-3)].id);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-2)].id);
+		 Setattr(yyval.node,"value",yyvs[yyvsp + (0)].str);
+	       }
 
   /* pragma_directive: PRAGMA pragma_lang identifier  */
   private static void yyreduce_70()
-                                              { throw new NotImplementedException("parser.y:4511"); }
+                                              {
+		yyval.node = new_node("pragma");
+		Setattr(yyval.node,"lang",yyvs[yyvsp + (-1)].id);
+		Setattr(yyval.node,"name",yyvs[yyvsp + (0)].id);
+	      }
 
   /* pragma_lang: LPAREN identifier RPAREN  */
   private static void yyreduce_73()
@@ -3852,47 +4299,170 @@ public static partial class parser_y {
 
   /* pragma_lang: %empty  */
   private static void yyreduce_74()
-                       { throw new NotImplementedException("parser.y:4523"); }
+                       { yyval.id = "swig"; }
 
   /* rename_directive: rename_namewarn declarator idstring SEMI  */
   private static void yyreduce_75()
-                                                            { throw new NotImplementedException("parser.y:4530"); }
+                                                            {
+                SwigType t = yyvs[yyvsp + (-2)].decl.type;
+		Hash kws = NewHash();
+		String fixname;
+		fixname = feature_identifier_fix(yyvs[yyvsp + (-2)].decl.id);
+		Setattr(kws,"name",yyvs[yyvsp + (-1)].id);
+		if (Len(t) == 0) t = null;
+		/* Special declarator check */
+		if (t != null) {
+		  if (SwigType_isfunction(t)) {
+		    SwigType decl = SwigType_pop_function(t);
+		    if (SwigType_ispointer(t)) {
+		      String nname = NewStringf("*%s",fixname);
+		      if (yyvs[yyvsp + (-3)].intvalue != 0) {
+			Swig_name_rename_add(Namespaceprefix, nname,decl,kws,yyvs[yyvsp + (-2)].decl.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,nname,decl,kws);
+		      }
+		      Delete(nname);
+		    } else {
+		      if (yyvs[yyvsp + (-3)].intvalue != 0) {
+			Swig_name_rename_add(Namespaceprefix,(fixname),decl,kws,yyvs[yyvsp + (-2)].decl.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,(fixname),decl,kws);
+		      }
+		    }
+		    Delete(decl);
+		  } else if (SwigType_ispointer(t)) {
+		    String nname = NewStringf("*%s",fixname);
+		    if (yyvs[yyvsp + (-3)].intvalue != 0) {
+		      Swig_name_rename_add(Namespaceprefix,(nname),null,kws,yyvs[yyvsp + (-2)].decl.parms);
+		    } else {
+		      Swig_name_namewarn_add(Namespaceprefix,(nname),null,kws);
+		    }
+		    Delete(nname);
+		  }
+		} else {
+		  if (yyvs[yyvsp + (-3)].intvalue != 0) {
+		    Swig_name_rename_add(Namespaceprefix,(fixname),null,kws,yyvs[yyvsp + (-2)].decl.parms);
+		  } else {
+		    Swig_name_namewarn_add(Namespaceprefix,(fixname),null,kws);
+		  }
+		}
+                yyval.node = null;
+		scanner_clear_rename();
+              }
 
   /* rename_directive: rename_namewarn LPAREN kwargs RPAREN declarator cpp_const SEMI  */
   private static void yyreduce_76()
-                                                                               { throw new NotImplementedException("parser.y:4576"); }
+                                                                               {
+		String fixname;
+		Hash kws = yyvs[yyvsp + (-4)].node;
+		SwigType t = yyvs[yyvsp + (-2)].decl.type;
+		fixname = feature_identifier_fix(yyvs[yyvsp + (-2)].decl.id);
+		if (Len(t) == 0) t = null;
+                directive_constraint_check(t, yyvs[yyvsp + (-1)].dtype.constraint_node);
+		/* Special declarator check */
+		if (t != null) {
+		  if (yyvs[yyvsp + (-1)].dtype.qualifier != null) SwigType_push(t,yyvs[yyvsp + (-1)].dtype.qualifier);
+		  if (SwigType_isfunction(t)) {
+                    SwigType decl = directive_decl(SwigType_pop_function(t), yyvs[yyvsp + (-1)].dtype.constraint_node);
+		    if (SwigType_ispointer(t)) {
+		      String nname = NewStringf("*%s",fixname);
+		      if (yyvs[yyvsp + (-6)].intvalue != 0) {
+			Swig_name_rename_add(Namespaceprefix, nname,decl,kws,yyvs[yyvsp + (-2)].decl.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,nname,decl,kws);
+		      }
+		      Delete(nname);
+		    } else {
+		      if (yyvs[yyvsp + (-6)].intvalue != 0) {
+			Swig_name_rename_add(Namespaceprefix,(fixname),decl,kws,yyvs[yyvsp + (-2)].decl.parms);
+		      } else {
+			Swig_name_namewarn_add(Namespaceprefix,(fixname),decl,kws);
+		      }
+		    }
+		    Delete(decl);
+		  } else if (SwigType_ispointer(t)) {
+		    String nname = NewStringf("*%s",fixname);
+		    if (yyvs[yyvsp + (-6)].intvalue != 0) {
+		      Swig_name_rename_add(Namespaceprefix,(nname),null,kws,yyvs[yyvsp + (-2)].decl.parms);
+		    } else {
+		      Swig_name_namewarn_add(Namespaceprefix,(nname),null,kws);
+		    }
+		    Delete(nname);
+		  }
+		} else {
+		  if (yyvs[yyvsp + (-6)].intvalue != 0) {
+		    Swig_name_rename_add(Namespaceprefix,(fixname),null,kws,yyvs[yyvsp + (-2)].decl.parms);
+		  } else {
+		    Swig_name_namewarn_add(Namespaceprefix,(fixname),null,kws);
+		  }
+		}
+                yyval.node = null;
+		scanner_clear_rename();
+              }
 
   /* rename_directive: rename_namewarn LPAREN kwargs RPAREN string SEMI  */
   private static void yyreduce_77()
-                                                                 { throw new NotImplementedException("parser.y:4623"); }
+                                                                 {
+		if (yyvs[yyvsp + (-5)].intvalue != 0) {
+		  Swig_name_rename_add(Namespaceprefix,yyvs[yyvsp + (-1)].str,null,yyvs[yyvsp + (-3)].node,null);
+		} else {
+		  Swig_name_namewarn_add(Namespaceprefix,yyvs[yyvsp + (-1)].str,null,yyvs[yyvsp + (-3)].node);
+		}
+		yyval.node = null;
+		scanner_clear_rename();
+              }
 
   /* rename_namewarn: RENAME  */
   private static void yyreduce_78()
-                         { throw new NotImplementedException("parser.y:4634"); }
+                         {
+		    yyval.intvalue = 1;
+                }
 
   /* rename_namewarn: NAMEWARN  */
   private static void yyreduce_79()
-                           { throw new NotImplementedException("parser.y:4637"); }
+                           {
+                    yyval.intvalue = 0;
+                }
 
   /* feature_directive: FEATURE LPAREN idstring featattr RPAREN declarator cpp_const stringbracesemi  */
   private static void yyreduce_80()
-                                                                                                 { throw new NotImplementedException("parser.y:4664"); }
+                                                                                                 {
+                    String val = yyvs[yyvsp + (0)].str != null ? NewString(yyvs[yyvsp + (0)].str) : NewString("1");
+                    new_feature(yyvs[yyvsp + (-5)].id, val, yyvs[yyvsp + (-4)].node, yyvs[yyvsp + (-2)].decl.id, yyvs[yyvsp + (-2)].decl.type, yyvs[yyvsp + (-2)].decl.parms, yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (-1)].dtype.constraint_node);
+                    yyval.node = null;
+                    scanner_clear_rename();
+                  }
 
   /* feature_directive: FEATURE LPAREN idstring COMMA stringnum featattr RPAREN declarator cpp_const SEMI  */
   private static void yyreduce_81()
-                                                                                                      { throw new NotImplementedException("parser.y:4670"); }
+                                                                                                      {
+                    String val = Len(yyvs[yyvsp + (-5)].str) != 0 ? yyvs[yyvsp + (-5)].str : null;
+                    new_feature(yyvs[yyvsp + (-7)].id, val, yyvs[yyvsp + (-4)].node, yyvs[yyvsp + (-2)].decl.id, yyvs[yyvsp + (-2)].decl.type, yyvs[yyvsp + (-2)].decl.parms, yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (-1)].dtype.constraint_node);
+                    yyval.node = null;
+                    scanner_clear_rename();
+                  }
 
   /* feature_directive: FEATURE LPAREN idstring featattr RPAREN stringbracesemi  */
   private static void yyreduce_82()
-                                                                            { throw new NotImplementedException("parser.y:4678"); }
+                                                                            {
+                    String val = yyvs[yyvsp + (0)].str != null ? NewString(yyvs[yyvsp + (0)].str) : NewString("1");
+                    new_feature(yyvs[yyvsp + (-3)].id, val, yyvs[yyvsp + (-2)].node, null, null, null, null, null);
+                    yyval.node = null;
+                    scanner_clear_rename();
+                  }
 
   /* feature_directive: FEATURE LPAREN idstring COMMA stringnum featattr RPAREN SEMI  */
   private static void yyreduce_83()
-                                                                                 { throw new NotImplementedException("parser.y:4684"); }
+                                                                                 {
+                    String val = Len(yyvs[yyvsp + (-3)].str) != 0 ? yyvs[yyvsp + (-3)].str : null;
+                    new_feature(yyvs[yyvsp + (-5)].id, val, yyvs[yyvsp + (-2)].node, null, null, null, null, null);
+                    yyval.node = null;
+                    scanner_clear_rename();
+                  }
 
   /* stringbracesemi: SEMI  */
   private static void yyreduce_85()
-                       { throw new NotImplementedException("parser.y:4693"); }
+                       { yyval.str = null; }
 
   /* stringbracesemi: PARMS LPAREN parms RPAREN SEMI  */
   private static void yyreduce_86()
@@ -3900,231 +4470,1242 @@ public static partial class parser_y {
 
   /* featattr: COMMA idstring EQUAL stringnum featattr  */
   private static void yyreduce_87()
-                                                              { throw new NotImplementedException("parser.y:4697"); }
+                                                              {
+		  yyval.node = NewHash();
+		  Setattr(yyval.node,"name",yyvs[yyvsp + (-3)].id);
+		  Setattr(yyval.node,"value",yyvs[yyvsp + (-1)].str);
+		  if (yyvs[yyvsp + (0)].node != null) set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		}
 
   /* featattr: %empty  */
   private static void yyreduce_88()
-                         { throw new NotImplementedException("parser.y:4703"); }
+                         {
+		  yyval.node = null;
+		}
 
   /* varargs_directive: VARARGS LPAREN varargs_parms RPAREN declarator cpp_const SEMI  */
   private static void yyreduce_89()
-                                                                                  { throw new NotImplementedException("parser.y:4710"); }
+                                                                                  {
+                 Parm val;
+		 String name;
+		 SwigType t;
+		 if (Namespaceprefix != null) name = NewStringf("%s::%s", Namespaceprefix, yyvs[yyvsp + (-2)].decl.id);
+		 else name = NewString(yyvs[yyvsp + (-2)].decl.id);
+		 val = yyvs[yyvsp + (-4)].pl;
+		 if (yyvs[yyvsp + (-2)].decl.parms != null) {
+		   Setmeta(val,"parms",yyvs[yyvsp + (-2)].decl.parms);
+		 }
+		 t = yyvs[yyvsp + (-2)].decl.type;
+		 if (Len(t) == 0) t = null;
+		 if (t != null) {
+		   if (yyvs[yyvsp + (-1)].dtype.qualifier != null) SwigType_push(t,yyvs[yyvsp + (-1)].dtype.qualifier);
+		   if (SwigType_isfunction(t)) {
+		     SwigType decl = SwigType_pop_function(t);
+		     if (SwigType_ispointer(t)) {
+		       String nname = NewStringf("*%s",name);
+		       Swig_feature_set(Swig_cparse_features(), nname, decl, "feature:varargs", val, null);
+		       Delete(nname);
+		     } else {
+		       Swig_feature_set(Swig_cparse_features(), name, decl, "feature:varargs", val, null);
+		     }
+		     Delete(decl);
+		   } else if (SwigType_ispointer(t)) {
+		     String nname = NewStringf("*%s",name);
+		     Swig_feature_set(Swig_cparse_features(),nname,null,"feature:varargs",val, null);
+		     Delete(nname);
+		   }
+		 } else {
+		   Swig_feature_set(Swig_cparse_features(),name,null,"feature:varargs",val, null);
+		 }
+		 Delete(name);
+		 yyval.node = null;
+              }
 
   /* varargs_parms: NUM_INT COMMA parm  */
   private static void yyreduce_91()
-                                     { throw new NotImplementedException("parser.y:4747"); }
+                                     {
+		  int i;
+		  int n;
+		  Parm p;
+		  n = atoi(Char(yyvs[yyvsp + (-2)].dtype.val));
+		  if (n <= 0) {
+		    Swig_error(cparse_file, cparse_line,"Argument count in %%varargs must be positive.\n");
+		    yyval.pl = null;
+		  } else {
+		    String name = Getattr(yyvs[yyvsp + (0)].p, "name");
+		    yyval.pl = Copy(yyvs[yyvsp + (0)].p);
+		    if (name != null)
+		      Setattr(yyval.pl, "name", NewStringf("%s%d", name, n));
+		    for (i = 1; i < n; i++) {
+		      p = Copy(yyvs[yyvsp + (0)].p);
+		      name = Getattr(p, "name");
+		      if (name != null)
+		        Setattr(p, "name", NewStringf("%s%d", name, n-i));
+		      set_nextSibling(p,yyval.pl);
+		      Delete(yyval.pl);
+		      yyval.pl = p;
+		    }
+		  }
+                }
 
   /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list stringbrace  */
   private static void yyreduce_92()
-                                                                            { throw new NotImplementedException("parser.y:4781"); }
+                                                                            {
+		   yyval.node = null;
+		   if (yyvs[yyvsp + (-3)].tmap.method != null) {
+		     String code = null;
+		     yyval.node = new_node("typemap");
+                     Setfile(yyval.node, yyvs[yyvsp + (-5)].loc.filename);
+                     Setline(yyval.node, yyvs[yyvsp + (-5)].loc.line);
+		     Setattr(yyval.node,"method",yyvs[yyvsp + (-3)].tmap.method);
+		     if (yyvs[yyvsp + (-3)].tmap.kwargs != null) {
+		       ParmList kw = yyvs[yyvsp + (-3)].tmap.kwargs;
+                       code = remove_block(kw, yyvs[yyvsp + (0)].str);
+		       Setattr(yyval.node,"kwargs", yyvs[yyvsp + (-3)].tmap.kwargs);
+		     }
+		     code = code != null ? code : NewString(yyvs[yyvsp + (0)].str);
+		     Setattr(yyval.node,"code", code);
+		     Delete(code);
+		     appendChild(yyval.node,yyvs[yyvsp + (-1)].p);
+		     Delete(yyvs[yyvsp + (-3)].tmap.kwargs);
+		     Delete(yyvs[yyvsp + (-3)].tmap.method);
+		   }
+	       }
 
   /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list SEMI  */
   private static void yyreduce_93()
-                                                                 { throw new NotImplementedException("parser.y:4802"); }
+                                                                 {
+		 yyval.node = null;
+		 if (yyvs[yyvsp + (-3)].tmap.method != null) {
+		   yyval.node = new_node("typemap");
+                   Setfile(yyval.node, yyvs[yyvsp + (-5)].loc.filename);
+                   Setline(yyval.node, yyvs[yyvsp + (-5)].loc.line);
+		   Setattr(yyval.node,"method",yyvs[yyvsp + (-3)].tmap.method);
+		   appendChild(yyval.node,yyvs[yyvsp + (-1)].p);
+		   Delete(yyvs[yyvsp + (-3)].tmap.method);
+		 }
+		 Delete(yyvs[yyvsp + (-3)].tmap.kwargs);
+	       }
 
   /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list EQUAL typemap_parm SEMI  */
   private static void yyreduce_94()
-                                                                                    { throw new NotImplementedException("parser.y:4814"); }
+                                                                                    {
+		   yyval.node = null;
+		   if (yyvs[yyvsp + (-5)].tmap.method != null) {
+		     yyval.node = new_node("typemapcopy");
+                     Setfile(yyval.node, yyvs[yyvsp + (-7)].loc.filename);
+                     Setline(yyval.node, yyvs[yyvsp + (-7)].loc.line);
+		     Setattr(yyval.node,"method",yyvs[yyvsp + (-5)].tmap.method);
+		     Setattr(yyval.node,"pattern", Getattr(yyvs[yyvsp + (-1)].p,"pattern"));
+		     appendChild(yyval.node,yyvs[yyvsp + (-3)].p);
+		     Delete(yyvs[yyvsp + (-5)].tmap.method);
+		   }
+		   Delete(yyvs[yyvsp + (-5)].tmap.kwargs);
+	       }
 
   /* typemap_type: kwargs  */
   private static void yyreduce_95()
-                        { throw new NotImplementedException("parser.y:4831"); }
+                        {
+		 String name = Getattr(yyvs[yyvsp + (0)].node, "name");
+		 Hash p = nextSibling(yyvs[yyvsp + (0)].node);
+		 yyval.tmap.method = name;
+		 yyval.tmap.kwargs = p;
+		 if (Getattr(yyvs[yyvsp + (0)].node, "value") != null) {
+		   Swig_error(cparse_file, cparse_line,
+			      "%%typemap method shouldn't have a value specified.\n");
+		 }
+		 while (p != null) {
+		   if (Getattr(p, "value") == null) {
+		     Swig_error(cparse_file, cparse_line,
+				"%%typemap attribute '%s' is missing its value.  If this is specifying the target language, that's no longer supported: use #ifdef SWIG<LANG> instead.\n",
+				Getattr(p, "name"));
+		     /* Set to empty value to avoid segfaults later. */
+		     Setattr(p, "value", "");
+		   }
+		   p = nextSibling(p);
+		 }
+                }
 
   /* tm_list: tm_list_builder  */
   private static void yyreduce_96()
-                                 { throw new NotImplementedException("parser.y:4853"); }
+                                 {
+		 yyval.p = yyvs[yyvsp + (0)].pbuilder.parms;
+	       }
 
   /* tm_list_builder: typemap_parm  */
   private static void yyreduce_97()
-                              { throw new NotImplementedException("parser.y:4858"); }
+                              {
+                 yyval.pbuilder.parms = yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+	       }
 
   /* tm_list_builder: tm_list_builder COMMA typemap_parm  */
   private static void yyreduce_98()
-                                                        { throw new NotImplementedException("parser.y:4861"); }
+                                                        {
+		 // Build a linked list in the order specified, but avoiding
+		 // a right recursion rule because "Right recursion uses up
+		 // space on the Bison stack in proportion to the number of
+		 // elements in the sequence".
+		 set_nextSibling(yyvs[yyvsp + (-2)].pbuilder.last, yyvs[yyvsp + (0)].p);
+		 yyval.pbuilder.parms = yyvs[yyvsp + (-2)].pbuilder.parms;
+		 yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+	       }
 
   /* typemap_parm: type plain_declarator  */
   private static void yyreduce_99()
-                                       { throw new NotImplementedException("parser.y:4872"); }
+                                       {
+                  Parm parm;
+                  declarator_remove_locals_function(ref yyvs[yyvsp + (0)].decl);
+		  SwigType_push(yyvs[yyvsp + (-1)].type,yyvs[yyvsp + (0)].decl.type);
+		  yyval.p = new_node("typemapitem");
+		  parm = NewParmWithoutFileLineInfo(yyvs[yyvsp + (-1)].type,yyvs[yyvsp + (0)].decl.id);
+                  /* Only a leading array keeps '*' as its size, as in 'char [*]' but not 'char (*)[*]' */
+                  Swig_vla_star_parms(parm);
+		  Setattr(yyval.p,"pattern",parm);
+		  Setattr(yyval.p,"parms", yyvs[yyvsp + (0)].decl.parms);
+		  Delete(parm);
+		  /*		  $$ = NewParmWithoutFileLineInfo($type,$plain_declarator.id);
+				  Setattr($$,"parms",$plain_declarator.parms); */
+                }
 
   /* typemap_parm: LPAREN parms RPAREN  */
   private static void yyreduce_100()
-                                     { throw new NotImplementedException("parser.y:4886"); }
+                                     {
+                  yyval.p = new_node("typemapitem");
+                  Swig_vla_star_parms(yyvs[yyvsp + (-1)].pl);
+		  Setattr(yyval.p,"pattern",yyvs[yyvsp + (-1)].pl);
+		  /*		  Setattr($$,"multitype",$parms); */
+               }
 
   /* typemap_parm: LPAREN parms RPAREN LPAREN parms RPAREN  */
   private static void yyreduce_101()
-                                                                      { throw new NotImplementedException("parser.y:4892"); }
+                                                                      {
+		 yyval.p = new_node("typemapitem");
+                 Swig_vla_star_parms(yyvs[yyvsp + (-4)].pl);
+		 Setattr(yyval.p,"pattern", yyvs[yyvsp + (-4)].pl);
+		 /*                 Setattr($$,"multitype",$in); */
+		 Setattr(yyval.p,"parms",yyvs[yyvsp + (-1)].pl);
+               }
 
   /* types_directive: TYPES LPAREN parms RPAREN stringbracesemi  */
   private static void yyreduce_102()
-                                                            { throw new NotImplementedException("parser.y:4906"); }
+                                                            {
+                   yyval.node = new_node("types");
+		   Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+                   if (yyvs[yyvsp + (0)].str != null)
+		     Setattr(yyval.node,"convcode",NewString(yyvs[yyvsp + (0)].str));
+               }
 
   /* template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN valparms GREATERTHAN SEMI  */
   private static void yyreduce_103()
-                                                                                                        { throw new NotImplementedException("parser.y:4918"); }
+                                                                                                        {
+                  Parm p;
+		  Node n = null;
+		  Node outer_class = currentOuterClass;
+		  Symtab tscope = null;
+		  String symname = yyvs[yyvsp + (-6)].id != null ? NewString(yyvs[yyvsp + (-6)].id) : null;
+		  int errored_flag = 0;
+		  String idcolonnt;
+
+		  yyval.node = null;
+
+		  tscope = Swig_symbol_current();          /* Get the current scope */
+
+		  /* If the class name is qualified, we need to create or lookup namespace entries */
+		  idcolonnt = resolve_create_node_scope(yyvs[yyvsp + (-4)].str, 0, out errored_flag);
+
+		  if (errored_flag == 0) {
+		    if (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0)
+		      outer_class = nscope_inner;
+
+		    /*
+		      We use the new namespace entry 'nscope' only to
+		      emit the template node. The template parameters are
+		      resolved in the current 'tscope'.
+
+		      This is closer to the C++ (typedef) behavior.
+		    */
+		    n = Swig_cparse_template_locate(idcolonnt, yyvs[yyvsp + (-2)].p, symname, tscope);
+		  }
+
+		  /* Patch the argument types to respect namespaces */
+		  p = yyvs[yyvsp + (-2)].p;
+		  while (p != null) {
+		    SwigType value = Getattr(p,"value");
+		    if (value == null) {
+		      SwigType ty = Getattr(p,"type");
+		      if (ty != null) {
+			SwigType rty = null;
+			int reduce = template_reduce;
+			if (reduce != 0 || !SwigType_ispointer(ty)) {
+			  rty = Swig_symbol_typedef_reduce(ty,tscope);
+			  if (reduce == 0) reduce = SwigType_ispointer(rty) ? 1 : 0;
+			}
+			ty = reduce != 0 ? Swig_symbol_type_qualify(rty,tscope) : Swig_symbol_type_qualify(ty,tscope);
+			Setattr(p,"type",ty);
+			Delete(ty);
+			Delete(rty);
+		      }
+		    } else {
+		      value = Swig_symbol_type_qualify(value,tscope);
+		      Setattr(p,"value",value);
+		      Delete(value);
+		    }
+
+		    p = nextSibling(p);
+		  }
+
+		  /* Look for the template */
+		  {
+                    Node nn = n;
+                    Node linklistend = null;
+                    Node linkliststart = null;
+                    while (nn != null) {
+                      Node templnode = null;
+                      if (GetFlag(nn, "instantiate")) {
+			Delattr(nn, "instantiate");
+			{
+			  int nnisclass = (Strcmp(Getattr(nn, "templatetype"), "class") == 0) ? 1 : 0; /* class template not a classforward nor function template */
+			  Parm tparms = Getattr(nn, "templateparms");
+			  int specialized = tparms == null ? 1 : 0; /* fully specialized (an explicit specialization) */
+			  String tname = Copy(idcolonnt);
+			  Node primary_template = Swig_symbol_clookup(tname, null);
+
+			  /* Expand the template */
+			  ParmList temparms = Swig_cparse_template_parms_expand(yyvs[yyvsp + (-2)].p, primary_template, nn);
+                          set_placeholder_template_argument_types(temparms, Getattr(nnisclass != 0 && primary_template != null ? primary_template : nn, "templateparms"));
+
+                          templnode = copy_node(nn);
+			  update_nested_classes(templnode); /* update classes nested within template */
+                          /* We need to set the node name based on name used to instantiate */
+                          Setattr(templnode,"name",tname);
+			  Delete(tname);
+                          if (specialized == 0) {
+                            Delattr(templnode,"sym:typename");
+                          } else {
+                            Setattr(templnode,"sym:typename","1");
+                          }
+			  /* for now, nested %template is allowed only in the same scope as the template declaration */
+                          if (symname != null && !(nnisclass != 0 && ((outer_class != null && (outer_class != Getattr(nn, "nested:outer")))
+			    ||(extendmode != 0 && current_class != null && (current_class != Getattr(nn, "nested:outer")))))) {
+			    /*
+			       Comment this out for 1.3.28. We need to
+			       re-enable it later but first we need to
+			       move %ignore from using %rename to use
+			       %feature(ignore).
+
+			       String *symname = Swig_name_make(templnode, 0, symname, 0, 0);
+			    */
+                            Swig_cparse_template_expand(templnode, symname, temparms, tscope);
+                            Setattr(templnode, "sym:name", symname);
+                          } else {
+                                                        String nname = NewStringf("__dummy_%d__", yyparse_cnt++);
+                            Swig_cparse_template_expand(templnode,nname,temparms,tscope);
+                            Setattr(templnode,"sym:name",nname);
+                            SetFlag(templnode,"hidden");
+			    Delete(nname);
+                            Setattr(templnode,"feature:onlychildren", "typemap,typemapitem,typemapcopy,typedef,types,fragment,apply");
+			    if (symname != null) {
+			      Swig_warning(WARN_PARSE_NESTED_TEMPLATE, cparse_file, cparse_line, "Named nested template instantiations not supported. Processing as if no name was given to %%template().\n");
+			    }
+                          }
+                          Delattr(templnode,"templatetype");
+                          Setattr(templnode,"template",nn);
+                          Setfile(templnode,cparse_file);
+                          Setline(templnode,cparse_line);
+                          Delete(temparms);
+			  if (outer_class != null && nnisclass != 0) {
+			    SetFlag(templnode, "nested");
+			    Setattr(templnode, "nested:outer", outer_class);
+			  }
+                          add_symbols_copy(templnode);
+
+			  if (Equal(nodeType(templnode), "classforward") && !(GetFlag(templnode, "feature:ignore") || GetFlag(templnode, "hidden"))) {
+			    var warnfilter = SWIG_WARN_NODE_BEGIN(templnode);
+			    /* A full template class definition is required in order to wrap a template class as a proxy class so this %template is ineffective. */
+			    if (GetFlag(templnode, "nested:forward"))
+			      Swig_warning(WARN_PARSE_TEMPLATE_NESTED, cparse_file, cparse_line, "Unsupported template nested class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), Getattr(templnode, "sym:name"));
+			    else
+			      Swig_warning(WARN_PARSE_TEMPLATE_FORWARD, cparse_file, cparse_line, "Template forward class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), Getattr(templnode, "sym:name"));
+			    SWIG_WARN_NODE_END(warnfilter);
+			  } else if (GetFlag(templnode, "nested:ignore") && !GetFlag(templnode, "hidden")) {
+			    /* A nested template class kept only as an ignored class (the target language does not
+			       support nested classes) cannot be instantiated as a wrappable proxy class. */
+			    var warnfilter = SWIG_WARN_NODE_BEGIN(templnode);
+			    Swig_warning(WARN_PARSE_TEMPLATE_NESTED, cparse_file, cparse_line, "Unsupported template nested class '%s' cannot be used to instantiate a full template class with name '%s'.\n", Swig_name_decl(templnode), symname);
+			    SWIG_WARN_NODE_END(warnfilter);
+			  }
+
+                          if (Strcmp(nodeType(templnode),"class") == 0) {
+
+                            /* Identify pure abstract methods */
+                            Setattr(templnode,"abstracts", pure_abstracts(firstChild(templnode)));
+
+                            /* Set up inheritance in symbol table */
+                            {
+                              Symtab  csyms;
+                              List baselist = Getattr(templnode,"baselist");
+                              csyms = Swig_symbol_current();
+                              Swig_symbol_setscope(Getattr(templnode,"symtab"));
+                              if (baselist != null) {
+                                List bases = Swig_make_inherit_list(Getattr(templnode,"name"),baselist, Namespaceprefix);
+                                if (bases != null) {
+                                  Iterator s;
+                                  for (s = First(bases); s.item != null; s = Next(s)) {
+                                    Symtab st = Getattr(s.item,"symtab");
+                                    if (st != null) {
+				      Setfile(st,Getfile(s.item));
+				      Setline(st,Getline(s.item));
+                                      Swig_symbol_inherit(st);
+                                    }
+                                  }
+				  Delete(bases);
+                                }
+                              }
+                              Swig_symbol_setscope(csyms);
+                            }
+
+                            /* Merge in %extend methods for this class.
+			       This only merges methods within %extend for a template specialized class such as
+			         template<typename T> class K {}; %extend K<int> { ... }
+			       The copy_node() call above has already added in the generic %extend methods such as
+			         template<typename T> class K {}; %extend K { ... } */
+
+			    /* !!! This may be broken.  We may have to add the
+			       %extend methods at the beginning of the class */
+                            {
+                              String stmp = null;
+                              String clsname;
+                              Node am;
+                              if (Namespaceprefix != null) {
+                                clsname = stmp = NewStringf("%s::%s", Namespaceprefix, Getattr(templnode,"name"));
+                              } else {
+                                clsname = Getattr(templnode,"name");
+                              }
+                              am = Getattr(Swig_extend_hash(),clsname);
+                              if (am != null) {
+                                Symtab st = Swig_symbol_current();
+                                Swig_symbol_setscope(Getattr(templnode,"symtab"));
+                                /*			    Printf(stdout,"%s: %s %p %p\n", Getattr(templnode,"name"), clsname, Swig_symbol_current(), Getattr(templnode,"symtab")); */
+                                Swig_extend_merge(templnode,am);
+                                Swig_symbol_setscope(st);
+				Swig_extend_append_previous(templnode,am);
+                                Delattr(Swig_extend_hash(),clsname);
+                              }
+			      if (stmp != null) Delete(stmp);
+                            }
+
+                            /* Add to classes hash */
+			    if (classes == null)
+			      classes = NewHash();
+
+			    if (Namespaceprefix != null) {
+			      String temp = NewStringf("%s::%s", Namespaceprefix, Getattr(templnode,"name"));
+			      Setattr(classes,temp,templnode);
+			      Delete(temp);
+			    } else {
+			      String qs = Swig_symbol_qualifiedscopename(templnode);
+			      Setattr(classes, qs,templnode);
+			      Delete(qs);
+			    }
+                          }
+                        }
+
+                        /* all the overloaded function templates are added into a linked list */
+                        if (linkliststart == null)
+                          linkliststart = templnode;
+                        if (nscope_inner != null) {
+                          /* non-global namespace */
+                          if (templnode != null) {
+                            appendChild(nscope_inner,templnode);
+			    Delete(templnode);
+                            if (nscope != null) yyval.node = nscope;
+                          }
+                        } else {
+                          /* global namespace */
+                          if (linklistend == null) {
+                            yyval.node = templnode;
+                          } else {
+                            set_nextSibling(linklistend,templnode);
+			    Delete(templnode);
+                          }
+                          linklistend = templnode;
+                        }
+                      }
+                      /* Repeat for overloaded function templates, a class template never has a sibling */
+                      nn = Getattr(nn, "csym:nextSibling");
+                    }
+                    update_defaultargs(linkliststart);
+                    update_abstracts(linkliststart);
+		  }
+	          Swig_symbol_setscope(tscope);
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  Delete(symname);
+                }
 
   /* warn_directive: WARN string  */
   private static void yyreduce_104()
-                             { throw new NotImplementedException("parser.y:5170"); }
+                             {
+		  Swig_warning(0,cparse_file, cparse_line,"%s\n", yyvs[yyvsp + (0)].str);
+		  yyval.node = null;
+               }
 
   /* c_declaration: c_decl  */
   private static void yyreduce_105()
-                         { throw new NotImplementedException("parser.y:5180"); }
+                         {
+                    yyval.node = yyvs[yyvsp + (0)].node;
+                    if (yyval.node != null) {
+   		      add_symbols(yyval.node);
+                      default_arguments(yyval.node);
+   	            }
+                }
 
   /* $@3: %empty  */
   private static void yyreduce_109()
-                                       { throw new NotImplementedException("parser.y:5193"); }
+                                       {
+		  if (Strcmp(yyvs[yyvsp + (-1)].str,"C") == 0) {
+		    cparse_externc = 1;
+		  }
+		}
 
   /* c_declaration: EXTERN string LBRACE $@3 interface RBRACE  */
   private static void yyreduce_110()
-                                                                                                                { throw new NotImplementedException("parser.y:5197"); }
+                                   {
+		  cparse_externc = 0;
+		  if (Strcmp(yyvs[yyvsp + (-4)].str,"C") == 0) {
+		    Node n = firstChild(yyvs[yyvsp + (-1)].node);
+		    yyval.node = new_node("extern");
+		    Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].str);
+		    appendChild(yyval.node,n);
+		    while (n != null) {
+		      String s = Getattr(n, "storage");
+		      if (s != null) {
+			if (Strstr(s, "thread_local") >= 0) {
+			  Insert(s,0,"externc ");
+			} else if (!Equal(s, "typedef")) {
+			  Setattr(n,"storage","externc");
+			}
+		      } else {
+			Setattr(n,"storage","externc");
+		      }
+		      n = nextSibling(n);
+		    }
+		  } else {
+		    if (!Equal(yyvs[yyvsp + (-4)].str,"C++")) {
+		      Swig_warning(WARN_PARSE_UNDEFINED_EXTERN,cparse_file, cparse_line,"Unrecognized extern type \"%s\".\n", yyvs[yyvsp + (-4)].str);
+		    }
+		    yyval.node = new_node("extern");
+		    Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].str);
+		    appendChild(yyval.node,firstChild(yyvs[yyvsp + (-1)].node));
+		  }
+                }
 
   /* c_declaration: cpp_lambda_decl  */
   private static void yyreduce_111()
-                                  { throw new NotImplementedException("parser.y:5226"); }
+                                  {
+		  yyval.node = yyvs[yyvsp + (0)].node;
+		  var warnfilter = SWIG_WARN_NODE_BEGIN(yyval.node);
+		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
+		  SWIG_WARN_NODE_END(warnfilter);
+		}
 
   /* c_declaration: USING idcolon EQUAL type plain_declarator SEMI  */
   private static void yyreduce_112()
-                                                                 { throw new NotImplementedException("parser.y:5232"); }
+                                                                 {
+		  /* Convert using statement to a typedef statement */
+		  yyval.node = new_node("cdecl");
+		  Setattr(yyval.node,"type",yyvs[yyvsp + (-2)].type);
+		  Setattr(yyval.node,"storage","typedef");
+		  Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].str);
+		  Setattr(yyval.node,"decl",yyvs[yyvsp + (-1)].decl.type);
+		  SetFlag(yyval.node,"typealias");
+		  add_symbols(yyval.node);
+		}
 
   /* c_declaration: USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI  */
   private static void yyreduce_113()
-                                                                                                            { throw new NotImplementedException("parser.y:5244"); }
+                                                                                                            {
+                  yyval.node = new_node("cdecl");
+                  Setattr(yyval.node, "type", yyvs[yyvsp + (-1)].type);
+                  Setattr(yyval.node, "storage", "typedef");
+                  Setattr(yyval.node, "name", yyvs[yyvsp + (-6)].str);
+                  Setattr(yyval.node, "decl", yyvs[yyvsp + (-3)].decl.type);
+                  SetFlag(yyval.node, "typealias");
+                  if (yyvs[yyvsp + (-4)].autotype.qualifier != null)
+                    Swig_error(cparse_file, cparse_line, "Alias %s with a trailing return type cannot have a qualifier on 'auto'.\n", yyvs[yyvsp + (-6)].str);
+                  add_symbols(yyval.node);
+                }
 
   /* c_declaration: TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL type plain_declarator SEMI  */
   private static void yyreduce_114()
-                                                                                                                                  { throw new NotImplementedException("parser.y:5255"); }
+                                                                                                                                  {
+		  /* Convert alias template to a "template" typedef statement */
+		  yyval.node = new_node("template");
+		  Setattr(yyval.node,"type",yyvs[yyvsp + (-2)].type);
+		  Setattr(yyval.node,"storage","typedef");
+		  Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].str);
+		  Setattr(yyval.node,"decl",yyvs[yyvsp + (-1)].decl.type);
+		  Setattr(yyval.node,"templateparms",yyvs[yyvsp + (-8)].tparms);
+		  Setattr(yyval.node,"templatetype","cdecl");
+		  SetFlag(yyval.node,"aliastemplate");
+		  if (yyvs[yyvsp + (-6)].node != null)
+		    Setattr(yyval.node, "constraint", yyvs[yyvsp + (-6)].node);
+		  add_symbols(yyval.node);
+		}
 
   /* c_declaration: TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL auto_type_holder abstract_declarator ARROW cpp_alternate_rettype SEMI  */
   private static void yyreduce_115()
-                                                                                                                                                                             { throw new NotImplementedException("parser.y:5270"); }
+                                                                                                                                                                             {
+                  yyval.node = new_node("template");
+                  Setattr(yyval.node, "type", yyvs[yyvsp + (-1)].type);
+                  Setattr(yyval.node, "storage", "typedef");
+                  Setattr(yyval.node, "name", yyvs[yyvsp + (-6)].str);
+                  Setattr(yyval.node, "decl", yyvs[yyvsp + (-3)].decl.type);
+                  Setattr(yyval.node, "templateparms", yyvs[yyvsp + (-10)].tparms);
+                  Setattr(yyval.node, "templatetype", "cdecl");
+                  SetFlag(yyval.node, "aliastemplate");
+                  if (yyvs[yyvsp + (-8)].node != null)
+                    Setattr(yyval.node, "constraint", yyvs[yyvsp + (-8)].node);
+                  if (yyvs[yyvsp + (-4)].autotype.qualifier != null)
+                    Swig_error(cparse_file, cparse_line, "Alias %s with a trailing return type cannot have a qualifier on 'auto'.\n", yyvs[yyvsp + (-6)].str);
+                  add_symbols(yyval.node);
+                }
 
   /* $@4: %empty  */
   private static void yyreduce_117()
-                                                              { throw new NotImplementedException("parser.y:5292"); }
+                                                              {
+              declarator_list_storage = yyvs[yyvsp + (-4)].str;
+            }
 
   /* c_decl: storage_class type declarator cpp_const initializer $@4 c_decl_tail  */
   private static void yyreduce_118()
-                                                                                                                                  { throw new NotImplementedException("parser.y:5294"); }
+                          {
+	      String decl;
+              check_parameter_only_array(ref yyvs[yyvsp + (-4)].decl);
+              yyval.node = new_node("cdecl");
+              decl = qualified_declarator_type(yyvs[yyvsp + (-4)].decl, ref yyvs[yyvsp + (-3)].dtype, yyvs[yyvsp + (-6)].str);
+              use_declarator_qualifiers(ref yyvs[yyvsp + (-3)].dtype, yyvs[yyvsp + (-4)].decl);
+	      Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (-3)].dtype.refqualifier);
+	      Setattr(yyval.node,"type",yyvs[yyvsp + (-5)].type);
+	      Setattr(yyval.node,"storage",yyvs[yyvsp + (-6)].str);
+	      Setattr(yyval.node,"name",yyvs[yyvsp + (-4)].decl.id);
+	      Setattr(yyval.node,"decl",decl);
+	      Setattr(yyval.node,"parms",yyvs[yyvsp + (-4)].decl.parms);
+	      Setattr(yyval.node,"value",yyvs[yyvsp + (-2)].dtype.val);
+              if (yyvs[yyvsp + (-4)].decl.explicit_object_type != null)
+                check_explicit_object_parameter(yyval.node, yyvs[yyvsp + (-6)].str, yyvs[yyvsp + (-3)].dtype.qualifier, yyvs[yyvsp + (-3)].dtype.refqualifier, yyvs[yyvsp + (-4)].decl.explicit_object_type);
+	      if (yyvs[yyvsp + (-2)].dtype.stringval != null) Setattr(yyval.node, "stringval", yyvs[yyvsp + (-2)].dtype.stringval);
+	      if (yyvs[yyvsp + (-2)].dtype.numval != null) Setattr(yyval.node, "numval", yyvs[yyvsp + (-2)].dtype.numval);
+	      Setattr(yyval.node,"throws",yyvs[yyvsp + (-3)].dtype.throws);
+	      Setattr(yyval.node,"throw",yyvs[yyvsp + (-3)].dtype.throwf);
+	      Setattr(yyval.node,"noexcept",yyvs[yyvsp + (-3)].dtype.nexcept);
+	      Setattr(yyval.node,"final",yyvs[yyvsp + (-3)].dtype.final);
+              if (yyvs[yyvsp + (-3)].dtype.constraint_node != null)
+                Setattr(yyval.node, "constraint", yyvs[yyvsp + (-3)].dtype.constraint_node);
+	      if (yyvs[yyvsp + (-2)].dtype.val != null && yyvs[yyvsp + (-2)].dtype.type != 0) {
+		/* store initializer type as it might be different to the declared type */
+		SwigType valuetype = NewSwigType(yyvs[yyvsp + (-2)].dtype.type);
+		if (Len(valuetype) > 0) {
+		  Setattr(yyval.node, "valuetype", valuetype);
+		} else {
+		  /* If we can't determine the initializer type use the declared type. */
+		  Setattr(yyval.node, "valuetype", yyvs[yyvsp + (-5)].type);
+		}
+		Delete(valuetype);
+	      }
+	      if (yyvs[yyvsp + (0)].node == null) {
+		if (Len(scanner_ccode) > 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr(yyval.node,"code",code);
+		  Delete(code);
+		}
+	      } else {
+		Node n = yyvs[yyvsp + (0)].node;
+		/* Inherit attributes */
+		while (n != null) {
+		  String type = Copy(yyvs[yyvsp + (-5)].type);
+		  Setattr(n,"type",type);
+		  Setattr(n,"storage",yyvs[yyvsp + (-6)].str);
+		  n = nextSibling(n);
+		  Delete(type);
+		}
+	      }
+	      if (yyvs[yyvsp + (-2)].dtype.bitfield != null) {
+		Setattr(yyval.node,"bitfield", yyvs[yyvsp + (-2)].dtype.bitfield);
+	      }
+
+	      if (yyvs[yyvsp + (-4)].decl.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix(yyvs[yyvsp + (-4)].decl.id);
+		if (p != null) {
+		  /* This is a special case. If the scope name of the declaration exactly
+		     matches that of the declaration, then we will allow it. Otherwise, delete. */
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last(yyvs[yyvsp + (-4)].decl.id);
+		    Setattr(yyval.node, "name", lstr);
+		    Delete(lstr);
+		    set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		  } else {
+		    Delete(yyval.node);
+		    yyval.node = yyvs[yyvsp + (0)].node;
+		  }
+		  Delete(p);
+		} else if (Strncmp(yyvs[yyvsp + (-4)].decl.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete(yyval.node);
+		  yyval.node = yyvs[yyvsp + (0)].node;
+		} else {
+		  set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		}
+	      } else {
+		Swig_error(cparse_file, cparse_line, "Missing symbol name for global declaration\n");
+		yyval.node = null;
+	      }
+
+	      if (yyvs[yyvsp + (-3)].dtype.qualifier != null && yyvs[yyvsp + (-6)].str != null && Strstr(yyvs[yyvsp + (-6)].str, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl(yyval.node));
+              /* C++20 abbreviated function template: any parm typed 'auto' becomes an invented type template parameter. */
+              if (yyval.node != null) promote_abbreviated_template(yyval.node, null);
+              declarator_list_storage = null;
+	      Delete(yyvs[yyvsp + (-6)].str);
+           }
 
   /* c_decl: storage_class type declarator cpp_const EQUAL error SEMI  */
   private static void yyreduce_119()
-                                                                      { throw new NotImplementedException("parser.y:5385"); }
+                                                                      {
+	      String decl = qualified_declarator_type(yyvs[yyvsp + (-4)].decl, ref yyvs[yyvsp + (-3)].dtype, yyvs[yyvsp + (-6)].str);
+	      yyval.node = new_node("cdecl");
+              use_declarator_qualifiers(ref yyvs[yyvsp + (-3)].dtype, yyvs[yyvsp + (-4)].decl);
+	      Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (-3)].dtype.refqualifier);
+	      Setattr(yyval.node, "type", yyvs[yyvsp + (-5)].type);
+	      Setattr(yyval.node, "storage", yyvs[yyvsp + (-6)].str);
+	      Setattr(yyval.node, "name", yyvs[yyvsp + (-4)].decl.id);
+	      Setattr(yyval.node, "decl", decl);
+	      Setattr(yyval.node, "parms", yyvs[yyvsp + (-4)].decl.parms);
+
+	      /* Set dummy value to avoid adding in code for handling missing value in later stages */
+	      Setattr(yyval.node, "value", "*parse error*");
+	      SetFlag(yyval.node, "valueignored");
+
+	      Setattr(yyval.node, "throws", yyvs[yyvsp + (-3)].dtype.throws);
+	      Setattr(yyval.node, "throw", yyvs[yyvsp + (-3)].dtype.throwf);
+	      Setattr(yyval.node, "noexcept", yyvs[yyvsp + (-3)].dtype.nexcept);
+	      Setattr(yyval.node, "final", yyvs[yyvsp + (-3)].dtype.final);
+
+	      if (yyvs[yyvsp + (-4)].decl.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix(yyvs[yyvsp + (-4)].decl.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last(yyvs[yyvsp + (-4)].decl.id);
+		    Setattr(yyval.node, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete(yyval.node);
+		    yyval.node = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp(yyvs[yyvsp + (-4)].decl.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete(yyval.node);
+		  yyval.node = null;
+		}
+	      }
+
+	      if (yyvs[yyvsp + (-3)].dtype.qualifier != null && yyvs[yyvsp + (-6)].str != null && Strstr(yyvs[yyvsp + (-6)].str, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl(yyval.node));
+	      Delete(yyvs[yyvsp + (-6)].str);
+	   }
 
   /* $@5: %empty  */
   private static void yyreduce_120()
-                                                                       { throw new NotImplementedException("parser.y:5439"); }
+                                                                       {
+	      /* The function parameters are in scope in the trailing return type, so make them visible to any
+	       * decltype in it for as long as it is being reduced. */
+	      trailing_rettype_begin(yyvs[yyvsp + (-2)].decl.parms, yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-1)].dtype.qualifier);
+	     }
 
   /* $@6: %empty  */
   private static void yyreduce_121()
-                                                                                                                                                { throw new NotImplementedException("parser.y:5443"); }
+                                {
+	      trailing_rettype_end();
+	     }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const ARROW $@5 trailing_rettype $@6 requires_clause_opt virt_specifier_seq_opt initializer c_decl_tail  */
   private static void yyreduce_122()
-                                                                                                                                                                                                                                                                           { throw new NotImplementedException("parser.y:5445"); }
+                                                                                  {
+	      String placeholder_parm = trailing_rettype_state.placeholder_parm;
+	      yyval.node = new_node("cdecl");
+	      if (yyvs[yyvsp + (-8)].dtype.qualifier != null) SwigType_push(yyvs[yyvsp + (-9)].decl.type, yyvs[yyvsp + (-8)].dtype.qualifier);
+	      Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (-8)].dtype.refqualifier);
+	      Setattr(yyval.node,"type",yyvs[yyvsp + (-5)].type);
+	      if (trailing_rettype_state.unusable != null)
+		Setattr(yyval.node, "decltypeunusable", trailing_rettype_state.unusable);
+	      /* A trailing return type that is itself a placeholder, 'auto f() -> auto' or 'auto f() -> decltype(auto)',
+	       * still leaves the return type to be deduced from the body.  A placeholder from an abbreviated parameter
+	       * is not one of those - promote_abbreviated_template() fills it in below. */
+	      if (SwigType_isauto(yyvs[yyvsp + (-5)].type) && placeholder_parm == null)
+		SetFlag(yyval.node, "autodeducefrombody");
+	      if (placeholder_parm != null && !SwigType_isauto(yyvs[yyvsp + (-5)].type)) {
+		/* The placeholder is buried in a template argument, as in '-> std::vector<decltype(value)>', not the type's base, so cannot be replaced. */
+		Swig_warning(WARN_CPP11_DECLTYPE, cparse_file, cparse_line, "Unable to deduce decltype for '%s'.\n", placeholder_parm);
+	      }
+	      Setattr(yyval.node,"storage",yyvs[yyvsp + (-11)].str);
+	      Setattr(yyval.node,"name",yyvs[yyvsp + (-9)].decl.id);
+	      Setattr(yyval.node,"decl",yyvs[yyvsp + (-9)].decl.type);
+	      Setattr(yyval.node,"parms",yyvs[yyvsp + (-9)].decl.parms);
+	      /* A pure specifier, '= delete' or '= default', as for any other function declaration. */
+	      Setattr(yyval.node, "value", yyvs[yyvsp + (-1)].dtype.val);
+	      Setattr(yyval.node,"throws",yyvs[yyvsp + (-8)].dtype.throws);
+	      Setattr(yyval.node,"throw",yyvs[yyvsp + (-8)].dtype.throwf);
+	      Setattr(yyval.node,"noexcept",yyvs[yyvsp + (-8)].dtype.nexcept);
+	      /* virt_specifier_seq_opt matches after the requires-clause and cpp_const before the return type, so only one can be present. */
+	      Setattr(yyval.node, "final", yyvs[yyvsp + (-2)].str != null ? yyvs[yyvsp + (-2)].str : yyvs[yyvsp + (-8)].dtype.final);
+	      set_concept_constraint(yyval.node, yyvs[yyvsp + (-10)].autotype.conceptid);
+	      if (yyvs[yyvsp + (-3)].node != null) {
+		Node placeholder = Getattr(yyval.node, "constraint");
+		Node constraint = placeholder != null ? Constraint_combine("and", placeholder, yyvs[yyvsp + (-3)].node) : yyvs[yyvsp + (-3)].node;
+		Setattr(yyval.node, "constraint", constraint);
+	      }
+	      if (yyvs[yyvsp + (-10)].autotype.qualifier != null)
+		Swig_error(cparse_file, cparse_line, "Function %s with a trailing return type cannot have a qualifier on 'auto'.\n", Swig_name_decl(yyval.node));
+	      if (yyvs[yyvsp + (-9)].decl.explicit_object_type != null)
+		check_explicit_object_parameter(yyval.node, yyvs[yyvsp + (-11)].str, yyvs[yyvsp + (-8)].dtype.qualifier, yyvs[yyvsp + (-8)].dtype.refqualifier, yyvs[yyvsp + (-9)].decl.explicit_object_type);
+	      if (yyvs[yyvsp + (0)].node == null) {
+		if (Len(scanner_ccode) > 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr(yyval.node,"code",code);
+		  Delete(code);
+		}
+	      } else {
+		Node n = yyvs[yyvsp + (0)].node;
+		while (n != null) {
+		  SwigType type = Copy(yyvs[yyvsp + (-5)].type);
+		  Setattr(n,"type",type);
+		  Setattr(n,"storage",yyvs[yyvsp + (-11)].str);
+		  n = nextSibling(n);
+		  Delete(type);
+		}
+	      }
+
+	      if (yyvs[yyvsp + (-9)].decl.id != null) {
+		String p = Swig_scopename_prefix(yyvs[yyvsp + (-9)].decl.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last(yyvs[yyvsp + (-9)].decl.id);
+		    Setattr(yyval.node,"name",lstr);
+		    Delete(lstr);
+		    set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		  } else {
+		    Delete(yyval.node);
+		    yyval.node = yyvs[yyvsp + (0)].node;
+		  }
+		  Delete(p);
+		} else if (Strncmp(yyvs[yyvsp + (-9)].decl.id, "::", 2) == 0) {
+		  Delete(yyval.node);
+		  yyval.node = yyvs[yyvsp + (0)].node;
+		}
+	      } else {
+		set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+	      }
+
+	      if (yyvs[yyvsp + (-8)].dtype.qualifier != null && yyvs[yyvsp + (-11)].str != null && Strstr(yyvs[yyvsp + (-11)].str, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl(yyval.node));
+	      /* Promote any 'auto' / 'Concept auto' parm to an invented type template parameter, completing any return type placeholder. */
+	      if (yyval.node != null) promote_abbreviated_template(yyval.node, placeholder_parm);
+	      Delete(yyvs[yyvsp + (-11)].str);
+	   }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const LBRACE  */
   private static void yyreduce_123()
-                                                                        { throw new NotImplementedException("parser.y:5540"); }
+                                                                        {
+	      bool braced_initialiser = !SwigType_isfunction(yyvs[yyvsp + (-2)].decl.type);
+	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+
+	      yyval.node = new_node("cdecl");
+	      if (yyvs[yyvsp + (-1)].dtype.qualifier != null) SwigType_push(yyvs[yyvsp + (-2)].decl.type, yyvs[yyvsp + (-1)].dtype.qualifier);
+	      Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (-1)].dtype.refqualifier);
+	      if (braced_initialiser) {
+		String value = braced_initialiser_value(scanner_ccode);
+		Define dtype = expression_dtype_from_text(value, literal_type_code(value));
+		SwigType type;
+		if (yyvs[yyvsp + (-3)].autotype.isdecltypeauto == 0)
+		  collapse_forwarding_reference(yyvs[yyvsp + (-2)].decl.type, dtype);
+		/* A reference binds to the array a string literal is, whose length is not known from the undecoded
+		 * text here, so it is left undeduced rather than deduced as a reference to a pointer. */
+		if (SwigType_isanyreference(yyvs[yyvsp + (-2)].decl.type) && (dtype.type == T_STRING || dtype.type == T_WSTRING))
+		  type = null;
+		else
+		  type = auto_variable_type(dtype, yyvs[yyvsp + (-2)].decl.type, yyvs[yyvsp + (-3)].autotype.qualifier, yyvs[yyvsp + (-3)].autotype.isdecltypeauto);
+		if (type == null)
+		  type = auto_type_holder_type(yyvs[yyvsp + (-3)].autotype.qualifier, yyvs[yyvsp + (-3)].autotype.conceptid);
+		Setattr(yyval.node, "type", type);
+		Setattr(yyval.node, "valuetype", type);
+		if (Len(value) > 0)
+		  Setattr(yyval.node, "value", value);
+		set_concept_constraint(yyval.node, yyvs[yyvsp + (-3)].autotype.conceptid);
+		Delete(dtype.unparenthesised);
+		Delete(dtype.newtype);
+		Delete(value);
+		Delete(type);
+	      } else {
+		set_auto_type(yyval.node, yyvs[yyvsp + (-3)].autotype.qualifier, yyvs[yyvsp + (-3)].autotype.conceptid);
+	      }
+	      Setattr(yyval.node, "storage", yyvs[yyvsp + (-4)].str);
+	      Setattr(yyval.node, "name", yyvs[yyvsp + (-2)].decl.id);
+	      Setattr(yyval.node, "decl", yyvs[yyvsp + (-2)].decl.type);
+	      Setattr(yyval.node, "parms", yyvs[yyvsp + (-2)].decl.parms);
+	      Setattr(yyval.node, "throws", yyvs[yyvsp + (-1)].dtype.throws);
+	      Setattr(yyval.node, "throw", yyvs[yyvsp + (-1)].dtype.throwf);
+	      Setattr(yyval.node, "noexcept", yyvs[yyvsp + (-1)].dtype.nexcept);
+	      Setattr(yyval.node, "final", yyvs[yyvsp + (-1)].dtype.final);
+	      if (yyvs[yyvsp + (-2)].decl.explicit_object_type != null)
+		check_explicit_object_parameter(yyval.node, yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (-1)].dtype.refqualifier, yyvs[yyvsp + (-2)].decl.explicit_object_type);
+
+	      if (yyvs[yyvsp + (-2)].decl.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix(yyvs[yyvsp + (-2)].decl.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last(yyvs[yyvsp + (-2)].decl.id);
+		    Setattr(yyval.node, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete(yyval.node);
+		    yyval.node = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp(yyvs[yyvsp + (-2)].decl.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete(yyval.node);
+		  yyval.node = null;
+		}
+	      }
+
+	      if (yyvs[yyvsp + (-1)].dtype.qualifier != null && yyvs[yyvsp + (-4)].str != null && Strstr(yyvs[yyvsp + (-4)].str, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl(yyval.node));
+	      Delete(yyvs[yyvsp + (-4)].str);
+	   }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const SEMI  */
   private static void yyreduce_124()
-                                                                      { throw new NotImplementedException("parser.y:5613"); }
+                                                                      {
+	      yyval.node = new_node("cdecl");
+	      if (yyvs[yyvsp + (-1)].dtype.qualifier != null) SwigType_push(yyvs[yyvsp + (-2)].decl.type, yyvs[yyvsp + (-1)].dtype.qualifier);
+	      Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (-1)].dtype.refqualifier);
+              set_auto_type(yyval.node, yyvs[yyvsp + (-3)].autotype.qualifier, yyvs[yyvsp + (-3)].autotype.conceptid);
+	      Setattr(yyval.node, "storage", yyvs[yyvsp + (-4)].str);
+	      Setattr(yyval.node, "name", yyvs[yyvsp + (-2)].decl.id);
+	      Setattr(yyval.node, "decl", yyvs[yyvsp + (-2)].decl.type);
+	      Setattr(yyval.node, "parms", yyvs[yyvsp + (-2)].decl.parms);
+	      Setattr(yyval.node, "throws", yyvs[yyvsp + (-1)].dtype.throws);
+	      Setattr(yyval.node, "throw", yyvs[yyvsp + (-1)].dtype.throwf);
+	      Setattr(yyval.node, "noexcept", yyvs[yyvsp + (-1)].dtype.nexcept);
+	      Setattr(yyval.node, "final", yyvs[yyvsp + (-1)].dtype.final);
+	      if (yyvs[yyvsp + (-2)].decl.explicit_object_type != null)
+		check_explicit_object_parameter(yyval.node, yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (-1)].dtype.refqualifier, yyvs[yyvsp + (-2)].decl.explicit_object_type);
+
+	      if (yyvs[yyvsp + (-2)].decl.id != null) {
+		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
+		String p = Swig_scopename_prefix(yyvs[yyvsp + (-2)].decl.id);
+		if (p != null) {
+		  if ((Namespaceprefix != null && Strcmp(p, Namespaceprefix) == 0) ||
+		      (Classprefix != null && Strcmp(p, Classprefix) == 0)) {
+		    String lstr = Swig_scopename_last(yyvs[yyvsp + (-2)].decl.id);
+		    Setattr(yyval.node, "name", lstr);
+		    Delete(lstr);
+		  } else {
+		    Delete(yyval.node);
+		    yyval.node = null;
+		  }
+		  Delete(p);
+		} else if (Strncmp(yyvs[yyvsp + (-2)].decl.id, "::", 2) == 0) {
+		  /* global scope declaration/definition ignored */
+		  Delete(yyval.node);
+		  yyval.node = null;
+		}
+	      }
+
+	      if (yyvs[yyvsp + (-1)].dtype.qualifier != null && yyvs[yyvsp + (-4)].str != null && Strstr(yyvs[yyvsp + (-4)].str, "static") >= 0)
+		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl(yyval.node));
+	      Delete(yyvs[yyvsp + (-4)].str);
+	   }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const EQUAL auto_initializer auto_decl_tail  */
   private static void yyreduce_125()
-                                                                                                       { throw new NotImplementedException("parser.y:5661"); }
+                                                                                                       {
+	      yyval.node = new_node("cdecl");
+	      Setattr(yyval.node, "storage", yyvs[yyvsp + (-6)].str);
+              Setattr(yyval.node, "name", yyvs[yyvsp + (-4)].decl.id);
+              Setattr(yyval.node, "decl", yyvs[yyvsp + (-4)].decl.type);
+              Setattr(yyval.node, "value", yyvs[yyvsp + (-1)].dtype.val);
+              if (yyvs[yyvsp + (-1)].dtype.stringval != null)
+                Setattr(yyval.node, "stringval", yyvs[yyvsp + (-1)].dtype.stringval);
+              if (yyvs[yyvsp + (-1)].dtype.numval != null)
+                Setattr(yyval.node, "numval", yyvs[yyvsp + (-1)].dtype.numval);
+              Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (-3)].dtype.refqualifier);
+              Setattr(yyval.node, "throws", yyvs[yyvsp + (-3)].dtype.throws);
+              Setattr(yyval.node, "throw", yyvs[yyvsp + (-3)].dtype.throwf);
+              Setattr(yyval.node, "noexcept", yyvs[yyvsp + (-3)].dtype.nexcept);
+              Setattr(yyval.node, "final", yyvs[yyvsp + (-3)].dtype.final);
+              if (yyvs[yyvsp + (-3)].dtype.constraint_node != null)
+                Setattr(yyval.node, "constraint", yyvs[yyvsp + (-3)].dtype.constraint_node);
+              /* Each declarator of a declaration declaring more than one variable keeps its own decoration and its
+               * own initialiser, so the 'p' of 'auto x = 1, *p = &g;' is an 'int *', but they all share the one
+               * type deduced for the placeholder. */
+              if (yyvs[yyvsp + (0)].node != null) {
+                Node n;
+                for (n = yyvs[yyvsp + (0)].node; n != null; n = nextSibling(n))
+                  Setattr(n, "storage", yyvs[yyvsp + (-6)].str);
+                set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+              }
+              set_auto_variable_types(yyval.node, yyvs[yyvsp + (-1)].dtype, yyvs[yyvsp + (-5)].autotype.qualifier, yyvs[yyvsp + (-5)].autotype.conceptid, yyvs[yyvsp + (-5)].autotype.isdecltypeauto);
+              /* The cv-qualifier is added to the declarator only once the types have been deduced: a function
+               * declarator is what says this is a function rather than a variable, and the qualifier hides it. */
+              if (yyvs[yyvsp + (-3)].dtype.qualifier != null)
+                SwigType_push(yyvs[yyvsp + (-4)].decl.type, yyvs[yyvsp + (-3)].dtype.qualifier);
+	      Delete(yyvs[yyvsp + (-6)].str);
+	   }
 
   /* $@7: %empty  */
   private static void yyreduce_126()
-                                                                              { throw new NotImplementedException("parser.y:5697"); }
+                                                                              {
+              if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+             }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const EQUAL LBRACE $@7 braced_initialiser_end  */
   private static void yyreduce_127()
-                                                                                                                                                             { throw new NotImplementedException("parser.y:5699"); }
+                                      {
+              yyval.node = null;
+              Swig_warning(WARN_CPP11_AUTO, cparse_file, cparse_line,
+                  "Unable to deduce auto type for variable '%s' from a braced initialiser list (ignored).\n",
+                  yyvs[yyvsp + (-5)].decl.id);
+              Clear(scanner_ccode);
+              Delete(yyvs[yyvsp + (-7)].str);
+           }
 
   /* c_decl: storage_class auto_type_holder declarator cpp_const EQUAL error SEMI  */
   private static void yyreduce_128()
-                                                                                  { throw new NotImplementedException("parser.y:5708"); }
+                                                                                  {
+              SwigType type = auto_type_holder_type(yyvs[yyvsp + (-5)].autotype.qualifier, yyvs[yyvsp + (-5)].autotype.conceptid);
+	      yyval.node = new_node("cdecl");
+              if (yyvs[yyvsp + (-3)].dtype.qualifier != null)
+                SwigType_push(yyvs[yyvsp + (-4)].decl.type, yyvs[yyvsp + (-3)].dtype.qualifier);
+              set_concept_constraint(yyval.node, yyvs[yyvsp + (-5)].autotype.conceptid);
+	      Setattr(yyval.node, "type", type);
+	      Setattr(yyval.node, "storage", yyvs[yyvsp + (-6)].str);
+              Setattr(yyval.node, "name", yyvs[yyvsp + (-4)].decl.id);
+              Setattr(yyval.node, "decl", yyvs[yyvsp + (-4)].decl.type);
+              Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (-3)].dtype.refqualifier);
+	      Setattr(yyval.node, "valuetype", type);
+	      Delete(yyvs[yyvsp + (-6)].str);
+	      Delete(type);
+	   }
 
   /* c_decl: storage_class auto_type_holder structured_binding_ref LBRACKET structured_binding_names RBRACKET  */
   private static void yyreduce_129()
-                                                                                                              { throw new NotImplementedException("parser.y:5728"); }
+                                                                                                              {
+              yyval.node = null;
+              if (skip_balanced_to_semicolon() < 0) Exit(EXIT_FAILURE);
+              Swig_warning(WARN_CPP17_STRUCTURED_BINDING, cparse_file, cparse_line, "Structured binding '%s' is not supported (ignored).\n",
+                  yyvs[yyvsp + (-1)].str);
+              Delete(yyvs[yyvsp + (-5)].str);
+              Delete(yyvs[yyvsp + (-1)].str);
+           }
 
   /* structured_binding_names: ID  */
   private static void yyreduce_133()
-                              { throw new NotImplementedException("parser.y:5746"); }
+                              {
+              yyval.str = NewString(yyvs[yyvsp + (0)].id);
+           }
 
   /* structured_binding_names: structured_binding_names COMMA ID  */
   private static void yyreduce_134()
-                                                   { throw new NotImplementedException("parser.y:5749"); }
+                                                   {
+              yyval.str = yyvs[yyvsp + (-2)].str;
+              Printf(yyval.str, ", %s", yyvs[yyvsp + (0)].id);
+           }
 
   /* c_decl_list_tail: COMMA declarator cpp_const initializer c_decl_tail  */
   private static void yyreduce_135()
-                                                                          { throw new NotImplementedException("parser.y:5761"); }
+                                                                          {
+                 String decl;
+                 check_parameter_only_array(ref yyvs[yyvsp + (-3)].decl);
+		 yyval.node = new_node("cdecl");
+                 decl = qualified_declarator_type(yyvs[yyvsp + (-3)].decl, ref yyvs[yyvsp + (-2)].dtype, declarator_list_storage);
+                 use_declarator_qualifiers(ref yyvs[yyvsp + (-2)].dtype, yyvs[yyvsp + (-3)].decl);
+		 Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (-2)].dtype.refqualifier);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-3)].decl.id);
+                 Setattr(yyval.node,"decl",decl);
+		 Setattr(yyval.node,"parms",yyvs[yyvsp + (-3)].decl.parms);
+		 Setattr(yyval.node,"value",yyvs[yyvsp + (-1)].dtype.val);
+		 if (yyvs[yyvsp + (-1)].dtype.stringval != null) Setattr(yyval.node, "stringval", yyvs[yyvsp + (-1)].dtype.stringval);
+		 if (yyvs[yyvsp + (-1)].dtype.numval != null) Setattr(yyval.node, "numval", yyvs[yyvsp + (-1)].dtype.numval);
+                 {
+                   /* What the grammar evaluated for the initialiser, which its text in the parse tree does not give back, for
+                    * an 'auto' declaration of several variables to deduce from, see set_auto_variable_types(). */
+                   SetInt(yyval.node, "initialisertypecode", yyvs[yyvsp + (-1)].dtype.type);
+                   if (yyvs[yyvsp + (-1)].dtype.newtype != null)
+                     Setattr(yyval.node, "initialisernewtype", yyvs[yyvsp + (-1)].dtype.newtype);
+                   if (yyvs[yyvsp + (-1)].dtype.untyped != 0) // REVIEW: untyped assumed int.
+                     SetFlag(yyval.node, "initialiseruntyped");
+                   if (yyvs[yyvsp + (-1)].dtype.idexpr != null)
+                     Setattr(yyval.node, "initialiseridexpr", yyvs[yyvsp + (-1)].dtype.idexpr);
+                   if (yyvs[yyvsp + (-1)].dtype.unparenthesised != null)
+                     Setattr(yyval.node, "initialiserunparenthesised", yyvs[yyvsp + (-1)].dtype.unparenthesised);
+                   if (yyvs[yyvsp + (-1)].dtype.literal != 0)
+                     SetInt(yyval.node, "initialiserliteral", yyvs[yyvsp + (-1)].dtype.literal);
+                   if (yyvs[yyvsp + (-1)].dtype.literalprefix != 0)
+                     SetInt(yyval.node, "initialiserliteralprefix", yyvs[yyvsp + (-1)].dtype.literalprefix);
+                 }
+		 Setattr(yyval.node,"throws",yyvs[yyvsp + (-2)].dtype.throws);
+		 Setattr(yyval.node,"throw",yyvs[yyvsp + (-2)].dtype.throwf);
+		 Setattr(yyval.node,"noexcept",yyvs[yyvsp + (-2)].dtype.nexcept);
+		 Setattr(yyval.node,"final",yyvs[yyvsp + (-2)].dtype.final);
+		 if (yyvs[yyvsp + (-1)].dtype.bitfield != null) {
+		   Setattr(yyval.node,"bitfield", yyvs[yyvsp + (-1)].dtype.bitfield);
+		 }
+		 if (yyvs[yyvsp + (0)].node == null) {
+		   if (Len(scanner_ccode) > 0) {
+		     String code = Copy(scanner_ccode);
+		     Setattr(yyval.node,"code",code);
+		     Delete(code);
+		   }
+		 } else {
+		   set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		 }
+	       }
 
   /* c_decl_tail: SEMI  */
   private static void yyreduce_136()
-                      { throw new NotImplementedException("parser.y:5810"); }
+                      { 
+                   yyval.node = null;
+                   Clear(scanner_ccode); 
+               }
 
   /* c_decl_tail: LBRACE  */
   private static void yyreduce_138()
-                        { throw new NotImplementedException("parser.y:5815"); }
+                        { 
+                   if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                   yyval.node = null;
+               }
 
   /* c_decl_tail: error  */
   private static void yyreduce_139()
-                       { throw new NotImplementedException("parser.y:5819"); }
+                       {
+		   yyval.node = null;
+		   if (yychar == RPAREN) {
+		       Swig_error(cparse_file, cparse_line, "Unexpected closing parenthesis (')').\n");
+		   } else {
+		       Swig_error(cparse_file, cparse_line, "Syntax error - possibly a missing semicolon (';').\n");
+		   }
+		   Exit(EXIT_FAILURE);
+               }
 
   /* auto_decl_tail: SEMI  */
   private static void yyreduce_140()
-                      { throw new NotImplementedException("parser.y:5832"); }
+                      {
+                   yyval.node = null;
+                   Clear(scanner_ccode);
+               }
 
   /* braced_initialiser_end: COMMA  */
   private static void yyreduce_143()
-                       { throw new NotImplementedException("parser.y:5841"); }
+                       {
+                   if (skip_balanced_to_semicolon() < 0) Exit(EXIT_FAILURE);
+               }
 
   /* initializer: COLON expr  */
   private static void yyreduce_145()
-                           { throw new NotImplementedException("parser.y:5847"); }
+                           {
+		yyval.dtype = default_dtype;
+		yyval.dtype.bitfield = yyvs[yyvsp + (0)].dtype.val;
+	      }
 
   /* auto_type_holder: AUTO  */
   private static void yyreduce_146()
-                        { throw new NotImplementedException("parser.y:5858"); }
+                        {
+                   yyval.autotype.qualifier = null;
+                   yyval.autotype.conceptid = null;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: type_qualifier AUTO  */
   private static void yyreduce_147()
-                                       { throw new NotImplementedException("parser.y:5863"); }
+                                       {
+                   yyval.autotype.qualifier = yyvs[yyvsp + (-1)].str;
+                   yyval.autotype.conceptid = null;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: AUTO type_qualifier  */
   private static void yyreduce_148()
-                                       { throw new NotImplementedException("parser.y:5868"); }
+                                       {
+                   yyval.autotype.qualifier = yyvs[yyvsp + (0)].str;
+                   yyval.autotype.conceptid = null;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: idcolon AUTO  */
   private static void yyreduce_149()
-                                { throw new NotImplementedException("parser.y:5873"); }
+                                {
+                   yyval.autotype.qualifier = null;
+                   yyval.autotype.conceptid = yyvs[yyvsp + (-1)].str;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: type_qualifier idcolon AUTO  */
   private static void yyreduce_150()
-                                               { throw new NotImplementedException("parser.y:5878"); }
+                                               {
+                   yyval.autotype.qualifier = yyvs[yyvsp + (-2)].str;
+                   yyval.autotype.conceptid = yyvs[yyvsp + (-1)].str;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: idcolon AUTO type_qualifier  */
   private static void yyreduce_151()
-                                               { throw new NotImplementedException("parser.y:5883"); }
+                                               {
+                   yyval.autotype.qualifier = yyvs[yyvsp + (0)].str;
+                   yyval.autotype.conceptid = yyvs[yyvsp + (-2)].str;
+                   yyval.autotype.isdecltypeauto = 0;
+                 }
 
   /* auto_type_holder: decltype_prefix AUTO RPAREN  */
   private static void yyreduce_152()
-                                               { throw new NotImplementedException("parser.y:5888"); }
+                                               {
+                   Delete(yyvs[yyvsp + (-2)].group.text);
+                   yyval.autotype.qualifier = null;
+                   yyval.autotype.conceptid = null;
+                   yyval.autotype.isdecltypeauto = 1;
+                 }
 
   /* auto_type_holder: idcolon decltype_prefix AUTO RPAREN  */
   private static void yyreduce_153()
-                                                       { throw new NotImplementedException("parser.y:5894"); }
+                                                       {
+                   Delete(yyvs[yyvsp + (-2)].group.text);
+                   yyval.autotype.qualifier = null;
+                   yyval.autotype.conceptid = yyvs[yyvsp + (-3)].str;
+                   yyval.autotype.isdecltypeauto = 1;
+                 }
 
   /* cpp_alternate_rettype: type abstract_declarator_no_memberpointer  */
   private static void yyreduce_155()
-                                                                               { throw new NotImplementedException("parser.y:5910"); }
+                                                                               {
+                yyval.type = yyvs[yyvsp + (-1)].type;
+                SwigType_push(yyval.type, yyvs[yyvsp + (0)].decl.type);
+                Delete(yyvs[yyvsp + (0)].decl.type);
+              }
 
   /* explicit_instantiation_rettype: c_enum_key idcolon  */
   private static void yyreduce_159()
-                                   { throw new NotImplementedException("parser.y:5932"); }
+                                   {
+                yyval.type = yyvs[yyvsp + (0)].str;
+                Insert(yyval.type, 0, "enum ");
+              }
 
   /* explicit_instantiation_rettype: idcolon  */
   private static void yyreduce_160()
@@ -4132,415 +5713,1965 @@ public static partial class parser_y {
 
   /* explicit_instantiation_rettype: idcolon AND  */
   private static void yyreduce_161()
-                            { throw new NotImplementedException("parser.y:5937"); }
+                            {
+                yyval.type = yyvs[yyvsp + (-1)].str;
+                SwigType_add_reference(yyval.type);
+              }
 
   /* explicit_instantiation_rettype: idcolon LAND  */
   private static void yyreduce_162()
-                             { throw new NotImplementedException("parser.y:5941"); }
+                             {
+                yyval.type = yyvs[yyvsp + (-1)].str;
+                SwigType_add_rvalue_reference(yyval.type);
+              }
 
   /* explicit_instantiation_rettype: CONST_QUAL idcolon AND  */
   private static void yyreduce_163()
-                                       { throw new NotImplementedException("parser.y:5945"); }
+                                       {
+                yyval.type = yyvs[yyvsp + (-1)].str;
+                SwigType_add_qualifier(yyval.type, "const");
+                SwigType_add_reference(yyval.type);
+              }
 
   /* explicit_instantiation_rettype: CONST_QUAL idcolon LAND  */
   private static void yyreduce_164()
-                                        { throw new NotImplementedException("parser.y:5950"); }
+                                        {
+                yyval.type = yyvs[yyvsp + (-1)].str;
+                SwigType_add_qualifier(yyval.type, "const");
+                SwigType_add_rvalue_reference(yyval.type);
+              }
 
   /* cpp_lambda_decl: storage_class auto_type_holder declarator cpp_const EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const lambda_body lambda_tail  */
   private static void yyreduce_166()
-                                                                                                                                                                                         { throw new NotImplementedException("parser.y:5973"); }
+                                                                                                                                                                                         {
+		  yyval.node = new_node("lambda");
+                  Setattr(yyval.node,"name",yyvs[yyvsp + (-9)].decl.id);
+		  Delete(yyvs[yyvsp + (-11)].str);
+		  add_symbols(yyval.node);
+	        }
 
   /* cpp_lambda_decl: storage_class auto_type_holder declarator cpp_const EQUAL lambda_introducer lambda_template requires_clause_opt lambda_parms cpp_const ARROW trailing_rettype requires_clause_opt lambda_body lambda_tail  */
   private static void yyreduce_167()
-                                                                                                                                                                                                                                    { throw new NotImplementedException("parser.y:5979"); }
+                                                                                                                                                                                                                                    {
+		  yyval.node = new_node("lambda");
+                  Setattr(yyval.node,"name",yyvs[yyvsp + (-12)].decl.id);
+		  Delete(yyvs[yyvsp + (-14)].str);
+                  Delete(yyvs[yyvsp + (-3)].type);
+		  add_symbols(yyval.node);
+		}
 
   /* cpp_lambda_decl: storage_class auto_type_holder declarator cpp_const EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail  */
   private static void yyreduce_168()
-                                                                                                                                                                  { throw new NotImplementedException("parser.y:5986"); }
+                                                                                                                                                                  {
+		  yyval.node = new_node("lambda");
+                  Setattr(yyval.node,"name",yyvs[yyvsp + (-7)].decl.id);
+		  Delete(yyvs[yyvsp + (-9)].str);
+		  add_symbols(yyval.node);
+		}
 
   /* trailing_rettype: auto_type_holder  */
   private static void yyreduce_171()
-                                { throw new NotImplementedException("parser.y:6005"); }
+                                {
+               yyval.type = auto_type_holder_type(yyvs[yyvsp + (0)].autotype.qualifier, yyvs[yyvsp + (0)].autotype.conceptid);
+             }
 
   /* trailing_rettype: auto_type_holder abstract_declarator_no_memberpointer  */
   private static void yyreduce_172()
-                                                                                          { throw new NotImplementedException("parser.y:6008"); }
+                                                                                          {
+               yyval.type = auto_type_holder_type(yyvs[yyvsp + (-1)].autotype.qualifier, yyvs[yyvsp + (-1)].autotype.conceptid);
+               SwigType_push(yyval.type, yyvs[yyvsp + (0)].decl.type);
+               Delete(yyvs[yyvsp + (0)].decl.type);
+             }
 
   /* lambda_introducer: LBRACKET  */
   private static void yyreduce_173()
-                             { throw new NotImplementedException("parser.y:6015"); }
+                             {
+		  if (skip_balanced('[',']') < 0) Exit(EXIT_FAILURE);
+	        }
 
   /* lambda_template: LESSTHAN  */
   private static void yyreduce_174()
-                           { throw new NotImplementedException("parser.y:6020"); }
+                           {
+		  if (skip_balanced('<','>') < 0) Exit(EXIT_FAILURE);
+		}
 
   /* lambda_body: LBRACE  */
   private static void yyreduce_176()
-                     { throw new NotImplementedException("parser.y:6026"); }
+                     {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		}
 
   /* $@8: %empty  */
   private static void yyreduce_178()
-                         { throw new NotImplementedException("parser.y:6031"); }
+                         {
+		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+		}
 
   /* lambda_tail: LPAREN $@8 SEMI  */
   private static void yyreduce_179()
-                                                                                      { }
+                       {
+		}
 
   /* c_enum_key: ENUM  */
   private static void yyreduce_180()
-                  { throw new NotImplementedException("parser.y:6043"); }
+                  {
+		   yyval.id = "enum";
+	      }
 
   /* c_enum_key: ENUM CLASS  */
   private static void yyreduce_181()
-                           { throw new NotImplementedException("parser.y:6046"); }
+                           {
+		   yyval.id = "enum class";
+	      }
 
   /* c_enum_key: ENUM STRUCT  */
   private static void yyreduce_182()
-                            { throw new NotImplementedException("parser.y:6049"); }
+                            {
+		   yyval.id = "enum struct";
+	      }
 
   /* c_enum_inherit: COLON type_right  */
   private static void yyreduce_183()
-                                  { yyval.type = yyvs[yyvsp + (0)].type; }
+                                  {
+                   yyval.type = yyvs[yyvsp + (0)].type;
+              }
 
   /* c_enum_inherit: %empty  */
   private static void yyreduce_184()
-                       { throw new NotImplementedException("parser.y:6061"); }
+                       { yyval.type = null; }
 
   /* c_enum_forward_decl: storage_class c_enum_key ename c_enum_inherit SEMI  */
   private static void yyreduce_185()
-                                                                         { throw new NotImplementedException("parser.y:6068"); }
+                                                                         {
+		   SwigType ty = null;
+		   bool scopedenum = yyvs[yyvsp + (-2)].id != null && !Equal(yyvs[yyvsp + (-3)].id, "enum");
+		   yyval.node = new_node("enumforward");
+		   ty = NewStringf("enum %s", yyvs[yyvsp + (-2)].id);
+		   Setattr(yyval.node,"enumkey",yyvs[yyvsp + (-3)].id);
+		   if (scopedenum)
+		     SetFlag(yyval.node, "scopedenum");
+		   Setattr(yyval.node,"name",yyvs[yyvsp + (-2)].id);
+		   Setattr(yyval.node, "enumbase", yyvs[yyvsp + (-1)].type);
+		   Setattr(yyval.node,"type",ty);
+		   Setattr(yyval.node,"sym:weak", "1");
+		   Delete(yyvs[yyvsp + (-4)].str);
+		   add_symbols(yyval.node);
+	      }
 
   /* c_enum_decl: storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE SEMI  */
   private static void yyreduce_186()
-                                                                                         { throw new NotImplementedException("parser.y:6091"); }
+                                                                                         {
+		  SwigType ty = null;
+		  bool scopedenum = yyvs[yyvsp + (-5)].id != null && !Equal(yyvs[yyvsp + (-6)].id, "enum");
+		  yyval.node = new_enum_node(yyvs[yyvsp + (-4)].type);
+		  ty = NewStringf("enum %s", yyvs[yyvsp + (-5)].id);
+		  Setattr(yyval.node,"enumkey",yyvs[yyvsp + (-6)].id);
+		  if (scopedenum)
+		    SetFlag(yyval.node, "scopedenum");
+		  Setattr(yyval.node,"name",yyvs[yyvsp + (-5)].id);
+		  Setattr(yyval.node,"type",ty);
+		  appendChild(yyval.node,yyvs[yyvsp + (-2)].node);
+		  add_symbols(yyval.node);      /* Add to tag space */
+
+		  if (scopedenum) {
+		    Swig_symbol_newscope();
+		    Swig_symbol_setscopename(yyvs[yyvsp + (-5)].id);
+		    Delete(Namespaceprefix);
+		    Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  }
+
+		  add_symbols(yyvs[yyvsp + (-2)].node);      /* Add enum values to appropriate enum or enum class scope */
+
+		  if (scopedenum) {
+		    Setattr(yyval.node,"symtab", Swig_symbol_popscope());
+		    Delete(Namespaceprefix);
+		    Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  }
+		  Delete(yyvs[yyvsp + (-7)].str);
+               }
 
   /* c_enum_decl: storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE declarator cpp_const initializer c_decl_tail  */
   private static void yyreduce_187()
-                                                                                                                                   { throw new NotImplementedException("parser.y:6120"); }
+                                                                                                                                   {
+		 Node n;
+		 SwigType ty = null;
+		 String   unnamed = null;
+		 bool unnamedinstance = false;
+		 bool scopedenum = yyvs[yyvsp + (-8)].id != null && !Equal(yyvs[yyvsp + (-9)].id, "enum");
+
+                 check_parameter_only_array(ref yyvs[yyvsp + (-3)].decl);
+		 yyval.node = new_enum_node(yyvs[yyvsp + (-7)].type);
+		 Setattr(yyval.node,"enumkey",yyvs[yyvsp + (-9)].id);
+		 if (scopedenum)
+		   SetFlag(yyval.node, "scopedenum");
+		 if (yyvs[yyvsp + (-8)].id != null) {
+		   Setattr(yyval.node,"name",yyvs[yyvsp + (-8)].id);
+		   ty = NewStringf("enum %s", yyvs[yyvsp + (-8)].id);
+		 } else if (yyvs[yyvsp + (-3)].decl.id != null) {
+		   unnamed = make_unnamed();
+		   ty = NewStringf("enum %s", unnamed);
+		   Setattr(yyval.node,"unnamed",unnamed);
+                   /* name is not set for unnamed enum instances, e.g. enum { foo } Instance; */
+		   if (yyvs[yyvsp + (-10)].str != null && Cmp(yyvs[yyvsp + (-10)].str,"typedef") == 0) {
+		     Setattr(yyval.node,"name",yyvs[yyvsp + (-3)].decl.id);
+                   } else {
+                     unnamedinstance = true;
+                   }
+		   Setattr(yyval.node,"storage",yyvs[yyvsp + (-10)].str);
+		 }
+		 if (yyvs[yyvsp + (-3)].decl.id != null && Cmp(yyvs[yyvsp + (-10)].str,"typedef") == 0) {
+		   Setattr(yyval.node,"tdname",yyvs[yyvsp + (-3)].decl.id);
+                   Setattr(yyval.node,"allows_typedef","1");
+                 }
+		 appendChild(yyval.node,yyvs[yyvsp + (-5)].node);
+		 n = new_node("cdecl");
+		 Setattr(n,"type",ty);
+		 Setattr(n,"name",yyvs[yyvsp + (-3)].decl.id);
+		 Setattr(n,"storage",yyvs[yyvsp + (-10)].str);
+		 Setattr(n,"decl",yyvs[yyvsp + (-3)].decl.type);
+		 Setattr(n,"parms",yyvs[yyvsp + (-3)].decl.parms);
+		 Setattr(n,"unnamed",unnamed);
+
+                 if (unnamedinstance) {
+		   SwigType cty = NewString("enum ");
+		   Setattr(yyval.node,"type",cty);
+		   SetFlag(yyval.node,"unnamedinstance");
+		   SetFlag(n,"unnamedinstance");
+		   Delete(cty);
+                 }
+		 if (yyvs[yyvsp + (0)].node != null) {
+		   Node p = yyvs[yyvsp + (0)].node;
+		   set_nextSibling(n,p);
+		   while (p != null) {
+		     SwigType cty = Copy(ty);
+		     Setattr(p,"type",cty);
+		     Setattr(p,"unnamed",unnamed);
+		     Setattr(p,"storage",yyvs[yyvsp + (-10)].str);
+		     Delete(cty);
+		     p = nextSibling(p);
+		   }
+		 } else {
+		   if (Len(scanner_ccode) > 0) {
+		     String code = Copy(scanner_ccode);
+		     Setattr(n,"code",code);
+		     Delete(code);
+		   }
+		 }
+
+                 /* Ensure that typedef enum ABC {foo} XYZ; uses XYZ for sym:name, like structs.
+                  * Note that class_rename/yyrename are bit of a mess so used this simple approach to change the name. */
+                 if (yyvs[yyvsp + (-3)].decl.id != null && yyvs[yyvsp + (-8)].id != null && Cmp(yyvs[yyvsp + (-10)].str,"typedef") == 0) {
+		   String name = NewString(yyvs[yyvsp + (-3)].decl.id);
+                   Setattr(yyval.node, "parser:makename", name);
+		   Delete(name);
+                 }
+
+		 add_symbols(yyval.node);       /* Add enum to tag space */
+		 set_nextSibling(yyval.node,n);
+		 Delete(n);
+
+		 if (scopedenum) {
+		   Swig_symbol_newscope();
+		   Swig_symbol_setscopename(yyvs[yyvsp + (-8)].id);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 }
+
+		 add_symbols(yyvs[yyvsp + (-5)].node);      /* Add enum values to appropriate enum or enum class scope */
+
+		 if (scopedenum) {
+		   Setattr(yyval.node,"symtab", Swig_symbol_popscope());
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 }
+
+	         add_symbols(n);
+		 Delete(yyvs[yyvsp + (-10)].str);
+		 Delete(unnamed);
+	       }
 
   /* c_constructor_decl: storage_class type LPAREN parms RPAREN ctor_end  */
   private static void yyreduce_188()
-                                                                     { throw new NotImplementedException("parser.y:6219"); }
+                                                                     {
+                   /* This is a sick hack.  If the ctor_end has parameters,
+                      and the parms parameter only has 1 parameter, this
+                      could be a declaration of the form:
+
+                         type (id)(parms)
+
+			 Otherwise it's an error. */
+                    bool err = false;
+                    yyval.node = null;
+
+                    /* A constructor of a scoped type is one defined out of its class, unless parameters follow */
+                    if ((ParmList_len(yyvs[yyvsp + (-2)].pl) == 1) && (!Swig_scopename_check(yyvs[yyvsp + (-4)].type) || yyvs[yyvsp + (0)].decl.have_parms != 0)) { // REVIEW: have_parms assumed int.
+                      err = true;
+                      if (Getattr(yyvs[yyvsp + (-2)].pl, "name") == null) {
+                        yyval.node = new_parenthesised_name_decl(yyvs[yyvsp + (-5)].str, yyvs[yyvsp + (-4)].type, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].decl);
+                        err = false;
+                      }
+                    }
+		    Delete(yyvs[yyvsp + (-5)].str);
+		    if (err) {
+		      Swig_error(cparse_file,cparse_line,"Syntax error in input(2).\n");
+		      Exit(EXIT_FAILURE);
+		    }
+                }
 
   /* deduction_guide: storage_class type LPAREN parms RPAREN ARROW type requires_clause_opt SEMI  */
   private static void yyreduce_189()
-                                                                                             { throw new NotImplementedException("parser.y:6252"); }
+                                                                                             {
+                    yyval.node = null;
+                    Delete(yyvs[yyvsp + (-8)].str);
+                }
 
   /* @9: %empty  */
   private static void yyreduce_196()
-                                                                                            { yyval.node = default; throw new NotImplementedException("parser.y:6276"); }
+                                                                                            {
+                   String prefix;
+                   List bases = null;
+		   Node scope = null;
+		   int errored_flag = 0;
+		   String code;
+		   yyval.node = new_node("class");
+		   Setattr(yyval.node,"kind",yyvs[yyvsp + (-4)].type);
+		   if (yyvs[yyvsp + (-1)].bases != null) {
+		     Setattr(yyval.node,"baselist", Getattr(yyvs[yyvsp + (-1)].bases,"public"));
+		     Setattr(yyval.node,"protectedbaselist", Getattr(yyvs[yyvsp + (-1)].bases,"protected"));
+		     Setattr(yyval.node,"privatebaselist", Getattr(yyvs[yyvsp + (-1)].bases,"private"));
+		   }
+		   Setattr(yyval.node,"allows_typedef","1");
+
+		   /* Temporary unofficial symtab for use until add_symbols() adds "sym:symtab" */
+		   Setattr(yyval.node, "unofficial:symtab", Swig_symbol_current());
+		  
+		   /* If the class name is qualified.  We need to create or lookup namespace/scope entries */
+		   scope = resolve_create_node_scope(yyvs[yyvsp + (-3)].str, 1, out errored_flag);
+		   /* save nscope_inner to the class - it may be overwritten in nested classes*/
+		   Setattr(yyval.node, "nested:innerscope", nscope_inner);
+		   Setattr(yyval.node, "nested:nscope", nscope);
+		   Setfile(scope,cparse_file);
+		   Setline(scope,cparse_line);
+		   Setattr(yyval.node, "name", scope);
+
+		   if (currentOuterClass != null) {
+		     SetFlag(yyval.node, "nested");
+		     Setattr(yyval.node, "nested:outer", currentOuterClass);
+		     set_access_mode(yyval.node);
+		   }
+		   Swig_features_get(Swig_cparse_features(), Namespaceprefix, Getattr(yyval.node, "name"), null, yyval.node);
+		   /* save yyrename to the class attribute, to be used later in add_symbols()*/
+		   Setattr(yyval.node, "class_rename", make_name(yyval.node, scope, null));
+		   Setattr(yyval.node, "Classprefix", scope);
+		   Classprefix = NewString(scope);
+		   /* Deal with inheritance  */
+		   if (yyvs[yyvsp + (-1)].bases != null)
+		     bases = Swig_make_inherit_list(scope, Getattr(yyvs[yyvsp + (-1)].bases, "public"), Namespaceprefix);
+		   prefix = SwigType_istemplate_templateprefix(scope);
+		   if (prefix != null) {
+		     String fbase, tbase;
+		     if (Namespaceprefix != null) {
+		       fbase = NewStringf("%s::%s", Namespaceprefix, scope);
+		       tbase = NewStringf("%s::%s", Namespaceprefix, prefix);
+		     } else {
+		       fbase = Copy(scope);
+		       tbase = Copy(prefix);
+		     }
+		     Swig_name_inherit(tbase,fbase);
+		     Delete(fbase);
+		     Delete(tbase);
+		   }
+                   if (Strcmp(yyvs[yyvsp + (-4)].type, "class") == 0) {
+		     cplus_mode = CPLUS_PRIVATE;
+		   } else {
+		     cplus_mode = CPLUS_PUBLIC;
+		   }
+		   if (cparse_cplusplus == 0) {
+		     set_scope_to_global();
+		   }
+		   Swig_symbol_newscope();
+		   Swig_symbol_setscopename(scope);
+		   Swig_inherit_base_symbols(bases);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   cparse_start_line = cparse_line;
+
+		   /* If there are active template parameters, we need to make sure they are
+		      placed in the class symbol table so we can catch shadows */
+
+		   if (template_parameters != null) {
+		     Parm tp = template_parameters;
+		     while (tp != null) {
+		       String tpname = Copy(Getattr(tp,"name"));
+		       Node tn = new_node("templateparm");
+		       Setattr(tn,"name",tpname);
+		       Swig_symbol_cadd(tpname,tn);
+		       tp = nextSibling(tp);
+		       Delete(tpname);
+		     }
+		   }
+		   Delete(prefix);
+		   inclass = 1;
+		   currentOuterClass = yyval.node;
+		   if (cparse_cplusplusout != 0) {
+		     /* save the structure declaration to declare it in global scope for C++ to see */
+		     code = get_raw_text_balanced('{', '}');
+                     if (code == null) Exit(EXIT_FAILURE);
+		     Setattr(yyval.node, "code", code);
+		     Delete(code);
+		   }
+               }
 
   /* cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit LBRACE @9 cpp_members RBRACE cpp_opt_declarators  */
   private static void yyreduce_197()
-                                                                                                                                                                                                               { throw new NotImplementedException("parser.y:6369"); }
+                                                              {
+		   Node p;
+		   SwigType ty;
+		   Symtab cscope;
+		   Node am = null;
+		   String scpname = null;
+		   yyval.node = currentOuterClass;
+		   currentOuterClass = Getattr(yyval.node, "nested:outer");
+		   nscope_inner = Getattr(yyval.node, "nested:innerscope");
+		   nscope = Getattr(yyval.node, "nested:nscope");
+		   Delattr(yyval.node, "nested:innerscope");
+		   Delattr(yyval.node, "nested:nscope");
+		   if (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0) { /* actual parent class for this class */
+		     Node forward_declaration = Swig_symbol_clookup_no_inherit(Getattr(yyval.node,"name"), Getattr(nscope_inner, "symtab"));
+		     if (forward_declaration != null) {
+		       Setattr(yyval.node, "access", Getattr(forward_declaration, "access"));
+		     }
+		     Setattr(yyval.node, "nested:outer", nscope_inner);
+		     SetFlag(yyval.node, "nested");
+                   }
+		   if (currentOuterClass == null)
+		     inclass = 0;
+		   cscope = Getattr(yyval.node, "unofficial:symtab");
+		   Delattr(yyval.node, "unofficial:symtab");
+		   
+		   /* Check for pure-abstract class */
+		   Setattr(yyval.node,"abstracts", pure_abstracts(yyvs[yyvsp + (-2)].node));
+		   
+		   /* This bit of code merges in a previously defined %extend directive (if any) */
+		   {
+		     String clsname = Swig_symbol_qualifiedscopename(null);
+		     am = Getattr(Swig_extend_hash(), clsname);
+		     if (am != null) {
+		       Swig_extend_merge(yyval.node, am);
+		       Delattr(Swig_extend_hash(), clsname);
+		     }
+		     Delete(clsname);
+		   }
+		   if (classes == null) classes = NewHash();
+		   scpname = Swig_symbol_qualifiedscopename(null);
+		   Setattr(classes, scpname, yyval.node);
+
+		   appendChild(yyval.node, yyvs[yyvsp + (-2)].node);
+		   
+		   if (am != null) 
+		     Swig_extend_append_previous(yyval.node, am);
+
+		   p = yyvs[yyvsp + (0)].node;
+		   if (p != null && nscope_inner == null) {
+		     if (cparse_cplusplus == 0 && currentOuterClass != null)
+		       appendChild(currentOuterClass, p);
+		     else
+		      appendSibling(yyval.node, p);
+		   }
+		   
+		   if (nscope_inner != null) {
+		     ty = NewString(scpname); /* if the class is declared out of scope, let the declarator use fully qualified type*/
+		   } else if (cparse_cplusplus != 0 && cparse_externc == 0) {
+		     ty = NewString(Getattr(yyvs[yyvsp + (-3)].node, "name"));
+		   } else {
+		     ty = NewStringf("%s %s", yyvs[yyvsp + (-8)].type, Getattr(yyvs[yyvsp + (-3)].node, "name"));
+		   }
+		   while (p != null) {
+		     Setattr(p, "storage", yyvs[yyvsp + (-9)].str);
+		     Setattr(p, "type" ,ty);
+		     if (cparse_cplusplus == 0 && currentOuterClass != null && Getattr(currentOuterClass, "name") == null) {
+		       SetFlag(p, "hasconsttype");
+		     }
+		     p = nextSibling(p);
+		   }
+		   if (yyvs[yyvsp + (0)].node != null && Cmp(yyvs[yyvsp + (-9)].str,"typedef") == 0)
+		     add_typedef_name(yyval.node, yyvs[yyvsp + (0)].node, Getattr(yyvs[yyvsp + (-3)].node, "name"), cscope, scpname);
+		   Delete(scpname);
+
+		   if (cplus_mode != CPLUS_PUBLIC) {
+		   /* we 'open' the class at the end, to allow %template
+		      to add new members */
+		     Node pa = new_node("access");
+		     Setattr(pa, "kind", "public");
+		     cplus_mode = CPLUS_PUBLIC;
+		     appendChild(yyval.node, pa);
+		     Delete(pa);
+		   }
+		   if (currentOuterClass != null)
+		     restore_access_mode(yyval.node);
+		   Setattr(yyval.node, "symtab", Swig_symbol_popscope());
+		   Classprefix = Getattr(yyval.node, "Classprefix");
+		   Delattr(yyval.node, "Classprefix");
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   if (cplus_mode == CPLUS_PRIVATE) {
+		     yyval.node = null; /* skip private nested classes */
+		   } else if (cparse_cplusplus != 0 && currentOuterClass != null && ignore_nested_classes != 0 && !GetFlag(yyval.node, "feature:flatnested")) {
+		     /* Nested classes are not supported by this target language. Keep the fully parsed
+		        class node but mark it to be ignored, rather than discarding it and substituting a
+		        forward class declaration. This leaves the real class (with its symbol table and
+		        members) available for name resolution while suppressing its wrapping. */
+		     yyrename = Copy(Getattr(yyval.node, "class_rename"));
+		     add_symbols(yyval.node);
+		     add_symbols(yyvs[yyvsp + (0)].node);
+		     Delattr(yyval.node, "class_rename");
+		     /* add_symbols() above applies any %ignore the user requested. */
+		     {
+		       bool user_ignored = GetFlag(yyval.node, "feature:ignore");
+		       /* Warn only if not already being ignored and this is the outermost unsupported nesting level. */
+		       if (!user_ignored && (currentOuterClass == null || !GetFlag(currentOuterClass, "nested"))) {
+		         SWIG_WARN_NODE_BEGIN(yyval.node);
+		         Swig_warning(WARN_PARSE_NAMED_NESTED_CLASS, cparse_file, cparse_line, "Nested %s not currently supported (%s ignored)\n", yyvs[yyvsp + (-8)].type, SwigType_namestr(Getattr(yyvs[yyvsp + (-3)].node, "name")));
+		         SWIG_WARN_NODE_END(yyval.node);
+		       }
+		       SetFlag(yyval.node, "feature:ignore");
+		       /* Mark as auto-ignored (not via the user's %ignore) so that a %template attempt on a
+		          nested template class can still be reported as unusable (Warning 331). */
+		       if (!user_ignored)
+		         SetFlag(yyval.node, "nested:ignore");
+		       /* Apply the same flags to all members so a member (eg a nested enum) used in a wrapped
+		          signature is ignored consistently, as it was when this class was a forward declaration. */
+		       mark_nested_ignore(yyval.node, !user_ignored ? 1 : 0);
+		     }
+		   } else if (nscope_inner != null) {
+		     /* this is tricky */
+		     /* we add the declaration in the original namespace */
+		     if (Strcmp(nodeType(nscope_inner), "class") == 0 && cparse_cplusplus != 0 && ignore_nested_classes != 0 && !GetFlag(yyval.node, "feature:flatnested"))
+		       yyval.node = nested_forward_declaration(yyvs[yyvsp + (-9)].str, yyvs[yyvsp + (-8)].type, Getattr(yyvs[yyvsp + (-3)].node, "name"), Copy(Getattr(yyvs[yyvsp + (-3)].node, "name")), yyvs[yyvsp + (0)].node);
+		     appendChild(nscope_inner, yyval.node);
+		     Swig_symbol_setscope(Getattr(nscope_inner, "symtab"));
+		     Delete(Namespaceprefix);
+		     Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		     yyrename = Copy(Getattr(yyval.node, "class_rename"));
+		     add_symbols(yyval.node);
+		     Delattr(yyval.node, "class_rename");
+		     /* but the variable definition in the current scope */
+		     Swig_symbol_setscope(cscope);
+		     Delete(Namespaceprefix);
+		     Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		     add_symbols(yyvs[yyvsp + (0)].node);
+		     if (nscope != null) {
+		       yyval.node = nscope; /* here we return recreated namespace tower instead of the class itself */
+		       if (yyvs[yyvsp + (0)].node != null) {
+			 appendSibling(yyval.node, yyvs[yyvsp + (0)].node);
+		       }
+		     } else if (!SwigType_istemplate(ty) && template_parameters == null) { /* for template we need the class itself */
+		       yyval.node = yyvs[yyvsp + (0)].node;
+		     }
+		   } else {
+		     Delete(yyrename);
+		     yyrename = null;
+		     if (cparse_cplusplus == 0 && currentOuterClass != null) { /* nested C structs go into global scope*/
+		       Node outer = currentOuterClass;
+		       while (Getattr(outer, "nested:outer") != null)
+			 outer = Getattr(outer, "nested:outer");
+		       appendSibling(outer, yyval.node);
+		       Swig_symbol_setscope(cscope); /* declaration goes in the parent scope */
+		       add_symbols(yyvs[yyvsp + (0)].node);
+		       set_scope_to_global();
+		       Delete(Namespaceprefix);
+		       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		       yyrename = Copy(Getattr(yyval.node, "class_rename"));
+		       add_symbols(yyval.node);
+		       if (cparse_cplusplusout == 0)
+			 Delattr(yyval.node, "nested:outer");
+		       Delattr(yyval.node, "class_rename");
+		       yyval.node = null;
+		     } else {
+		       yyrename = Copy(Getattr(yyval.node, "class_rename"));
+		       add_symbols(yyval.node);
+		       add_symbols(yyvs[yyvsp + (0)].node);
+		       Delattr(yyval.node, "class_rename");
+		     }
+		   }
+		   Delete(ty);
+		   Swig_symbol_setscope(cscope);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   Classprefix = currentOuterClass != null ? Getattr(currentOuterClass, "Classprefix") : null;
+		   Delete(yyvs[yyvsp + (-9)].str);
+	       }
 
   /* @10: %empty  */
   private static void yyreduce_198()
-                                                          { yyval.node = default; throw new NotImplementedException("parser.y:6549"); }
+                                                          {
+	       String unnamed;
+	       String code;
+	       unnamed = make_unnamed();
+	       yyval.node = new_node("class");
+	       Setattr(yyval.node,"kind",yyvs[yyvsp + (-2)].type);
+	       if (yyvs[yyvsp + (-1)].bases != null) {
+		 Setattr(yyval.node,"baselist", Getattr(yyvs[yyvsp + (-1)].bases,"public"));
+		 Setattr(yyval.node,"protectedbaselist", Getattr(yyvs[yyvsp + (-1)].bases,"protected"));
+		 Setattr(yyval.node,"privatebaselist", Getattr(yyvs[yyvsp + (-1)].bases,"private"));
+	       }
+	       Setattr(yyval.node,"storage",yyvs[yyvsp + (-3)].str);
+	       Setattr(yyval.node,"unnamed",unnamed);
+	       Setattr(yyval.node,"allows_typedef","1");
+
+	       /* Temporary unofficial symtab for use until add_symbols() adds "sym:symtab" */
+	       Setattr(yyval.node, "unofficial:symtab", Swig_symbol_current());
+
+	       if (currentOuterClass != null) {
+		 SetFlag(yyval.node, "nested");
+		 Setattr(yyval.node, "nested:outer", currentOuterClass);
+		 set_access_mode(yyval.node);
+	       }
+	       Swig_features_get(Swig_cparse_features(), Namespaceprefix, null, null, yyval.node);
+	       /* save yyrename to the class attribute, to be used later in add_symbols()*/
+	       Setattr(yyval.node, "class_rename", make_name(yyval.node,null,null));
+	       if (Strcmp(yyvs[yyvsp + (-2)].type, "class") == 0) {
+		 cplus_mode = CPLUS_PRIVATE;
+	       } else {
+		 cplus_mode = CPLUS_PUBLIC;
+	       }
+	       Swig_symbol_newscope();
+	       cparse_start_line = cparse_line;
+	       currentOuterClass = yyval.node;
+	       inclass = 1;
+	       Classprefix = null;
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       /* save the structure declaration to make a typedef for it later*/
+	       code = get_raw_text_balanced('{', '}');
+               if (code == null) Exit(EXIT_FAILURE);
+	       Setattr(yyval.node, "code", code);
+	       Delete(code);
+	     }
 
   /* cpp_class_decl: storage_class cpptype inherit LBRACE @10 cpp_members RBRACE cpp_opt_declarators  */
   private static void yyreduce_199()
-                                                                                                                                                                             { throw new NotImplementedException("parser.y:6592"); }
+                                                            {
+	       String unnamed;
+               List bases = null;
+	       String name = null;
+	       Node n;
+	       Symtab cscope;
+	       Classprefix = null;
+	       _ = yyvs[yyvsp + (-3)].node;
+	       yyval.node = currentOuterClass;
+	       currentOuterClass = Getattr(yyval.node, "nested:outer");
+	       if (currentOuterClass == null)
+		 inclass = 0;
+	       else
+		 restore_access_mode(yyval.node);
+
+	       cscope = Getattr(yyval.node, "unofficial:symtab");
+	       Delattr(yyval.node, "unofficial:symtab");
+
+	       unnamed = Getattr(yyval.node,"unnamed");
+               /* Check for pure-abstract class */
+	       Setattr(yyval.node,"abstracts", pure_abstracts(yyvs[yyvsp + (-2)].node));
+	       n = yyvs[yyvsp + (0)].node;
+	       if (cparse_cplusplus != 0 && currentOuterClass != null && ignore_nested_classes != 0 && !GetFlag(yyval.node, "feature:flatnested")) {
+		 String nestedname = n != null ? Copy(Getattr(n, "name")) : null;
+		 yyval.node = nested_forward_declaration(yyvs[yyvsp + (-7)].str, yyvs[yyvsp + (-6)].type, null, nestedname, n);
+	       } else if (n != null) {
+	         appendSibling(yyval.node,n);
+		 /* If a proper typedef name was given, we'll use it to set the scope name */
+		 name = try_to_find_a_name_for_unnamed_structure(yyvs[yyvsp + (-7)].str, n);
+		 if (name != null) {
+		   String scpname = null;
+		   SwigType ty;
+		   Setattr(yyval.node,"tdname",name);
+		   Setattr(yyval.node,"name",name);
+		   Swig_symbol_setscopename(name);
+		   if (yyvs[yyvsp + (-5)].bases != null)
+		     bases = Swig_make_inherit_list(name,Getattr(yyvs[yyvsp + (-5)].bases,"public"),Namespaceprefix);
+		   Swig_inherit_base_symbols(bases);
+
+		     /* If a proper name was given, we use that as the typedef, not unnamed */
+		   Clear(unnamed);
+		   Append(unnamed, name);
+		   if (cparse_cplusplus != 0 && cparse_externc == 0) {
+		     ty = NewString(name);
+		   } else {
+		     ty = NewStringf("%s %s", yyvs[yyvsp + (-6)].type,name);
+		   }
+		   while (n != null) {
+		     Setattr(n,"storage",yyvs[yyvsp + (-7)].str);
+		     Setattr(n, "type", ty);
+		     if (cparse_cplusplus == 0 && currentOuterClass != null && Getattr(currentOuterClass, "name") == null) {
+		       SetFlag(n,"hasconsttype");
+		     }
+		     n = nextSibling(n);
+		   }
+		   n = yyvs[yyvsp + (0)].node;
+
+		   /* Check for previous extensions */
+		   {
+		     String clsname = Swig_symbol_qualifiedscopename(null);
+		     Node am = Getattr(Swig_extend_hash(),clsname);
+		     if (am != null) {
+		       /* Merge the extension into the symbol table */
+		       Swig_extend_merge(yyval.node,am);
+		       Swig_extend_append_previous(yyval.node,am);
+		       Delattr(Swig_extend_hash(),clsname);
+		     }
+		     Delete(clsname);
+		   }
+		   if (classes == null) classes = NewHash();
+		   scpname = Swig_symbol_qualifiedscopename(null);
+		   Setattr(classes,scpname,yyval.node);
+		   Delete(scpname);
+		 } else { /* no suitable name was found for a struct */
+		   Setattr(yyval.node, "nested:unnamed", Getattr(n, "name")); /* save the name of the first declarator for later use in name generation*/
+		   while (n != null) { /* attach unnamed struct to the declarators, so that they would receive proper type later*/
+		     Setattr(n, "nested:unnamedtype", yyval.node);
+		     Setattr(n, "storage", yyvs[yyvsp + (-7)].str);
+		     n = nextSibling(n);
+		   }
+		   n = yyvs[yyvsp + (0)].node;
+		   Swig_symbol_setscopename("<unnamed>");
+		 }
+		 appendChild(yyval.node,yyvs[yyvsp + (-2)].node);
+		 /* Pop the scope */
+		 Setattr(yyval.node,"symtab",Swig_symbol_popscope());
+		 if (name != null) {
+		   Delete(yyrename);
+		   yyrename = Copy(Getattr(yyval.node, "class_rename"));
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		   add_symbols(yyval.node);
+		   add_symbols(n);
+		   Delattr(yyval.node, "class_rename");
+		 } else if (cparse_cplusplus != 0)
+		   yyval.node = null; /* ignore unnamed structs for C++ */
+		   Delete(unnamed);
+	       } else { /* unnamed struct without declarator*/
+		 Swig_symbol_popscope();
+	         Delete(Namespaceprefix);
+		 Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		 add_symbols(yyvs[yyvsp + (-2)].node);
+		 Delete(yyval.node);
+		 yyval.node = yyvs[yyvsp + (-2)].node; /* pass member list to outer class/namespace (instead of self)*/
+	       }
+	       Swig_symbol_setscope(cscope);
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       Classprefix = currentOuterClass != null ? Getattr(currentOuterClass, "Classprefix") : null;
+	       Delete(yyvs[yyvsp + (-7)].str);
+              }
 
   /* cpp_opt_declarators: SEMI  */
   private static void yyreduce_200()
-                            { throw new NotImplementedException("parser.y:6705"); }
+                            { yyval.node = null; }
 
   /* cpp_opt_declarators: declarator cpp_const initializer c_decl_tail  */
   private static void yyreduce_201()
-                                                                    { throw new NotImplementedException("parser.y:6706"); }
+                                                                    {
+                        check_parameter_only_array(ref yyvs[yyvsp + (-3)].decl);
+                        yyval.node = new_node("cdecl");
+                        Setattr(yyval.node,"name",yyvs[yyvsp + (-3)].decl.id);
+                        Setattr(yyval.node,"decl",yyvs[yyvsp + (-3)].decl.type);
+                        Setattr(yyval.node,"parms",yyvs[yyvsp + (-3)].decl.parms);
+			set_nextSibling(yyval.node, yyvs[yyvsp + (0)].node);
+                    }
 
   /* cpp_forward_class_decl: storage_class cpptype idcolon SEMI  */
   private static void yyreduce_202()
-                                                            { throw new NotImplementedException("parser.y:6719"); }
+                                                            {
+	      if (yyvs[yyvsp + (-3)].str != null && Strstr(yyvs[yyvsp + (-3)].str, "friend") >= 0) {
+		/* Ignore */
+                yyval.node = null; 
+	      } else {
+		yyval.node = new_node("classforward");
+		Setattr(yyval.node,"kind",yyvs[yyvsp + (-2)].type);
+		Setattr(yyval.node,"name",yyvs[yyvsp + (-1)].str);
+		Setattr(yyval.node,"sym:weak", "1");
+		add_symbols(yyval.node);
+	      }
+	      Delete(yyvs[yyvsp + (-3)].str);
+             }
 
   /* $@11: %empty  */
   private static void yyreduce_203()
-                                                                                     { throw new NotImplementedException("parser.y:6738"); }
+                                                                                     {
+		    if (currentOuterClass != null)
+		      Setattr(currentOuterClass, "template_parameters", template_parameters);
+		    template_parameters = yyvs[yyvsp + (-2)].tparms;
+		    parsing_template_declaration = 1;
+		  }
 
   /* cpp_template_decl: TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt $@11 cpp_template_possible  */
   private static void yyreduce_204()
-                                                                                                                                                                   { throw new NotImplementedException("parser.y:6743"); }
+                                          {
+			String tname = null;
+			int     error = 0;
+
+			/* check if we get a namespace node with a class declaration, and retrieve the class */
+			Symtab cscope = Swig_symbol_current();
+			Symtab sti = null;
+			Node ntop = yyvs[yyvsp + (0)].node;
+			Node ni = ntop;
+			SwigType ntype = ni != null ? nodeType(ni) : null;
+			while (ni != null && Strcmp(ntype,"namespace") == 0) {
+			  sti = Getattr(ni,"symtab");
+			  ni = firstChild(ni);
+			  ntype = nodeType(ni);
+			}
+			if (sti != null) {
+			  Swig_symbol_setscope(sti);
+			  Delete(Namespaceprefix);
+			  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+			  yyval.node = ni;
+			} else {
+			  yyval.node = yyvs[yyvsp + (0)].node;
+			}
+
+			if (yyval.node != null) tname = Getattr(yyval.node,"name");
+
+                        /* Attach prefix requires-clause subtree (e.g. 'template<T> requires C<T>') to the
+                           inner template node's "constraint" attribute.  If a trailing requires-clause is
+                           already present on the cdecl (set by c_decl), conjoin the two structurally into
+                           a single op="and" constraint subtree per [temp.constr.decl].  This has to happen
+                           before the node reaches the symbol table, which tells two function templates that
+                           differ only by their constraints apart. */
+                        if (ni != null && yyvs[yyvsp + (-2)].node != null) {
+                          Node trailing = Getattr(ni, "constraint");
+                          Node combined;
+                          if (trailing != null) {
+                            Delattr(ni, "constraint");
+                            combined = Constraint_combine("and", yyvs[yyvsp + (-2)].node, trailing);
+                          } else {
+                            combined = yyvs[yyvsp + (-2)].node;
+                          }
+                          Setattr(ni, "constraint", combined);
+                        }
+
+			/* Check if the class is a template specialization */
+			if ((yyval.node != null) && (Strchr(tname,'<') >= 0) && (!is_operator(tname))) {
+			  /* If a specialization.  Check if defined. */
+			  Node tempn = null;
+			  {
+			    SwigType tbase = SwigType_templateprefix(tname);
+			    tempn = Swig_symbol_clookup_local(tbase,null);
+			    if (tempn == null || (Strcmp(nodeType(tempn),"template") != 0)) {
+			      SWIG_WARN_NODE_BEGIN(tempn);
+			      Swig_warning(WARN_PARSE_TEMPLATE_SP_UNDEF, Getfile(yyval.node),Getline(yyval.node),"Specialization of non-template '%s'.\n", tbase);
+			      SWIG_WARN_NODE_END(tempn);
+			      tempn = null;
+			      error = 1;
+			    }
+			    Delete(tbase);
+			  }
+			  Setattr(yyval.node,"specialization","1");
+			  Setattr(yyval.node,"templatetype",nodeType(yyval.node));
+			  set_nodeType(yyval.node,"template");
+			  /* Template partial specialization */
+			  if (tempn != null && yyvs[yyvsp + (-4)].tparms != null && yyval.node != null) {
+			    ParmList primary_templateparms = Getattr(tempn, "templateparms");
+			    SwigType targs = SwigType_templateargs(tname); /* tname contains name and specialized template parameters, for example: X<(p.T,TT)> */
+			    List tlist = SwigType_parmlist(targs);
+			    int specialization_parms_len = Len(tlist);
+			    if (Getattr(yyval.node,"sym:weak") == null) {
+			      Setattr(yyval.node,"sym:typename","1");
+			    }
+			    Setattr(yyval.node, "primarytemplate", tempn);
+			    Setattr(yyval.node, "templateparms", yyvs[yyvsp + (-4)].tparms);
+			    Delattr(yyval.node, "specialization");
+			    Setattr(yyval.node, "partialspecialization", "1");
+			    
+			    if (specialization_parms_len > ParmList_len(primary_templateparms)) {
+			      Swig_error(Getfile(yyval.node), Getline(yyval.node), "Template partial specialization has more arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
+			      
+			    } else if (specialization_parms_len < ParmList_numrequired(primary_templateparms)) {
+			      Swig_error(Getfile(yyval.node), Getline(yyval.node), "Template partial specialization has fewer arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
+			    } else {
+			      /* Create a specialized name with template parameters replaced with $ variables, such as, X<(T1,p.T2) => X<($1,p.$2)> */
+			      String fname = NewString(tname);
+			      String ffname = null;
+			      ParmList partialparms = null;
+
+                              ParmList_replace_names_positional(fname, yyvs[yyvsp + (-4)].tparms, null);
+			      /* Patch argument names with typedef */
+			      {
+				Iterator tt;
+				Parm parm_current = null;
+				List tparms = SwigType_parmlist(fname);
+				ffname = SwigType_templateprefix(fname);
+				Append(ffname,"<(");
+				for (tt = First(tparms); tt.item != null; ) {
+				  SwigType rtt = Swig_symbol_typedef_reduce(tt.item,null);
+				  SwigType ttr = Swig_symbol_type_qualify(rtt,null);
+
+				  Parm newp = NewParmWithoutFileLineInfo(ttr, null);
+				  if (partialparms != null)
+				    set_nextSibling(parm_current, newp);
+				  else
+				    partialparms = newp;
+				  parm_current = newp;
+
+				  Append(ffname,ttr);
+				  tt = Next(tt);
+				  if (tt.item != null) Putc(',',ffname);
+				  Delete(rtt);
+				  Delete(ttr);
+				}
+				Delete(tparms);
+				Append(ffname,")>");
+			      }
+			      {
+				/* Replace each primary template parameter's name and value with $ variables, such as, class Y,class T=Y => class $1,class $2=$1 */
+				ParmList primary_templateparms_copy = CopyParmList(primary_templateparms);
+                                Parm p;
+                                int i = 0;
+                                /* A default value can only refer to the template parameters before it */
+                                for (p = primary_templateparms_copy; p != null; p = nextSibling(p))
+                                  ParmList_replace_names_positional(Getattr(p, "value"), primary_templateparms_copy, p);
+                                for (p = primary_templateparms_copy; p != null; p = nextSibling(p)) {
+                                  String name = NewStringf("$%d", ++i);
+                                  Setattr(p, "name", name);
+                                  Delete(name);
+                                }
+				/* Modify partialparms by adding in missing default values ($ variables) from primary template parameters */
+				partialparms = Swig_cparse_template_partialargs_expand(partialparms, tempn, primary_templateparms_copy);
+				Delete(primary_templateparms_copy);
+			      }
+			      {
+				Node new_partial = NewHash();
+				String partials = Getattr(tempn,"partials");
+				if (partials == null) {
+				  partials = NewList();
+				  Setattr(tempn,"partials",partials);
+				  Delete(partials);
+				}
+				/*			      Printf(stdout,"partial: fname = '%s', '%s'\n", fname, Swig_symbol_typedef_reduce(fname,0)); */
+				Setattr(new_partial, "partialparms", partialparms);
+				Setattr(new_partial, "templcsymname", ffname);
+				Append(partials, new_partial);
+			      }
+			      Setattr(yyval.node,"partialargs",ffname);
+			      Swig_symbol_cadd(ffname,yyval.node);
+			    }
+			    Delete(tlist);
+			    Delete(targs);
+			  } else {
+			    /* An explicit template specialization */
+			    /* add default args from primary (unspecialized) template */
+			    String ty = Swig_symbol_template_deftype(tname,null);
+			    String fname = Swig_symbol_type_qualify(ty,null);
+			    Swig_symbol_cadd(fname,yyval.node);
+			    Delete(ty);
+			    Delete(fname);
+			  }
+			} else if (yyval.node != null) {
+			  ParmList invented = Getattr(yyval.node, "templateparms");
+			  if (invented != null && Equal(nodeType(yyval.node), "template")) {
+			    /* The inner cdecl was already promoted to a template by promote_abbreviated_template
+			     * (its parms contain auto / Concept auto), so it already has templatetype, nodeType
+			     * and a templateparms list of invented __dummy_auto_N__ parms.  Per C++20 [dcl.fct]/19
+			     * the invented type template parameters are appended to the explicit template parameter
+			     * list, so merge here rather than overwriting (which would orphan the invented parms
+			     * and trigger an infinite recursion in cparse_template_expand).  The nodeType check
+			     * keeps us out of this branch when the templateparms attribute was propagated from a
+			     * matching forward declaration onto an out of line nested class definition - that case
+			     * has nodeType "class", and the else branch correctly overwrites with $template_parms. */
+			    Setattr(yyval.node, "templateparms", ParmList_join(yyvs[yyvsp + (-4)].tparms, invented));
+			  } else {
+			    Setattr(yyval.node, "templatetype", nodeType(yyval.node));
+			    set_nodeType(yyval.node, "template");
+			    Setattr(yyval.node, "templateparms", yyvs[yyvsp + (-4)].tparms);
+			  }
+			  if (Getattr(yyval.node,"sym:weak") == null) {
+			    Setattr(yyval.node,"sym:typename","1");
+			  }
+			  add_symbols(yyval.node);
+			  default_arguments(yyval.node);
+			  /* We also place a fully parameterized version in the symbol table */
+			  {
+			    Parm p;
+			    String fname = NewStringf("%s<(", Getattr(yyval.node,"name"));
+			    p = yyvs[yyvsp + (-4)].tparms;
+			    while (p != null) {
+			      String n = Getattr(p,"name");
+			      if (n == null) n = Getattr(p,"type");
+			      Append(fname,n);
+			      p = nextSibling(p);
+			      if (p != null) Putc(',',fname);
+			    }
+			    Append(fname,")>");
+			    Swig_symbol_cadd(fname,yyval.node);
+			  }
+			}
+			yyval.node = ntop;
+			Swig_symbol_setscope(cscope);
+			Delete(Namespaceprefix);
+			Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+			if (error != 0 || (nscope_inner != null && Strcmp(nodeType(nscope_inner), "class") == 0)) {
+			  yyval.node = null;
+			}
+			if (currentOuterClass != null)
+			  template_parameters = Getattr(currentOuterClass, "template_parameters");
+			else
+			  template_parameters = null;
+			parsing_template_declaration = 0;
+                }
 
   /* cpp_template_decl: TEMPLATE cpptype idcolon  */
   private static void yyreduce_205()
-                                           { throw new NotImplementedException("parser.y:6957"); }
+                                           {
+		  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  yyval.node = null; 
+		}
 
   /* cpp_template_decl: TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN  */
   private static void yyreduce_206()
-                                                                                      { throw new NotImplementedException("parser.y:6963"); }
+                                                                                      {
+			Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  yyval.node = null; 
+		}
 
   /* cpp_template_decl: TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI  */
   private static void yyreduce_207()
-                                                                                             { throw new NotImplementedException("parser.y:6969"); }
+                                                                                             {
+                  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
+                  Delete(yyvs[yyvsp + (-1)].type);
+                  yyval.node = null;
+                }
 
   /* cpp_template_decl: EXTERN TEMPLATE cpptype idcolon  */
   private static void yyreduce_208()
-                                                  { throw new NotImplementedException("parser.y:6976"); }
+                                                  {
+		  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  yyval.node = null; 
+                }
 
   /* cpp_template_decl: EXTERN TEMPLATE explicit_instantiation_rettype idcolon LPAREN parms RPAREN  */
   private static void yyreduce_209()
-                                                                                             { throw new NotImplementedException("parser.y:6982"); }
+                                                                                             {
+			Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  yyval.node = null; 
+		}
 
   /* cpp_template_decl: EXTERN TEMPLATE AUTO idcolon LPAREN parms RPAREN ARROW cpp_alternate_rettype SEMI  */
   private static void yyreduce_210()
-                                                                                                    { throw new NotImplementedException("parser.y:6988"); }
+                                                                                                    {
+                  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
+                  Delete(yyvs[yyvsp + (-1)].type);
+                  yyval.node = null;
+                }
 
   /* cpp_template_possible: cpp_template_decl  */
   private static void yyreduce_214()
-                                    { throw new NotImplementedException("parser.y:6998"); }
+                                    {
+		  yyval.node = null;
+                }
 
   /* @12: %empty  */
   private static void yyreduce_219()
-                                              { yyval.str = default; throw new NotImplementedException("parser.y:7020"); }
+                                              {
+                  yyval.str = get_raw_text_to_semicolon();
+                }
 
   /* cpp_concept_decl: CONCEPT idcolon EQUAL @12 concept_constraint SEMI  */
   private static void yyreduce_220()
-                                                                                                                                                  { throw new NotImplementedException("parser.y:7022"); }
+                                                {
+                  yyval.node = new_node("concept");
+                  Setattr(yyval.node, "name", yyvs[yyvsp + (-4)].str);
+                  Setattr(yyval.node, "type", "bool");
+                  if (yyvs[yyvsp + (-1)].node != null) {
+                    Setattr(yyval.node, "constraint", yyvs[yyvsp + (-1)].node);
+                  } else if (yyvs[yyvsp + (-2)].str != null) {
+                    Node atom = Constraint_new_atom("expression");
+                    Swig_cparse_trim_whitespace(yyvs[yyvsp + (-2)].str);
+                    Setattr(atom, "value", yyvs[yyvsp + (-2)].str);
+                    Setattr(yyval.node, "constraint", atom);
+                    Delete(atom);
+                  }
+                  Delete(yyvs[yyvsp + (-2)].str);
+                }
 
   /* concept_constraint: error  */
   private static void yyreduce_222()
-                        { throw new NotImplementedException("parser.y:7040"); }
+                        {
+                  /* Constraint-expression the constraint subgrammar cannot model - the concept
+                   * declaration rule above keeps the captured body text instead. */
+                  yyval.node = null;
+                }
 
   /* template_parms: template_parms_builder  */
   private static void yyreduce_223()
-                                        { throw new NotImplementedException("parser.y:7047"); }
+                                        {
+		 yyval.tparms = yyvs[yyvsp + (0)].pbuilder.parms;
+	       }
 
   /* template_parms: %empty  */
   private static void yyreduce_224()
-                        { throw new NotImplementedException("parser.y:7050"); }
+                        {
+		 yyval.tparms = null;
+	       }
 
   /* template_parms_builder: templateparameter  */
   private static void yyreduce_225()
-                                           { throw new NotImplementedException("parser.y:7055"); }
+                                           {
+		    yyval.pbuilder.parms = yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+		  }
 
   /* template_parms_builder: template_parms_builder COMMA templateparameter  */
   private static void yyreduce_226()
-                                                                       { throw new NotImplementedException("parser.y:7058"); }
+                                                                       {
+		    // Build a linked list in the order specified, but avoiding
+		    // a right recursion rule because "Right recursion uses up
+		    // space on the Bison stack in proportion to the number of
+		    // elements in the sequence".
+		    set_nextSibling(yyvs[yyvsp + (-2)].pbuilder.last, yyvs[yyvsp + (0)].p);
+		    yyval.pbuilder.parms = yyvs[yyvsp + (-2)].pbuilder.parms;
+		    yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+		  }
 
   /* templateparameter: templcpptype type_id_default  */
   private static void yyreduce_227()
-                                                 { throw new NotImplementedException("parser.y:7071"); }
+                                                 {
+		    yyval.p = NewParmWithoutFileLineInfo(yyvs[yyvsp + (-1)].type, null);
+		    Setfile(yyval.p, cparse_file);
+		    Setline(yyval.p, cparse_line);
+                    Setattr(yyval.p, "value", yyvs[yyvsp + (0)].type);
+		  }
 
   /* templateparameter: cpptype identifier EQUAL type_id  */
   private static void yyreduce_228()
-                                                     { throw new NotImplementedException("parser.y:7077"); }
+                                                     {
+                    if (Equal(yyvs[yyvsp + (-3)].type, "struct") || Equal(yyvs[yyvsp + (-3)].type, "union")) {
+                      /* Not a type parameter but an unnamed non-type parameter of class type, such as 'struct S = s',
+                         whose default value has been parsed as a type-id */
+                      String type = NewStringf("%s %s", yyvs[yyvsp + (-3)].type, yyvs[yyvsp + (-2)].id);
+                      String value = SwigType_str(yyvs[yyvsp + (0)].type, null);
+                      yyval.p = NewParmWithoutFileLineInfo(type, null);
+                      Setattr(yyval.p, "value", value);
+                      Delete(value);
+                      Delete(type);
+                    } else {
+                      yyval.p = NewParmWithoutFileLineInfo(yyvs[yyvsp + (-3)].type, yyvs[yyvsp + (-2)].id);
+                      Setattr(yyval.p, "value", yyvs[yyvsp + (0)].type);
+                    }
+                    Setfile(yyval.p, cparse_file);
+                    Setline(yyval.p, cparse_line);
+                  }
 
   /* templateparameter: cpptype identifier EQUAL type LBRACE  */
   private static void yyreduce_229()
-                                                         { throw new NotImplementedException("parser.y:7094"); }
+                                                         {
+                    /* An unnamed non-type parameter of class type with a braced default, such as 'struct S = S{}' */
+                    String type = NewStringf("%s %s", yyvs[yyvsp + (-4)].type, yyvs[yyvsp + (-3)].id);
+                    String value = SwigType_str(yyvs[yyvsp + (-1)].type, null);
+                    if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+                    append_expr_from_scanner(value);
+                    yyval.p = NewParmWithoutFileLineInfo(type, null);
+                    Setfile(yyval.p, cparse_file);
+                    Setline(yyval.p, cparse_line);
+                    Setattr(yyval.p, "value", value);
+                    Delete(value);
+                    Delete(type);
+                  }
 
   /* templateparameter: TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype idcolon def_args  */
   private static void yyreduce_230()
-                                                                                          { throw new NotImplementedException("parser.y:7107"); }
+                                                                                          {
+		    yyval.p = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s %s", ParmList_str_defaultargs(yyvs[yyvsp + (-4)].tparms), yyvs[yyvsp + (-2)].type, yyvs[yyvsp + (-1)].str), yyvs[yyvsp + (-1)].str);
+		    Setfile(yyval.p, cparse_file);
+		    Setline(yyval.p, cparse_line);
+                    SetFlag(yyval.p, "templatetemplate");
+		    if (yyvs[yyvsp + (0)].dtype.val != null) {
+		      Setattr(yyval.p, "value", yyvs[yyvsp + (0)].dtype.val);
+		    }
+		  }
 
   /* templateparameter: TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype def_args  */
   private static void yyreduce_231()
-                                                                                  { throw new NotImplementedException("parser.y:7116"); }
+                                                                                  {
+		    yyval.p = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s", ParmList_str_defaultargs(yyvs[yyvsp + (-3)].tparms), yyvs[yyvsp + (-1)].type), null);
+		    Setfile(yyval.p, cparse_file);
+		    Setline(yyval.p, cparse_line);
+                    SetFlag(yyval.p, "templatetemplate");
+		    if (yyvs[yyvsp + (0)].dtype.val != null) {
+		      Setattr(yyval.p, "value", yyvs[yyvsp + (0)].dtype.val);
+		    }
+		  }
 
   /* templateparameter: parm  */
   private static void yyreduce_232()
-                         { throw new NotImplementedException("parser.y:7125"); }
+                         {
+		    Parm p = yyvs[yyvsp + (0)].p;
+		    String name = Getattr(p, "name");
+		    yyval.p = yyvs[yyvsp + (0)].p;
+
+		    /* Correct the 'type name' parameter string, split into the appropriate "name" and "type" attributes */
+		    if (name == null) {
+		      String type = Getattr(p, "type");
+		      if ((Strncmp(type, "class ", 6) == 0) || (Strncmp(type, "typename ", 9) == 0)) {
+			/* A 'class T' parameter */
+			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			Setattr(p, "name", Char(type).Substring(t + 1));
+			Setattr(p, "type", NewStringWithSize(type, t));
+		      } else if ((Strncmp(type, "v.class ", 8) == 0) || (Strncmp(type, "v.typename ", 11) == 0)) {
+			/* Variadic template args */
+			int t = Strchr(type, ' '); // REVIEW: C pointer offset converted to index; check Substring and length use
+			Setattr(p, "name", Char(type).Substring(t + 1));
+			Setattr(p, "type", NewStringWithSize(type, t));
+		      }
+                    } else {
+                      /* C++20 type-constraint in template parameter list, e.g. 'Numeric T',
+                       * 'std::floating_point T', 'Printable ...Ts'.  The 'parm' rule consumed
+                       * the concept-id as an idcolon style rawtype; the classifier decides
+                       * whether to remap to 'typename T' (or 'v.typename Ts...') plus a
+                       * concept-id constraint atom on the parm's "constraint" attribute
+                       * (the same parm representation promote_abbreviated_template() builds
+                       * for 'Concept auto x') or to leave the parm as a non-type template
+                       * parameter. */
+                      SwigType t = Getattr(p, "type");
+                      int verdict = t != null ? classify_template_param_type(t) : TPC_KEEP;
+                      if (verdict != TPC_KEEP) {
+                        /* In keeping with SWIG's "best effort wrap on partial type information" policy,
+                         * an identifier that is not declared is handled the same way as a confirmed concept:
+                         * rewrite the parm to 'typename T' and attach the captured concept-id as a constraint
+                         * atom on the "constraint" attribute.  Reasoning:
+                         *   - The wrapper SWIG eventually emits invokes the user's templated function
+                         *     literally (e.g. 'cube< int >(arg1)') - whether SWIG saw the concept declaration
+                         *     plays no part in that emission.  If the user's C++ build environment has the
+                         *     concept visible the wrapper compiles; if not, the C++ compiler issues its own
+                         *     clear "does not name a concept" error.
+                         *   - In modern C++ a bare unknown identifier in template-parameter position is far
+                         *     more likely a concept-id than a non-type template parameter type (NTTP) which
+                         *     are almost always primitives or registered typedefs and reach TPC_KEEP via
+                         *     SwigType_type / typedef resolution.  Defaulting to remap therefore has a
+                         *     strictly smaller failure surface than rejecting outright. */
+                        String new_type = NewString("typename");
+                        String concept_name = Copy(t);
+                        Node atom = Constraint_new_atom("concept-id");
+                        if (SwigType_isvariadic(t)) {
+                          SwigType_del_variadic(concept_name);
+                          SwigType_add_variadic(new_type);
+                        }
+                        Setattr(atom, "type", concept_name);
+                        Setattr(p, "constraint", atom);
+                        Setattr(p, "type", new_type);
+                        /* Not known to be a type parameter, as the name may be the type of a non-type parameter */
+                        if (verdict == TPC_REMAP_UNDECLARED)
+                          SetFlag(p, "undeclaredconstraint");
+                        Delete(new_type);
+                        Delete(concept_name);
+                      }
+                    }
+                  }
 
   /* cpp_using_decl: USING idcolon SEMI  */
   private static void yyreduce_233()
-                                    { throw new NotImplementedException("parser.y:7192"); }
+                                    {
+                  String uname = Swig_symbol_type_qualify(yyvs[yyvsp + (-1)].str,null);
+                  /* Possible TODO: In testcase using_member_multiple_inherit class Susing3, uname is "Susing1::usingmethod" instead of "Susing2::usingmethod" */
+		  String name = Swig_scopename_last(yyvs[yyvsp + (-1)].str);
+                  yyval.node = new_node("using");
+		  Setattr(yyval.node,"uname",uname);
+		  Setattr(yyval.node,"name", name);
+		  Delete(uname);
+		  Delete(name);
+		  add_symbols(yyval.node);
+             }
 
   /* cpp_using_decl: USING using_conversion SEMI  */
   private static void yyreduce_234()
-                                           { throw new NotImplementedException("parser.y:7203"); }
+                                           {
+                  /* Inherited conversion operator, e.g. "using Base::operator int;". */
+                  String uname = Swig_symbol_type_qualify(yyvs[yyvsp + (-1)].str, null);
+                  String name = Swig_scopename_last(yyvs[yyvsp + (-1)].str);
+                  yyval.node = new_node("using");
+                  Setattr(yyval.node, "uname", uname);
+                  Setattr(yyval.node, "name", name);
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols(yyval.node);
+             }
 
   /* cpp_using_decl: USING idcolon ELLIPSIS SEMI  */
   private static void yyreduce_235()
-                                           { throw new NotImplementedException("parser.y:7214"); }
+                                           {
+                  /* C++17 pack expansion in a using-declaration, e.g. "using Ts::operator()...;" */
+                  String uname = Swig_symbol_type_qualify(yyvs[yyvsp + (-2)].str, null);
+                  String name  = Swig_scopename_last(yyvs[yyvsp + (-2)].str);
+                  yyval.node = new_node("using");
+                  Setattr(yyval.node, "uname", uname);
+                  Setattr(yyval.node, "name", name);
+                  SetFlag(yyval.node, "pack");
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols(yyval.node);
+             }
 
   /* cpp_using_decl: USING TYPENAME idcolon SEMI  */
   private static void yyreduce_236()
-                                           { throw new NotImplementedException("parser.y:7226"); }
+                                           {
+		  String uname = Swig_symbol_type_qualify(yyvs[yyvsp + (-1)].str,null);
+		  String name = Swig_scopename_last(yyvs[yyvsp + (-1)].str);
+		  yyval.node = new_node("using");
+		  Setattr(yyval.node,"uname",uname);
+		  Setattr(yyval.node,"name", name);
+		  Delete(uname);
+		  Delete(name);
+		  add_symbols(yyval.node);
+	     }
 
   /* cpp_using_decl: USING TYPENAME idcolon ELLIPSIS SEMI  */
   private static void yyreduce_237()
-                                                    { throw new NotImplementedException("parser.y:7236"); }
+                                                    {
+                  /* C++17 member type pack expansion, e.g. "using typename Ts::type...;" */
+                  String uname = Swig_symbol_type_qualify(yyvs[yyvsp + (-2)].str, null);
+                  String name  = Swig_scopename_last(yyvs[yyvsp + (-2)].str);
+                  yyval.node = new_node("using");
+                  Setattr(yyval.node, "uname", uname);
+                  Setattr(yyval.node, "name", name);
+                  SetFlag(yyval.node, "pack");
+                  Delete(uname);
+                  Delete(name);
+                  add_symbols(yyval.node);
+             }
 
   /* cpp_using_decl: USING NAMESPACE idcolon SEMI  */
   private static void yyreduce_238()
-                                            { throw new NotImplementedException("parser.y:7248"); }
+                                            {
+	       Node n = Swig_symbol_clookup(yyvs[yyvsp + (-1)].str,null);
+	       if (n == null) {
+		 Swig_error(cparse_file, cparse_line, "Nothing known about namespace '%s'\n", SwigType_namestr(yyvs[yyvsp + (-1)].str));
+		 yyval.node = null;
+	       } else {
+
+		 while (Strcmp(nodeType(n),"using") == 0) {
+		   n = Getattr(n,"node");
+		 }
+		 if (n != null) {
+		   if (Strcmp(nodeType(n),"namespace") == 0) {
+		     Symtab current = Swig_symbol_current();
+		     Symtab symtab = Getattr(n,"symtab");
+		     yyval.node = new_node("using");
+		     Setattr(yyval.node,"node",n);
+		     Setattr(yyval.node,"namespace", yyvs[yyvsp + (-1)].str);
+		     if (current != symtab) {
+		       Swig_symbol_inherit(symtab);
+		     }
+		   } else {
+		     Swig_error(cparse_file, cparse_line, "'%s' is not a namespace.\n", SwigType_namestr(yyvs[yyvsp + (-1)].str));
+		     yyval.node = null;
+		   }
+		 } else {
+		   yyval.node = null;
+		 }
+	       }
+             }
 
   /* using_conversion: using_scope CONVERSIONOPERATOR type  */
   private static void yyreduce_239()
-                                                       { throw new NotImplementedException("parser.y:7283"); }
+                                                       {
+                  /* The conversion type was re-fed to the scanner and is reparsed here as 'type',
+                     but it is already part of the CONVERSIONOPERATOR name, so it is discarded. */
+                  yyval.str = NewStringf("%s%s", yyvs[yyvsp + (-2)].str, yyvs[yyvsp + (-1)].str);
+                  Delete(yyvs[yyvsp + (-2)].str);
+                  Delete(yyvs[yyvsp + (-1)].str);
+                  Delete(yyvs[yyvsp + (0)].type);
+             }
 
   /* using_scope: idtemplate DCOLON  */
   private static void yyreduce_240()
-                                 { throw new NotImplementedException("parser.y:7293"); }
+                                 {
+                  yyval.str = NewStringf("%s::", yyvs[yyvsp + (-1)].str);
+                  Delete(yyvs[yyvsp + (-1)].str);
+             }
 
   /* @13: %empty  */
   private static void yyreduce_241()
-                                                    { yyval.node = default; throw new NotImplementedException("parser.y:7299"); }
+                                                    {
+                Hash h;
+		Node parent_ns = null;
+		List scopes = Swig_scopename_tolist(yyvs[yyvsp + (-1)].str);
+		int ilen = Len(scopes);
+		int i;
+
+/*
+Printf(stdout, "==== Namespace %s creation...\n", $idcolon);
+*/
+		yyval.node = null;
+		for (i = 0; i < ilen; i++) {
+		  Node ns = new_node("namespace");
+		  Symtab current_symtab = Swig_symbol_current();
+		  String scopename = Getitem(scopes, i);
+		  Setattr(ns, "name", scopename);
+		  yyval.node = ns;
+		  if (parent_ns != null)
+		    appendChild(parent_ns, ns);
+		  parent_ns = ns;
+		  h = Swig_symbol_clookup(scopename, null);
+		  if (h != null && (current_symtab == Getattr(h, "sym:symtab")) && (Strcmp(nodeType(h), "namespace") == 0)) {
+/*
+Printf(stdout, "  Scope %s [found C++17 style]\n", scopename);
+*/
+		    if (Getattr(h, "alias") != null) {
+		      h = Getattr(h, "namespace");
+		      Swig_warning(WARN_PARSE_NAMESPACE_ALIAS, cparse_file, cparse_line, "Namespace alias '%s' not allowed here. Assuming '%s'\n",
+				   scopename, Getattr(h, "name"));
+		      scopename = Getattr(h, "name");
+		    }
+		    Swig_symbol_setscope(Getattr(h, "symtab"));
+		  } else {
+/*
+Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
+*/
+		    h = Swig_symbol_newscope();
+		    Swig_symbol_setscopename(scopename);
+		  }
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		}
+		Delete(scopes);
+             }
 
   /* cpp_namespace_decl: NAMESPACE idcolon LBRACE @13 interface RBRACE  */
   private static void yyreduce_242()
-                                                                                                                                                 { throw new NotImplementedException("parser.y:7342"); }
+                                      {
+		Node n = yyvs[yyvsp + (-2)].node;
+		Node top_ns = null;
+		do {
+		  Setattr(n, "symtab", Swig_symbol_popscope());
+		  Delete(Namespaceprefix);
+		  Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+		  add_symbols(n);
+		  top_ns = n;
+		  n = parentNode(n);
+		} while(n != null);
+		appendChild(yyvs[yyvsp + (-2)].node, firstChild(yyvs[yyvsp + (-1)].node));
+		Delete(yyvs[yyvsp + (-1)].node);
+		yyval.node = top_ns;
+             }
 
   /* @14: %empty  */
   private static void yyreduce_243()
-                                      { yyval.node = default; throw new NotImplementedException("parser.y:7357"); }
+                                      {
+	       Hash h;
+	       yyval.node = Swig_symbol_current();
+	       h = Swig_symbol_clookup("    ",null);
+	       if (h != null && (Strcmp(nodeType(h),"namespace") == 0)) {
+		 Swig_symbol_setscope(Getattr(h,"symtab"));
+	       } else {
+		 Swig_symbol_newscope();
+		 /* we don't use "__unnamed__", but a long 'empty' name */
+		 Swig_symbol_setscopename("    ");
+	       }
+	       Namespaceprefix = null;
+             }
 
   /* cpp_namespace_decl: NAMESPACE LBRACE @14 interface RBRACE  */
   private static void yyreduce_244()
-                                                                                                                                   { throw new NotImplementedException("parser.y:7369"); }
+                                      {
+	       yyval.node = yyvs[yyvsp + (-1)].node;
+	       set_nodeType(yyval.node,"namespace");
+	       Setattr(yyval.node,"unnamed","1");
+	       Setattr(yyval.node,"symtab", Swig_symbol_popscope());
+	       Swig_symbol_setscope(yyvs[yyvsp + (-2)].node);
+	       Delete(Namespaceprefix);
+	       Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+	       add_symbols(yyval.node);
+             }
 
   /* cpp_namespace_decl: NAMESPACE identifier EQUAL idcolon SEMI  */
   private static void yyreduce_245()
-                                                       { throw new NotImplementedException("parser.y:7379"); }
+                                                       {
+	       /* Namespace alias */
+	       Node n;
+	       yyval.node = new_node("namespace");
+	       Setattr(yyval.node,"name",yyvs[yyvsp + (-3)].id);
+	       Setattr(yyval.node,"alias",yyvs[yyvsp + (-1)].str);
+	       n = Swig_symbol_clookup(yyvs[yyvsp + (-1)].str,null);
+	       if (n == null) {
+		 Swig_error(cparse_file, cparse_line, "Unknown namespace '%s'\n", SwigType_namestr(yyvs[yyvsp + (-1)].str));
+		 yyval.node = null;
+	       } else {
+		 if (Strcmp(nodeType(n),"namespace") != 0) {
+		   Swig_error(cparse_file, cparse_line, "'%s' is not a namespace\n", SwigType_namestr(yyvs[yyvsp + (-1)].str));
+		   yyval.node = null;
+		 } else {
+		   while (Getattr(n,"alias") != null) {
+		     n = Getattr(n,"namespace");
+		   }
+		   Setattr(yyval.node,"namespace",n);
+		   add_symbols(yyval.node);
+		   /* Set up a scope alias */
+		   Swig_symbol_alias(yyvs[yyvsp + (-3)].id,Getattr(n,"symtab"));
+		 }
+	       }
+             }
 
   /* cpp_members: cpp_members_builder  */
   private static void yyreduce_246()
-                                  { throw new NotImplementedException("parser.y:7406"); }
+                                  {
+		 yyval.node = yyvs[yyvsp + (0)].nodebuilder.node;
+	       }
 
   /* cpp_members: cpp_members_builder DOXYGENSTRING  */
   private static void yyreduce_247()
-                                                   { throw new NotImplementedException("parser.y:7409"); }
+                                                   {
+		 /* Quietly ignore misplaced doxygen string after a member, like Doxygen does */
+		 yyval.node = yyvs[yyvsp + (-1)].nodebuilder.node;
+		 Delete(yyvs[yyvsp + (0)].str);
+	       }
 
   /* cpp_members: %empty  */
   private static void yyreduce_248()
-                        { throw new NotImplementedException("parser.y:7414"); }
+                        {
+		 yyval.node = null;
+	       }
 
   /* cpp_members: DOXYGENSTRING  */
   private static void yyreduce_249()
-                               { throw new NotImplementedException("parser.y:7417"); }
+                               {
+		 /* Quietly ignore misplaced doxygen string in empty class, like Doxygen does */
+		 yyval.node = null;
+		 Delete(yyvs[yyvsp + (0)].str);
+	       }
 
   /* cpp_members: error  */
   private static void yyreduce_250()
-                       { throw new NotImplementedException("parser.y:7422"); }
+                       {
+		 Swig_error(cparse_file, cparse_line, "Syntax error in input(3).\n");
+		 Exit(EXIT_FAILURE);
+	       }
 
   /* cpp_members_builder: cpp_member  */
   private static void yyreduce_251()
-                                 { throw new NotImplementedException("parser.y:7428"); }
+                                 {
+	     yyval.nodebuilder.node = yyval.nodebuilder.last = yyvs[yyvsp + (0)].node;
+	   }
 
   /* cpp_members_builder: cpp_members_builder cpp_member  */
   private static void yyreduce_252()
-                                                { throw new NotImplementedException("parser.y:7431"); }
+                                                {
+	     // Build a linked list in the order specified, but avoiding
+	     // a right recursion rule because "Right recursion uses up
+	     // space on the Bison stack in proportion to the number of
+	     // elements in the sequence".
+	     if (yyvs[yyvsp + (0)].node != null) {
+	       if (yyvs[yyvsp + (-1)].nodebuilder.node != null) {
+		 Node last = yyvs[yyvsp + (-1)].nodebuilder.last;
+		 /* Advance to the last sibling. */
+		 for (Node p = last; p != null; p = nextSibling(p)) {
+		   last = p;
+		 }
+		 set_nextSibling(last, yyvs[yyvsp + (0)].node);
+		 set_previousSibling(yyvs[yyvsp + (0)].node, last);
+		 yyval.nodebuilder.node = yyvs[yyvsp + (-1)].nodebuilder.node;
+	       } else {
+		 yyval.nodebuilder.node = yyval.nodebuilder.last = yyvs[yyvsp + (0)].node;
+	       }
+	     } else {
+	       yyval.nodebuilder = yyvs[yyvsp + (-1)].nodebuilder;
+	     }
+	   }
 
   /* cpp_member_no_dox: cpp_constructor_decl  */
   private static void yyreduce_254()
-                                    { throw new NotImplementedException("parser.y:7462"); }
+                                    { 
+                 yyval.node = yyvs[yyvsp + (0)].node; 
+                 if (extendmode != 0 && current_class != null && yyval.node != null && Equal(nodeType(yyval.node), "constructor")) {
+		   String symname;
+		   symname= make_name(yyval.node,Getattr(yyval.node,"name"), Getattr(yyval.node,"decl"));
+		   if (Strcmp(symname,Getattr(yyval.node,"name")) == 0) {
+		     /* No renaming operation.  Set name to class name */
+		     Delete(yyrename);
+		     yyrename = NewString(Getattr(current_class,"sym:name"));
+		   } else {
+		     Delete(yyrename);
+		     yyrename = symname;
+		   }
+		 }
+		 add_symbols(yyval.node);
+                 default_arguments(yyval.node);
+             }
 
   /* cpp_member_no_dox: storage_class idcolon SEMI  */
   private static void yyreduce_261()
-                                          { throw new NotImplementedException("parser.y:7485"); }
+                                          { yyval.node = null; Delete(yyvs[yyvsp + (-2)].str); }
 
   /* cpp_member_no_dox: anonymous_bitfield  */
   private static void yyreduce_268()
-                                  { throw new NotImplementedException("parser.y:7492"); }
+                                  { yyval.node = null; }
 
   /* cpp_member_no_dox: SEMI  */
   private static void yyreduce_271()
-                    { throw new NotImplementedException("parser.y:7495"); }
+                    { yyval.node = null; }
 
   /* cpp_member: DOXYGENSTRING cpp_member_no_dox  */
   private static void yyreduce_273()
-                                               { throw new NotImplementedException("parser.y:7498"); }
+                                               {
+	         yyval.node = yyvs[yyvsp + (0)].node;
+		 set_comment(yyvs[yyvsp + (0)].node, yyvs[yyvsp + (-1)].str);
+	     }
 
   /* cpp_member: cpp_member_no_dox DOXYGENPOSTSTRING  */
   private static void yyreduce_274()
-                                                   { throw new NotImplementedException("parser.y:7502"); }
+                                                   {
+	         yyval.node = yyvs[yyvsp + (-1)].node;
+		 set_comment(yyvs[yyvsp + (-1)].node, yyvs[yyvsp + (0)].str);
+	     }
 
   /* $@15: %empty  */
   private static void yyreduce_275()
-                             { throw new NotImplementedException("parser.y:7506"); }
+                             {
+	       extendmode = 1;
+	       if (cplus_mode != CPLUS_PUBLIC) {
+		 Swig_error(cparse_file,cparse_line,"%%extend can only be used in a public section\n");
+	       }
+	     }
 
   /* cpp_member: EXTEND LBRACE $@15 cpp_members RBRACE  */
   private static void yyreduce_276()
-                                                                                                        { throw new NotImplementedException("parser.y:7511"); }
+                                  {
+	       extendmode = 0;
+	       yyval.node = new_node("extend");
+	       mark_nodes_as_extend(yyvs[yyvsp + (-1)].node);
+	       appendChild(yyval.node, yyvs[yyvsp + (-1)].node);
+	     }
 
   /* cpp_constructor_decl: storage_class type LPAREN parms RPAREN ctor_end  */
   private static void yyreduce_277()
-                                                                       { throw new NotImplementedException("parser.y:7525"); }
+                                                                       {
+	      /* Cannot be a constructor declaration/definition if parsed as a friend destructor/constructor
+	         or a badly declared friend function without return type */
+	      bool isfriend = Strstr(yyvs[yyvsp + (-5)].str, "friend") >= 0;
+              if (yyvs[yyvsp + (0)].decl.have_parms != 0 && ParmList_len(yyvs[yyvsp + (-2)].pl) == 1 && Getattr(yyvs[yyvsp + (-2)].pl, "name") == null) {
+                /* Parameters cannot follow those of a constructor, so this is a function with its name in
+                 * parentheses, such as 'int (foo)(int i);', as in c_constructor_decl. */
+                yyval.node = new_parenthesised_name_decl(yyvs[yyvsp + (-5)].str, yyvs[yyvsp + (-4)].type, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].decl);
+              } else if (!isfriend && (inclass != 0 || extendmode != 0)) {
+	        String name = SwigType_templateprefix(yyvs[yyvsp + (-4)].type); /* A constructor can optionally be declared with template parameters before C++20, strip these off */
+		SwigType decl = NewStringEmpty();
+		yyval.node = new_node("constructor");
+		Setattr(yyval.node,"storage",yyvs[yyvsp + (-5)].str);
+		Setattr(yyval.node, "name", name);
+                Swig_vla_unsize_parms(yyvs[yyvsp + (-2)].pl);
+		Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		SwigType_add_function(decl,yyvs[yyvsp + (-2)].pl);
+		Setattr(yyval.node,"decl",decl);
+		Setattr(yyval.node,"throws",yyvs[yyvsp + (0)].decl.throws);
+		Setattr(yyval.node,"throw",yyvs[yyvsp + (0)].decl.throwf);
+		Setattr(yyval.node,"noexcept",yyvs[yyvsp + (0)].decl.nexcept);
+		Setattr(yyval.node,"final",yyvs[yyvsp + (0)].decl.final);
+		if (yyvs[yyvsp + (0)].decl.constraint_node != null)
+		  Setattr(yyval.node, "constraint", yyvs[yyvsp + (0)].decl.constraint_node);
+		if (Len(scanner_ccode) != 0) {
+		  String code = Copy(scanner_ccode);
+		  Setattr(yyval.node,"code",code);
+		  Delete(code);
+		}
+		SetFlag(yyval.node,"feature:new");
+		if (yyvs[yyvsp + (0)].decl.defarg != null)
+		  Setattr(yyval.node, "value", yyvs[yyvsp + (0)].decl.defarg);
+		if (yyvs[yyvsp + (0)].decl.stringdefarg != null)
+		  Setattr(yyval.node, "stringval", yyvs[yyvsp + (0)].decl.stringdefarg);
+		if (yyvs[yyvsp + (0)].decl.numdefarg != null)
+		  Setattr(yyval.node, "numval", yyvs[yyvsp + (0)].decl.numdefarg);
+                /* C++20 abbreviated constructor template: any parm typed 'auto' becomes an invented type template parameter. */
+                promote_abbreviated_template(yyval.node, null); // REVIEW: parameter type of promote_abbreviated_template not checked
+	      } else {
+		yyval.node = null;
+              }
+	      Delete(yyvs[yyvsp + (-5)].str);
+              }
 
   /* cpp_destructor_decl: storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_278()
-                                                                                { throw new NotImplementedException("parser.y:7572"); }
+                                                                                {
+	       String name = SwigType_templateprefix(yyvs[yyvsp + (-4)].str); /* A destructor can optionally be declared with template parameters before C++20, strip these off */
+	       Insert(name, 0, "~");
+	       yyval.node = new_node("destructor");
+	       Setattr(yyval.node, "storage", yyvs[yyvsp + (-6)].str);
+	       Setattr(yyval.node, "name", name);
+	       Delete(name);
+	       if (Len(scanner_ccode) != 0) {
+		 String code = Copy(scanner_ccode);
+		 Setattr(yyval.node, "code", code);
+		 Delete(code);
+	       }
+	       {
+		 SwigType decl = NewStringEmpty();
+		 SwigType_add_function(decl, yyvs[yyvsp + (-2)].pl);
+		 Setattr(yyval.node, "decl", decl);
+		 Delete(decl);
+	       }
+	       Setattr(yyval.node, "throws", yyvs[yyvsp + (0)].dtype.throws);
+	       Setattr(yyval.node, "throw", yyvs[yyvsp + (0)].dtype.throwf);
+	       Setattr(yyval.node, "noexcept", yyvs[yyvsp + (0)].dtype.nexcept);
+	       Setattr(yyval.node, "final", yyvs[yyvsp + (0)].dtype.final);
+	       if (yyvs[yyvsp + (0)].dtype.val != null) {
+		 if (Equal(yyvs[yyvsp + (0)].dtype.val, "0")) {
+		   if (Strstr(yyvs[yyvsp + (-6)].str, "virtual") < 0)
+		     Swig_error(cparse_file, cparse_line, "Destructor %s uses a pure specifier but is not virtual.\n", Swig_name_decl(yyval.node));
+		 } else if (!(Equal(yyvs[yyvsp + (0)].dtype.val, "delete") || Equal(yyvs[yyvsp + (0)].dtype.val, "default"))) {
+		   Swig_error(cparse_file, cparse_line, "Destructor %s has an invalid pure specifier, only = 0 is allowed.\n", Swig_name_decl(yyval.node));
+		 }
+		 Setattr(yyval.node, "value", yyvs[yyvsp + (0)].dtype.val);
+	       }
+	       /* TODO: check all storage decl-specifiers are valid */
+	       if (yyvs[yyvsp + (0)].dtype.qualifier != null)
+		 Swig_error(cparse_file, cparse_line, "Destructor %s %s cannot have a qualifier.\n", Swig_name_decl(yyval.node), SwigType_str(yyvs[yyvsp + (0)].dtype.qualifier, null));
+	       add_symbols(yyval.node);
+	       Delete(yyvs[yyvsp + (-6)].str);
+	      }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type pointer LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_279()
-                                                                                                     { throw new NotImplementedException("parser.y:7613"); }
+                                                                                                     {
+                 yyval.node = new_node("cdecl");
+                 Setattr(yyval.node,"type",yyvs[yyvsp + (-5)].type);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-6)].str);
+		 Setattr(yyval.node,"storage",yyvs[yyvsp + (-7)].str);
+
+		 SwigType_add_function(yyvs[yyvsp + (-4)].type,yyvs[yyvsp + (-2)].pl);
+		 if (yyvs[yyvsp + (0)].dtype.qualifier != null) {
+		   SwigType_push(yyvs[yyvsp + (-4)].type,yyvs[yyvsp + (0)].dtype.qualifier);
+		 }
+		 if (yyvs[yyvsp + (0)].dtype.val != null) {
+		   Setattr(yyval.node,"value",yyvs[yyvsp + (0)].dtype.val);
+		 }
+		 Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (0)].dtype.refqualifier);
+		 Setattr(yyval.node,"decl",yyvs[yyvsp + (-4)].type);
+		 Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		 Setattr(yyval.node,"conversion_operator","1");
+		 add_symbols(yyval.node);
+		 Delete(yyvs[yyvsp + (-6)].str);
+		 Delete(yyvs[yyvsp + (-7)].str);
+              }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type AND LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_280()
-                                                                                        { throw new NotImplementedException("parser.y:7634"); }
+                                                                                        {
+		 SwigType decl;
+                 yyval.node = new_node("cdecl");
+                 Setattr(yyval.node,"type",yyvs[yyvsp + (-5)].type);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-6)].str);
+		 Setattr(yyval.node,"storage",yyvs[yyvsp + (-7)].str);
+		 decl = NewStringEmpty();
+		 SwigType_add_reference(decl);
+		 SwigType_add_function(decl,yyvs[yyvsp + (-2)].pl);
+		 if (yyvs[yyvsp + (0)].dtype.qualifier != null) {
+		   SwigType_push(decl,yyvs[yyvsp + (0)].dtype.qualifier);
+		 }
+		 if (yyvs[yyvsp + (0)].dtype.val != null) {
+		   Setattr(yyval.node,"value",yyvs[yyvsp + (0)].dtype.val);
+		 }
+		 Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (0)].dtype.refqualifier);
+		 Setattr(yyval.node,"decl",decl);
+		 Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		 Setattr(yyval.node,"conversion_operator","1");
+		 add_symbols(yyval.node);
+		 Delete(yyvs[yyvsp + (-6)].str);
+		 Delete(yyvs[yyvsp + (-7)].str);
+	       }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type LAND LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_281()
-                                                                                         { throw new NotImplementedException("parser.y:7657"); }
+                                                                                         {
+		 SwigType decl;
+                 yyval.node = new_node("cdecl");
+                 Setattr(yyval.node,"type",yyvs[yyvsp + (-5)].type);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-6)].str);
+		 Setattr(yyval.node,"storage",yyvs[yyvsp + (-7)].str);
+		 decl = NewStringEmpty();
+		 SwigType_add_rvalue_reference(decl);
+		 SwigType_add_function(decl,yyvs[yyvsp + (-2)].pl);
+		 if (yyvs[yyvsp + (0)].dtype.qualifier != null) {
+		   SwigType_push(decl,yyvs[yyvsp + (0)].dtype.qualifier);
+		 }
+		 if (yyvs[yyvsp + (0)].dtype.val != null) {
+		   Setattr(yyval.node,"value",yyvs[yyvsp + (0)].dtype.val);
+		 }
+		 Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (0)].dtype.refqualifier);
+		 Setattr(yyval.node,"decl",decl);
+		 Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		 Setattr(yyval.node,"conversion_operator","1");
+		 add_symbols(yyval.node);
+		 Delete(yyvs[yyvsp + (-6)].str);
+		 Delete(yyvs[yyvsp + (-7)].str);
+	       }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type pointer AND LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_282()
-                                                                                                { throw new NotImplementedException("parser.y:7681"); }
+                                                                                                {
+		 SwigType decl;
+                 yyval.node = new_node("cdecl");
+                 Setattr(yyval.node,"type",yyvs[yyvsp + (-6)].type);
+		 Setattr(yyval.node,"name",yyvs[yyvsp + (-7)].str);
+		 Setattr(yyval.node,"storage",yyvs[yyvsp + (-8)].str);
+		 decl = NewStringEmpty();
+		 SwigType_add_pointer(decl);
+		 SwigType_add_reference(decl);
+		 SwigType_add_function(decl,yyvs[yyvsp + (-2)].pl);
+		 if (yyvs[yyvsp + (0)].dtype.qualifier != null) {
+		   SwigType_push(decl,yyvs[yyvsp + (0)].dtype.qualifier);
+		 }
+		 if (yyvs[yyvsp + (0)].dtype.val != null) {
+		   Setattr(yyval.node,"value",yyvs[yyvsp + (0)].dtype.val);
+		 }
+		 Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (0)].dtype.refqualifier);
+		 Setattr(yyval.node,"decl",decl);
+		 Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		 Setattr(yyval.node,"conversion_operator","1");
+		 add_symbols(yyval.node);
+		 Delete(yyvs[yyvsp + (-7)].str);
+		 Delete(yyvs[yyvsp + (-8)].str);
+	       }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_283()
-                                                                                   { throw new NotImplementedException("parser.y:7706"); }
+                                                                                   {
+		String t = NewStringEmpty();
+		yyval.node = new_node("cdecl");
+		Setattr(yyval.node,"type",yyvs[yyvsp + (-4)].type);
+		Setattr(yyval.node,"name",yyvs[yyvsp + (-5)].str);
+		 Setattr(yyval.node,"storage",yyvs[yyvsp + (-6)].str);
+		SwigType_add_function(t,yyvs[yyvsp + (-2)].pl);
+		if (yyvs[yyvsp + (0)].dtype.qualifier != null) {
+		  SwigType_push(t,yyvs[yyvsp + (0)].dtype.qualifier);
+		}
+		if (yyvs[yyvsp + (0)].dtype.val != null) {
+		  Setattr(yyval.node,"value",yyvs[yyvsp + (0)].dtype.val);
+		}
+		Setattr(yyval.node,"refqualifier",yyvs[yyvsp + (0)].dtype.refqualifier);
+		Setattr(yyval.node,"decl",t);
+		Setattr(yyval.node,"parms",yyvs[yyvsp + (-2)].pl);
+		Setattr(yyval.node,"conversion_operator","1");
+		add_symbols(yyval.node);
+		Delete(yyvs[yyvsp + (-5)].str);
+		Delete(yyvs[yyvsp + (-6)].str);
+              }
 
   /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR auto_type_holder conversion_declarator LPAREN parms RPAREN cpp_vend  */
   private static void yyreduce_284()
-                                                                                                                     { throw new NotImplementedException("parser.y:7729"); }
+                                                                                                                     {
+                SwigType t = yyvs[yyvsp + (-4)].type;
+                yyval.node = new_node("cdecl");
+                set_auto_type(yyval.node, yyvs[yyvsp + (-5)].autotype.qualifier, yyvs[yyvsp + (-5)].autotype.conceptid);
+                SetFlag(yyval.node, "autodeducefrombody");
+                Setattr(yyval.node, "name", yyvs[yyvsp + (-6)].str);
+                Setattr(yyval.node, "storage", yyvs[yyvsp + (-7)].str);
+                SwigType_add_function(t, yyvs[yyvsp + (-2)].pl);
+                if (yyvs[yyvsp + (0)].dtype.qualifier != null)
+                  SwigType_push(t, yyvs[yyvsp + (0)].dtype.qualifier);
+                if (yyvs[yyvsp + (0)].dtype.val != null)
+                  Setattr(yyval.node, "value", yyvs[yyvsp + (0)].dtype.val);
+                Setattr(yyval.node, "refqualifier", yyvs[yyvsp + (0)].dtype.refqualifier);
+                Setattr(yyval.node, "decl", t);
+                Setattr(yyval.node, "parms", yyvs[yyvsp + (-2)].pl);
+                Setattr(yyval.node, "conversion_operator", "1");
+                add_symbols(yyval.node);
+                Delete(t);
+                Delete(yyvs[yyvsp + (-6)].str);
+                Delete(yyvs[yyvsp + (-7)].str);
+              }
 
   /* conversion_declarator: %empty  */
   private static void yyreduce_285()
-                               { throw new NotImplementedException("parser.y:7753"); }
+                               {
+                yyval.type = NewStringEmpty();
+              }
 
   /* conversion_declarator: AND  */
   private static void yyreduce_287()
-                    { throw new NotImplementedException("parser.y:7757"); }
+                    {
+                yyval.type = NewStringEmpty();
+                SwigType_add_reference(yyval.type);
+              }
 
   /* conversion_declarator: LAND  */
   private static void yyreduce_288()
-                     { throw new NotImplementedException("parser.y:7761"); }
+                     {
+                yyval.type = NewStringEmpty();
+                SwigType_add_rvalue_reference(yyval.type);
+              }
 
   /* conversion_declarator: pointer AND  */
   private static void yyreduce_289()
-                            { throw new NotImplementedException("parser.y:7765"); }
+                            {
+                yyval.type = yyvs[yyvsp + (-1)].type;
+                SwigType_add_reference(yyval.type);
+              }
 
   /* conversion_declarator: pointer LAND  */
   private static void yyreduce_290()
-                             { throw new NotImplementedException("parser.y:7769"); }
+                             {
+                yyval.type = yyvs[yyvsp + (-1)].type;
+                SwigType_add_rvalue_reference(yyval.type);
+              }
 
   /* cpp_catch_decl: CATCH LPAREN parms RPAREN LBRACE  */
   private static void yyreduce_291()
-                                                  { throw new NotImplementedException("parser.y:7777"); }
+                                                  {
+                 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                 yyval.node = null;
+               }
 
   /* cpp_static_assert: STATIC_ASSERT LPAREN  */
   private static void yyreduce_292()
-                                         { throw new NotImplementedException("parser.y:7785"); }
+                                         {
+                if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+                yyval.node = null;
+              }
 
   /* cpp_protection_decl: PUBLIC COLON  */
   private static void yyreduce_293()
-                                   { throw new NotImplementedException("parser.y:7792"); }
+                                   { 
+                yyval.node = new_node("access");
+		Setattr(yyval.node,"kind","public");
+                cplus_mode = CPLUS_PUBLIC;
+              }
 
   /* cpp_protection_decl: PRIVATE COLON  */
   private static void yyreduce_294()
-                              { throw new NotImplementedException("parser.y:7799"); }
+                              { 
+                yyval.node = new_node("access");
+                Setattr(yyval.node,"kind","private");
+		cplus_mode = CPLUS_PRIVATE;
+	      }
 
   /* cpp_protection_decl: PROTECTED COLON  */
   private static void yyreduce_295()
-                                { throw new NotImplementedException("parser.y:7807"); }
+                                { 
+		yyval.node = new_node("access");
+		Setattr(yyval.node,"kind","protected");
+		cplus_mode = CPLUS_PROTECTED;
+	      }
 
   /* cpp_vend: cpp_const SEMI  */
   private static void yyreduce_306()
-                                { throw new NotImplementedException("parser.y:7830"); }
+                                { 
+                     Clear(scanner_ccode);
+                     yyval.dtype = yyvs[yyvsp + (-1)].dtype;
+               }
 
   /* cpp_vend: cpp_const EQUAL definetype SEMI  */
   private static void yyreduce_307()
-                                                 { throw new NotImplementedException("parser.y:7834"); }
+                                                 { 
+                     Clear(scanner_ccode);
+                     yyval.dtype = yyvs[yyvsp + (-3)].dtype;
+                     yyval.dtype.val = yyvs[yyvsp + (-1)].dtype.val;
+               }
 
   /* cpp_vend: cpp_const LBRACE  */
   private static void yyreduce_308()
-                                  { throw new NotImplementedException("parser.y:7839"); }
+                                  { 
+                     if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                     yyval.dtype = yyvs[yyvsp + (-1)].dtype;
+               }
 
   /* anonymous_bitfield: storage_class anon_bitfield_type COLON expr SEMI  */
   private static void yyreduce_309()
-                                                                       { throw new NotImplementedException("parser.y:7846"); }
+                                                                       { Delete(yyvs[yyvsp + (-4)].str); }
 
   /* anon_bitfield_type: idcolon  */
   private static void yyreduce_313()
@@ -4548,59 +7679,124 @@ public static partial class parser_y {
 
   /* storage_class: storage_class_list  */
   private static void yyreduce_314()
-                                    { throw new NotImplementedException("parser.y:7859"); }
+                                    {
+		 String r = NewStringEmpty();
+
+		 /* Check for invalid combinations. */
+		 if (multiple_bits_set((uint)(yyvs[yyvsp + (0)].intvalue & (SWIG_STORAGE_CLASS_EXTERN |
+					     SWIG_STORAGE_CLASS_STATIC)))) {
+		   Swig_error(cparse_file, cparse_line, "Storage class can't be both 'static' and 'extern'");
+		 }
+		 if (multiple_bits_set((uint)(yyvs[yyvsp + (0)].intvalue & (SWIG_STORAGE_CLASS_EXTERNC |
+					     SWIG_STORAGE_CLASS_EXTERN |
+					     SWIG_STORAGE_CLASS_EXTERNCPP)))) {
+		   Swig_error(cparse_file, cparse_line, "Declaration can only be one of 'extern', 'extern \"C\"' and 'extern \"C++\"'");
+		 }
+
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_TYPEDEF) != 0) {
+		   Append(r, "typedef ");
+		 } else {
+		   if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_EXTERNC) != 0)
+		     Append(r, "externc ");
+		   if ((yyvs[yyvsp + (0)].intvalue & (SWIG_STORAGE_CLASS_EXTERN|SWIG_STORAGE_CLASS_EXTERNCPP)) != 0)
+		     Append(r, "extern ");
+		   if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_STATIC) != 0)
+		     Append(r, "static ");
+		 }
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_VIRTUAL) != 0)
+		   Append(r, "virtual ");
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_FRIEND) != 0)
+		   Append(r, "friend ");
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_EXPLICIT) != 0)
+		   Append(r, "explicit ");
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_CONSTEXPR) != 0)
+		   Append(r, "constexpr ");
+		 if ((yyvs[yyvsp + (0)].intvalue & SWIG_STORAGE_CLASS_THREAD_LOCAL) != 0)
+		   Append(r, "thread_local ");
+		 if (Len(r) == 0) {
+		   Delete(r);
+		   yyval.str = null;
+		 } else {
+		   Chop(r);
+		   yyval.str = r;
+		 }
+	       }
 
   /* storage_class: %empty  */
   private static void yyreduce_315()
-                        { throw new NotImplementedException("parser.y:7901"); }
+                        { yyval.str = null; }
 
   /* storage_class_list: storage_class_list storage_class_raw  */
   private static void yyreduce_317()
-                                                          { throw new NotImplementedException("parser.y:7905"); }
+                                                          {
+		  if ((yyvs[yyvsp + (-1)].intvalue & yyvs[yyvsp + (0)].intvalue) != 0) {
+		    Swig_error(cparse_file, cparse_line, "Repeated storage class or type specifier '%s'\n", storage_class_string(yyvs[yyvsp + (0)].intvalue));
+		  }
+		  yyval.intvalue = yyvs[yyvsp + (-1)].intvalue | yyvs[yyvsp + (0)].intvalue;
+	       }
 
   /* storage_class_raw: EXTERN  */
   private static void yyreduce_318()
-                            { throw new NotImplementedException("parser.y:7913"); }
+                            { yyval.intvalue = SWIG_STORAGE_CLASS_EXTERN; }
 
   /* storage_class_raw: EXTERN string  */
   private static void yyreduce_319()
-                               { throw new NotImplementedException("parser.y:7914"); }
+                               {
+		   if (Strcmp(yyvs[yyvsp + (0)].str,"C") == 0) {
+		     yyval.intvalue = SWIG_STORAGE_CLASS_EXTERNC;
+		   } else if (Strcmp(yyvs[yyvsp + (0)].str,"C++") == 0) {
+		     yyval.intvalue = SWIG_STORAGE_CLASS_EXTERNCPP;
+		   } else {
+		     Swig_warning(WARN_PARSE_UNDEFINED_EXTERN,cparse_file, cparse_line,"Unrecognized extern type \"%s\".\n", yyvs[yyvsp + (0)].str);
+		     yyval.intvalue = 0;
+		   }
+	       }
 
   /* storage_class_raw: STATIC  */
   private static void yyreduce_320()
-                        { throw new NotImplementedException("parser.y:7924"); }
+                        { yyval.intvalue = SWIG_STORAGE_CLASS_STATIC; }
 
   /* storage_class_raw: TYPEDEF  */
   private static void yyreduce_321()
-                         { throw new NotImplementedException("parser.y:7925"); }
+                         { yyval.intvalue = SWIG_STORAGE_CLASS_TYPEDEF; }
 
   /* storage_class_raw: VIRTUAL  */
   private static void yyreduce_322()
-                         { throw new NotImplementedException("parser.y:7926"); }
+                         { yyval.intvalue = SWIG_STORAGE_CLASS_VIRTUAL; }
 
   /* storage_class_raw: FRIEND  */
   private static void yyreduce_323()
-                        { throw new NotImplementedException("parser.y:7927"); }
+                        { yyval.intvalue = SWIG_STORAGE_CLASS_FRIEND; }
 
   /* storage_class_raw: EXPLICIT  */
   private static void yyreduce_324()
-                          { throw new NotImplementedException("parser.y:7928"); }
+                          { yyval.intvalue = SWIG_STORAGE_CLASS_EXPLICIT; }
 
   /* storage_class_raw: CONSTEXPR  */
   private static void yyreduce_325()
-                           { throw new NotImplementedException("parser.y:7929"); }
+                           { yyval.intvalue = SWIG_STORAGE_CLASS_CONSTEXPR; }
 
   /* storage_class_raw: THREAD_LOCAL  */
   private static void yyreduce_326()
-                              { throw new NotImplementedException("parser.y:7930"); }
+                              { yyval.intvalue = SWIG_STORAGE_CLASS_THREAD_LOCAL; }
 
   /* parms: rawparms  */
   private static void yyreduce_327()
-                          { throw new NotImplementedException("parser.y:7937"); }
+                          {
+                 Parm p;
+		 yyval.pl = yyvs[yyvsp + (0)].pl;
+		 p = yyvs[yyvsp + (0)].pl;
+                 while (p != null) {
+		   Replace(Getattr(p,"type"),"typename ", "", DOH_REPLACE_ANY);
+                   p = nextSibling(p);
+                 }
+               }
 
   /* fn_parms: THIS parms  */
   private static void yyreduce_329()
-                                { throw new NotImplementedException("parser.y:7951"); }
+                                {
+                 yyval.pl = mark_explicit_object_parameter(yyvs[yyvsp + (0)].pl);
+               }
 
   /* rawparms: parm  */
   private static void yyreduce_330()
@@ -4608,647 +7804,1501 @@ public static partial class parser_y {
 
   /* rawparms: parm DOXYGENPOSTSTRING  */
   private static void yyreduce_331()
-                                         { throw new NotImplementedException("parser.y:7958"); }
+                                         {
+		  set_comment(yyvs[yyvsp + (-1)].p, yyvs[yyvsp + (0)].str);
+		  yyval.pl = yyvs[yyvsp + (-1)].p;
+		}
 
   /* rawparms: parm DOXYGENSTRING  */
   private static void yyreduce_332()
-                                     { throw new NotImplementedException("parser.y:7962"); }
+                                     {
+		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
+		  set_comment(yyvs[yyvsp + (-1)].p, yyvs[yyvsp + (0)].str);
+		  yyval.pl = yyvs[yyvsp + (-1)].p;
+		}
 
   /* rawparms: parm COMMA fn_parms  */
   private static void yyreduce_333()
-                                            { throw new NotImplementedException("parser.y:7967"); }
+                                            {
+                  if (yyvs[yyvsp + (0)].pl != null) {
+                    reject_explicit_object_parameter(yyvs[yyvsp + (0)].pl);
+                    set_nextSibling(yyvs[yyvsp + (-2)].p, yyvs[yyvsp + (0)].pl);
+		  }
+		  yyval.pl = yyvs[yyvsp + (-2)].p;
+		}
 
   /* rawparms: parm DOXYGENPOSTSTRING COMMA fn_parms  */
   private static void yyreduce_334()
-                                                              { throw new NotImplementedException("parser.y:7974"); }
+                                                              {
+                  if (yyvs[yyvsp + (0)].pl != null) {
+                    reject_explicit_object_parameter(yyvs[yyvsp + (0)].pl);
+                    set_nextSibling(yyvs[yyvsp + (-3)].p, yyvs[yyvsp + (0)].pl);
+		  }
+		  set_comment(yyvs[yyvsp + (-3)].p, yyvs[yyvsp + (-2)].str);
+		  yyval.pl = yyvs[yyvsp + (-3)].p;
+		}
 
   /* rawparms: parm COMMA DOXYGENPOSTSTRING fn_parms  */
   private static void yyreduce_335()
-                                                              { throw new NotImplementedException("parser.y:7982"); }
+                                                              {
+                  if (yyvs[yyvsp + (0)].pl != null) {
+                    reject_explicit_object_parameter(yyvs[yyvsp + (0)].pl);
+                    set_nextSibling(yyvs[yyvsp + (-3)].p, yyvs[yyvsp + (0)].pl);
+		  }
+		  set_comment(yyvs[yyvsp + (-3)].p, yyvs[yyvsp + (-1)].str);
+		  yyval.pl = yyvs[yyvsp + (-3)].p;
+		}
 
   /* rawparms: %empty  */
   private static void yyreduce_336()
-                         { throw new NotImplementedException("parser.y:7990"); }
+                         {
+		  yyval.pl = null;
+		}
 
   /* parm_no_dox: rawtype parameter_declarator  */
   private static void yyreduce_337()
-                                               { throw new NotImplementedException("parser.y:7995"); }
+                                               {
+                   SwigType_push(yyvs[yyvsp + (-1)].type,yyvs[yyvsp + (0)].decl.type);
+		   yyval.p = NewParmWithoutFileLineInfo(yyvs[yyvsp + (-1)].type,yyvs[yyvsp + (0)].decl.id);
+		   Setfile(yyval.p,cparse_file);
+		   Setline(yyval.p,cparse_line);
+		   if (yyvs[yyvsp + (0)].decl.defarg != null)
+		     Setattr(yyval.p, "value", yyvs[yyvsp + (0)].decl.defarg);
+		   if (yyvs[yyvsp + (0)].decl.stringdefarg != null)
+		     Setattr(yyval.p, "stringval", yyvs[yyvsp + (0)].decl.stringdefarg);
+		   if (yyvs[yyvsp + (0)].decl.numdefarg != null)
+		     Setattr(yyval.p, "numval", yyvs[yyvsp + (0)].decl.numdefarg);
+		}
 
   /* parm_no_dox: auto_type_holder parameter_declarator  */
   private static void yyreduce_338()
-                                                        { throw new NotImplementedException("parser.y:8007"); }
+                                                        {
+                   /* C++14 generic lambda parm or C++20 abbreviated function template parm, in any of the placeholder
+                    * spellings, e.g. 'auto x', 'const auto& x', 'auto const& x', 'Numeric auto x', 'const Numeric auto& x'. */
+                   SwigType t = auto_type_holder_type(yyvs[yyvsp + (-1)].autotype.qualifier, yyvs[yyvsp + (-1)].autotype.conceptid);
+                   SwigType_push(t, yyvs[yyvsp + (0)].decl.type);
+                   yyval.p = NewParmWithoutFileLineInfo(t, yyvs[yyvsp + (0)].decl.id);
+                   Setfile(yyval.p, cparse_file);
+                   Setline(yyval.p, cparse_line);
+                   if (yyvs[yyvsp + (0)].decl.defarg != null)
+                     Setattr(yyval.p, "value", yyvs[yyvsp + (0)].decl.defarg);
+                   if (yyvs[yyvsp + (0)].decl.stringdefarg != null)
+                     Setattr(yyval.p, "stringval", yyvs[yyvsp + (0)].decl.stringdefarg);
+                   if (yyvs[yyvsp + (0)].decl.numdefarg != null)
+                     Setattr(yyval.p, "numval", yyvs[yyvsp + (0)].decl.numdefarg);
+                }
 
   /* parm_no_dox: auto_type_holder ELLIPSIS parameter_declarator  */
   private static void yyreduce_339()
-                                                                 { throw new NotImplementedException("parser.y:8022"); }
+                                                                 {
+                   /* C++20 abbreviated function template parameter pack written with an undecorated placeholder,
+                    * e.g. 'auto... args', 'auto...', 'Numeric auto... args'.  A decorated placeholder such as
+                    * 'auto&&... args' or 'auto*... args' is matched by the rule above instead, the ellipsis being
+                    * part of the declarator there.  The undecorated spelling needs its own rule because nothing
+                    * follows the placeholder for the declarator to start with, which makes the ellipsis look like
+                    * the one ending a C style variadic parameter list. */
+                   SwigType t = auto_type_holder_type(yyvs[yyvsp + (-2)].autotype.qualifier, yyvs[yyvsp + (-2)].autotype.conceptid);
+                   SwigType_add_variadic(t);
+                   SwigType_push(t, yyvs[yyvsp + (0)].decl.type);
+                   yyval.p = NewParmWithoutFileLineInfo(t, yyvs[yyvsp + (0)].decl.id);
+                   Setfile(yyval.p, cparse_file);
+                   Setline(yyval.p, cparse_line);
+                }
 
   /* parm_no_dox: ELLIPSIS  */
   private static void yyreduce_340()
-                           { throw new NotImplementedException("parser.y:8036"); }
+                           {
+		  SwigType t = NewString("v(...)");
+		  yyval.p = NewParmWithoutFileLineInfo(t, null);
+		  Setfile(yyval.p,cparse_file);
+		  Setline(yyval.p,cparse_line);
+		}
 
   /* parm: DOXYGENSTRING parm_no_dox  */
   private static void yyreduce_342()
-                                            { throw new NotImplementedException("parser.y:8045"); }
+                                            {
+		  yyval.p = yyvs[yyvsp + (0)].p;
+		  set_comment(yyvs[yyvsp + (0)].p, yyvs[yyvsp + (-1)].str);
+		}
 
   /* valparms: valparms_builder  */
   private static void yyreduce_343()
-                            { throw new NotImplementedException("parser.y:8051"); }
+                            {
+		 yyval.p = yyvs[yyvsp + (0)].pbuilder.parms;
+                 for (Parm p = yyval.p; p != null; p = nextSibling(p)) {
+		   if (Getattr(p,"type") != null) {
+		     Replace(Getattr(p,"type"),"typename ", "", DOH_REPLACE_ANY);
+		   }
+                 }
+	       }
 
   /* valparms: %empty  */
   private static void yyreduce_344()
-                        { throw new NotImplementedException("parser.y:8059"); }
+                        {
+		 yyval.p = null;
+	       }
 
   /* valparms_builder: valparm  */
   private static void yyreduce_345()
-                           { throw new NotImplementedException("parser.y:8064"); }
+                           {
+		    yyval.pbuilder.parms = yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+		  }
 
   /* valparms_builder: valparms_builder COMMA valparm  */
   private static void yyreduce_346()
-                                                       { throw new NotImplementedException("parser.y:8067"); }
+                                                       {
+		    // Build a linked list in the order specified, but avoiding
+		    // a right recursion rule because "Right recursion uses up
+		    // space on the Bison stack in proportion to the number of
+		    // elements in the sequence".
+		    set_nextSibling(yyvs[yyvsp + (-2)].pbuilder.last, yyvs[yyvsp + (0)].p);
+		    yyval.pbuilder.parms = yyvs[yyvsp + (-2)].pbuilder.parms;
+		    yyval.pbuilder.last = yyvs[yyvsp + (0)].p;
+		  }
 
   /* valparm: parm  */
   private static void yyreduce_347()
-                      { throw new NotImplementedException("parser.y:8078"); }
+                      {
+		  yyval.p = yyvs[yyvsp + (0)].p;
+		  {
+		    /* We need to make a possible adjustment for integer parameters. */
+		    SwigType type;
+		    Node     n = null;
+
+		    while (n == null) {
+		      type = Getattr(yyvs[yyvsp + (0)].p,"type");
+		      n = Swig_symbol_clookup(type,null);     /* See if we can find a node that matches the typename */
+		      if ((n != null) && (Strcmp(nodeType(n),"cdecl") == 0)) {
+			SwigType decl = Getattr(n,"decl");
+			if (!SwigType_isfunction(decl)) {
+			  String value = Getattr(n,"value");
+			  if (value != null) {
+			    String v = Copy(value);
+			    Setattr(yyvs[yyvsp + (0)].p,"type",v);
+                            /* The "type" is now the variable's value, an argument for a non-type template parameter */
+                            SetFlag(yyvs[yyvsp + (0)].p, "variablevalue");
+			    Delete(v);
+			    n = null;
+			  }
+			}
+		      } else {
+			break;
+		      }
+		    }
+		  }
+
+               }
 
   /* valparm: valexpr  */
   private static void yyreduce_348()
-                         { throw new NotImplementedException("parser.y:8108"); }
+                         {
+                  yyval.p = NewParmWithoutFileLineInfo(null, null);
+                  Setfile(yyval.p,cparse_file);
+		  Setline(yyval.p,cparse_line);
+		  Setattr(yyval.p,"value",yyvs[yyvsp + (0)].dtype.val);
+		  if (yyvs[yyvsp + (0)].dtype.stringval != null) Setattr(yyval.p, "stringval", yyvs[yyvsp + (0)].dtype.stringval);
+		  if (yyvs[yyvsp + (0)].dtype.numval != null) Setattr(yyval.p, "numval", yyvs[yyvsp + (0)].dtype.numval);
+                  SetInt(yyval.p, "valuetypecode", yyvs[yyvsp + (0)].dtype.type);
+               }
 
   /* def_args: EQUAL definetype  */
   private static void yyreduce_349()
-                                  { yyval.dtype = yyvs[yyvsp + (0)].dtype; }
+                                  {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+               }
 
   /* def_args: EQUAL array_type_id  */
   private static void yyreduce_350()
-                                     { throw new NotImplementedException("parser.y:8122"); }
+                                     {
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = yyvs[yyvsp + (0)].type;
+                 yyval.dtype.type = T_UNKNOWN;
+               }
 
   /* def_args: EQUAL expr type_id_pointer  */
   private static void yyreduce_351()
-                                            { throw new NotImplementedException("parser.y:8127"); }
+                                            {
+                 /* A pointer or reference type-id, such as the 'int *' default of 'template<Concept T = int *>', with the
+                    base type parsed as an expression */
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = Copy(yyvs[yyvsp + (-1)].dtype.val);
+                 SwigType_push(yyval.dtype.val, yyvs[yyvsp + (0)].type);
+                 yyval.dtype.type = T_UNKNOWN;
+                 Delete(yyvs[yyvsp + (0)].type);
+               }
 
   /* def_args: EQUAL expr type_id_pointer new_array_declarator  */
   private static void yyreduce_352()
-                                                                 { throw new NotImplementedException("parser.y:8136"); }
+                                                                 {
+                 /* An array of pointers type-id, such as 'int *[2]' */
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = Copy(yyvs[yyvsp + (-2)].dtype.val);
+                 SwigType_push(yyval.dtype.val, yyvs[yyvsp + (-1)].type);
+                 SwigType_push(yyval.dtype.val, yyvs[yyvsp + (0)].type);
+                 yyval.dtype.type = T_UNKNOWN;
+                 Delete(yyvs[yyvsp + (-1)].type);
+                 Delete(yyvs[yyvsp + (0)].type);
+               }
 
   /* def_args: EQUAL LBRACE  */
   private static void yyreduce_353()
-                              { throw new NotImplementedException("parser.y:8146"); }
+                              {
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewString(scanner_ccode);
+		 yyval.dtype.type = T_UNKNOWN;
+	       }
 
   /* def_args: EQUAL new_expression  */
   private static void yyreduce_354()
-                                      { yyval.dtype = yyvs[yyvsp + (0)].dtype; }
+                                      {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+               }
 
   /* def_args: %empty  */
   private static void yyreduce_355()
-                        { throw new NotImplementedException("parser.y:8155"); }
+                        {
+		 yyval.dtype = default_dtype;
+                 yyval.dtype.type = T_UNKNOWN;
+               }
 
   /* type_id_pointer: STAR  */
   private static void yyreduce_356()
-                       { throw new NotImplementedException("parser.y:8164"); }
+                       {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_pointer(yyval.type);
+                }
 
   /* type_id_pointer: STAR type_qualifier  */
   private static void yyreduce_357()
-                                      { throw new NotImplementedException("parser.y:8168"); }
+                                      {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_pointer(yyval.type);
+                  SwigType_push(yyval.type, yyvs[yyvsp + (0)].str);
+                }
 
   /* type_id_pointer: STAR type_id_pointer  */
   private static void yyreduce_358()
-                                           { throw new NotImplementedException("parser.y:8173"); }
+                                           {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_pointer(yyval.type);
+                  SwigType_push(yyval.type, yyvs[yyvsp + (0)].type);
+                  Delete(yyvs[yyvsp + (0)].type);
+                }
 
   /* type_id_pointer: STAR type_qualifier type_id_pointer  */
   private static void yyreduce_359()
-                                                          { throw new NotImplementedException("parser.y:8179"); }
+                                                          {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_pointer(yyval.type);
+                  SwigType_push(yyval.type, yyvs[yyvsp + (-1)].str);
+                  SwigType_push(yyval.type, yyvs[yyvsp + (0)].type);
+                  Delete(yyvs[yyvsp + (0)].type);
+                }
 
   /* type_id_pointer: AND  */
   private static void yyreduce_360()
-                      { throw new NotImplementedException("parser.y:8186"); }
+                      {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_reference(yyval.type);
+                }
 
   /* type_id_pointer: LAND  */
   private static void yyreduce_361()
-                       { throw new NotImplementedException("parser.y:8190"); }
+                       {
+                  yyval.type = NewStringEmpty();
+                  SwigType_add_rvalue_reference(yyval.type);
+                }
 
   /* new_expression: new_expression_head  */
   private static void yyreduce_362()
-                                     { throw new NotImplementedException("parser.y:8198"); }
+                                     {
+                   yyval.dtype = new_expression_dtype(yyvs[yyvsp + (0)].dtype, yychar);
+                   if (new_expression_lookahead_continues(yychar))
+                     yyclearin();
+                 }
 
   /* new_expression_head: new_keyword new_type_id new_initializer_opt  */
   private static void yyreduce_363()
-                                                                  { throw new NotImplementedException("parser.y:8207"); }
+                                                                  {
+                   yyval.dtype = new_expression_head_dtype(yyvs[yyvsp + (-2)].str, null, yyvs[yyvsp + (-1)].type, yyvs[yyvsp + (0)].str, new_expression_type(yyvs[yyvsp + (-1)].type));
+                 }
 
   /* new_expression_head: new_keyword new_placement new_type_id new_initializer_opt  */
   private static void yyreduce_364()
-                                                                           { throw new NotImplementedException("parser.y:8210"); }
+                                                                           {
+                   yyval.dtype = new_expression_head_dtype(yyvs[yyvsp + (-3)].str, yyvs[yyvsp + (-2)].str, yyvs[yyvsp + (-1)].type, yyvs[yyvsp + (0)].str, new_expression_type(yyvs[yyvsp + (-1)].type));
+                 }
 
   /* new_expression_head: new_keyword new_placement new_initializer_opt  */
   private static void yyreduce_365()
-                                                               { throw new NotImplementedException("parser.y:8213"); }
+                                                               {
+                   yyval.dtype = new_expression_head_dtype(yyvs[yyvsp + (-2)].str, yyvs[yyvsp + (-1)].str, null, yyvs[yyvsp + (0)].str, null);
+                 }
 
   /* new_expression_head: new_keyword new_auto_holder new_auto_lparen expr RPAREN  */
   private static void yyreduce_366()
-                                                                         { throw new NotImplementedException("parser.y:8219"); }
+                                                                         {
+                   yyval.dtype = new_auto_expression_head_dtype(yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-3)].str, yyvs[yyvsp + (-1)].dtype, NewStringf("(%s)", yyvs[yyvsp + (-1)].dtype.val));
+                   Delete(yyvs[yyvsp + (-2)].group.text);
+                 }
 
   /* new_expression_head: new_keyword new_auto_holder new_auto_lparen error  */
   private static void yyreduce_367()
-                                                                   { throw new NotImplementedException("parser.y:8223"); }
+                                                                   {
+                   if (skip_to_bracket_depth('(', ')', yyvs[yyvsp + (-1)].group.depth) < 0) Exit(EXIT_FAILURE);
+                   yyclearin();
+                   yyval.dtype = new_auto_expression_head_dtype(yyvs[yyvsp + (-3)].str, yyvs[yyvsp + (-2)].str, null, yyvs[yyvsp + (-1)].group.text);
+                 }
 
   /* new_expression_head: new_keyword new_auto_holder new_auto_lbrace expr RBRACE  */
   private static void yyreduce_368()
-                                                                         { throw new NotImplementedException("parser.y:8228"); }
+                                                                         {
+                   yyval.dtype = new_auto_expression_head_dtype(yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-3)].str, yyvs[yyvsp + (-1)].dtype, NewStringf("{%s}", yyvs[yyvsp + (-1)].dtype.val));
+                   Delete(yyvs[yyvsp + (-2)].group.text);
+                 }
 
   /* new_expression_head: new_keyword new_auto_holder new_auto_lbrace error  */
   private static void yyreduce_369()
-                                                                   { throw new NotImplementedException("parser.y:8232"); }
+                                                                   {
+                   if (skip_to_bracket_depth('{', '}', yyvs[yyvsp + (-1)].group.depth) < 0) Exit(EXIT_FAILURE);
+                   yyclearin();
+                   yyval.dtype = new_auto_expression_head_dtype(yyvs[yyvsp + (-3)].str, yyvs[yyvsp + (-2)].str, null, yyvs[yyvsp + (-1)].group.text);
+                 }
 
   /* new_auto_lparen: LPAREN  */
   private static void yyreduce_370()
-                         { throw new NotImplementedException("parser.y:8242"); }
+                         {
+                   yyval.group.text = get_raw_text_balanced('(', ')');
+                   if (yyval.group.text == null) Exit(EXIT_FAILURE);
+                   yyval.group.depth = bracket_depth_outside('(');
+                 }
 
   /* new_auto_lbrace: LBRACE  */
   private static void yyreduce_371()
-                         { throw new NotImplementedException("parser.y:8249"); }
+                         {
+                   yyval.group.text = get_raw_text_balanced('{', '}');
+                   if (yyval.group.text == null) Exit(EXIT_FAILURE);
+                   yyval.group.depth = bracket_depth_outside('{');
+                 }
 
   /* new_auto_holder: AUTO  */
   private static void yyreduce_372()
-                       { throw new NotImplementedException("parser.y:8257"); }
+                       {
+                   yyval.str = null;
+                 }
 
   /* new_auto_holder: type_qualifier AUTO  */
   private static void yyreduce_373()
-                                     { yyval.str = yyvs[yyvsp + (-1)].str; }
+                                     {
+                   yyval.str = yyvs[yyvsp + (-1)].str;
+                 }
 
   /* new_keyword: NEW_KW  */
   private static void yyreduce_374()
-                        { throw new NotImplementedException("parser.y:8266"); }
+                        {
+                   yyval.str = NewString("new");
+                 }
 
   /* new_keyword: NONID DCOLON NEW_KW  */
   private static void yyreduce_375()
-                                     { throw new NotImplementedException("parser.y:8270"); }
+                                     {
+                   yyval.str = NewString("::new");
+                 }
 
   /* new_type_id: type pointer  */
   private static void yyreduce_377()
-                              { throw new NotImplementedException("parser.y:8278"); }
+                              {
+                   yyval.type = yyvs[yyvsp + (-1)].type;
+                   SwigType_push(yyval.type, yyvs[yyvsp + (0)].type);
+                 }
 
   /* new_type_id: type new_array_declarator  */
   private static void yyreduce_378()
-                                           { throw new NotImplementedException("parser.y:8282"); }
+                                           {
+                   yyval.type = yyvs[yyvsp + (-1)].type;
+                   SwigType_push(yyval.type, yyvs[yyvsp + (0)].type);
+                 }
 
   /* new_type_id: type pointer new_array_declarator  */
   private static void yyreduce_379()
-                                                   { throw new NotImplementedException("parser.y:8286"); }
+                                                   {
+                   yyval.type = yyvs[yyvsp + (-2)].type;
+                   SwigType_push(yyval.type, yyvs[yyvsp + (-1)].type);
+                   SwigType_push(yyval.type, yyvs[yyvsp + (0)].type);
+                 }
 
   /* new_array_declarator: LBRACKET expr RBRACKET  */
   private static void yyreduce_380()
-                                              { throw new NotImplementedException("parser.y:8295"); }
+                                              {
+                   yyval.type = NewStringEmpty();
+                   SwigType_add_array(yyval.type, yyvs[yyvsp + (-1)].dtype.val);
+                 }
 
   /* new_array_declarator: LBRACKET RBRACKET  */
   private static void yyreduce_381()
-                                   { throw new NotImplementedException("parser.y:8299"); }
+                                   {
+                   yyval.type = NewStringEmpty();
+                   SwigType_add_array(yyval.type, "");
+                 }
 
   /* new_array_declarator: new_array_declarator LBRACKET expr RBRACKET  */
   private static void yyreduce_382()
-                                                                 { throw new NotImplementedException("parser.y:8303"); }
+                                                                 {
+                   SwigType bound = NewStringEmpty();
+                   SwigType_add_array(bound, yyvs[yyvsp + (-1)].dtype.val);
+                   yyval.type = yyvs[yyvsp + (-3)].type;
+                   Append(yyval.type, bound);
+                   Delete(bound);
+                 }
 
   /* new_placement: LPAREN  */
   private static void yyreduce_383()
-                        { throw new NotImplementedException("parser.y:8312"); }
+                        {
+                   if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                   yyval.str = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
 
   /* new_initializer_opt: LPAREN  */
   private static void yyreduce_384()
-                             { throw new NotImplementedException("parser.y:8320"); }
+                             {
+                   if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                   yyval.str = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
 
   /* new_initializer_opt: LBRACE  */
   private static void yyreduce_385()
-                        { throw new NotImplementedException("parser.y:8326"); }
+                        {
+                   if (skip_balanced('{', '}') < 0)
+                     Exit(EXIT_FAILURE);
+                   yyval.str = Copy(scanner_ccode);
+                   Clear(scanner_ccode);
+                 }
 
   /* new_initializer_opt: %empty  */
   private static void yyreduce_386()
-                                                 { throw new NotImplementedException("parser.y:8332"); }
+                                                 {
+                   yyval.str = null;
+                 }
 
   /* parameter_declarator: declarator def_args  */
   private static void yyreduce_389()
-                                           { throw new NotImplementedException("parser.y:8342"); }
+                                           {
+                 yyval.decl = yyvs[yyvsp + (-1)].decl;
+		 yyval.decl.defarg = yyvs[yyvsp + (0)].dtype.val;
+		 yyval.decl.stringdefarg = yyvs[yyvsp + (0)].dtype.stringval;
+		 yyval.decl.numdefarg = yyvs[yyvsp + (0)].dtype.numval;
+            }
 
   /* parameter_declarator: abstract_declarator def_args  */
   private static void yyreduce_390()
-                                           { throw new NotImplementedException("parser.y:8348"); }
+                                           {
+	      yyval.decl = yyvs[yyvsp + (-1)].decl;
+	      yyval.decl.defarg = yyvs[yyvsp + (0)].dtype.val;
+	      yyval.decl.stringdefarg = yyvs[yyvsp + (0)].dtype.stringval;
+	      yyval.decl.numdefarg = yyvs[yyvsp + (0)].dtype.numval;
+            }
 
   /* parameter_declarator: def_args  */
   private static void yyreduce_391()
-                       { throw new NotImplementedException("parser.y:8354"); }
+                       {
+	      yyval.decl = default_decl;
+	      yyval.decl.defarg = yyvs[yyvsp + (0)].dtype.val;
+	      yyval.decl.stringdefarg = yyvs[yyvsp + (0)].dtype.stringval;
+	      yyval.decl.numdefarg = yyvs[yyvsp + (0)].dtype.numval;
+            }
 
   /* parameter_declarator: direct_declarator LPAREN fn_parms RPAREN qualifiers_exception_specification def_args  */
   private static void yyreduce_392()
-                                                                                                   { throw new NotImplementedException("parser.y:8362"); }
+                                                                                                   {
+              SwigType qualifier = add_noexcept_qualifier(yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (-1)].dtype.nexcept);
+              reject_explicit_object_parameter(yyvs[yyvsp + (-3)].pl);
+              yyval.decl = yyvs[yyvsp + (-5)].decl;
+              declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-3)].pl, qualifier);
+              yyval.decl.defarg = yyvs[yyvsp + (0)].dtype.val;
+              yyval.decl.stringdefarg = yyvs[yyvsp + (0)].dtype.stringval;
+              yyval.decl.numdefarg = yyvs[yyvsp + (0)].dtype.numval;
+	    }
 
   /* plain_declarator: declarator  */
   private static void yyreduce_393()
-                              { yyval.decl = yyvs[yyvsp + (0)].decl; }
+                              {
+                 yyval.decl = yyvs[yyvsp + (0)].decl;
+            }
 
   /* plain_declarator: abstract_declarator  */
   private static void yyreduce_394()
-                                  { yyval.decl = yyvs[yyvsp + (0)].decl; }
+                                  {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+            }
 
   /* plain_declarator: direct_declarator LPAREN fn_parms RPAREN cv_ref_qualifier  */
   private static void yyreduce_395()
-                                                                        { throw new NotImplementedException("parser.y:8381"); }
+                                                                        {
+              reject_explicit_object_parameter(yyvs[yyvsp + (-2)].pl);
+              yyval.decl = yyvs[yyvsp + (-4)].decl;
+              declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].dtype.qualifier);
+	    }
 
   /* plain_declarator: %empty  */
   private static void yyreduce_396()
-                     { throw new NotImplementedException("parser.y:8386"); }
+                     {
+	      yyval.decl = default_decl;
+	    }
 
   /* declarator: pointer notso_direct_declarator  */
   private static void yyreduce_397()
-                                              { throw new NotImplementedException("parser.y:8391"); }
+                                              {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-1)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-1)].type;
+           }
 
   /* declarator: pointer AND notso_direct_declarator  */
   private static void yyreduce_398()
-                                                 { throw new NotImplementedException("parser.y:8399"); }
+                                                 {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      SwigType_add_reference(yyvs[yyvsp + (-2)].type);
+              if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-2)].type;
+           }
 
   /* declarator: pointer LAND notso_direct_declarator  */
   private static void yyreduce_399()
-                                                  { throw new NotImplementedException("parser.y:8408"); }
+                                                  {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      SwigType_add_rvalue_reference(yyvs[yyvsp + (-2)].type);
+              if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-2)].type;
+           }
 
   /* declarator: direct_declarator  */
   private static void yyreduce_400()
-                               { throw new NotImplementedException("parser.y:8417"); }
+                               {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      if (yyval.decl.type == null) yyval.decl.type = NewStringEmpty();
+           }
 
   /* declarator: AND notso_direct_declarator  */
   private static void yyreduce_401()
-                                         { throw new NotImplementedException("parser.y:8421"); }
+                                         {
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     yyval.decl.type = NewStringEmpty();
+	     SwigType_add_reference(yyval.decl.type);
+	     if (yyvs[yyvsp + (0)].decl.type != null) {
+	       SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+	       Delete(yyvs[yyvsp + (0)].decl.type);
+	     }
+           }
 
   /* declarator: LAND notso_direct_declarator  */
   private static void yyreduce_402()
-                                          { throw new NotImplementedException("parser.y:8430"); }
+                                          {
+	     /* Introduced in C++11, move operator && */
+             /* Adds one S/R conflict */
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     yyval.decl.type = NewStringEmpty();
+	     SwigType_add_rvalue_reference(yyval.decl.type);
+	     if (yyvs[yyvsp + (0)].decl.type != null) {
+	       SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+	       Delete(yyvs[yyvsp + (0)].decl.type);
+	     }
+           }
 
   /* declarator: idcolon DSTAR notso_direct_declarator  */
   private static void yyreduce_403()
-                                                   { throw new NotImplementedException("parser.y:8441"); }
+                                                   {
+	     SwigType t = NewStringEmpty();
+
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-2)].str);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(t,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = t;
+	     }
 
   /* declarator: pointer idcolon DSTAR notso_direct_declarator  */
   private static void yyreduce_404()
-                                                           { throw new NotImplementedException("parser.y:8452"); }
+                                                           {
+	     SwigType t = NewStringEmpty();
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-2)].str);
+	     SwigType_push(yyvs[yyvsp + (-3)].type,t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(yyvs[yyvsp + (-3)].type,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = yyvs[yyvsp + (-3)].type;
+	     Delete(t);
+	   }
 
   /* declarator: pointer idcolon DSTAR AND notso_direct_declarator  */
   private static void yyreduce_405()
-                                                               { throw new NotImplementedException("parser.y:8464"); }
+                                                               {
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(yyvs[yyvsp + (-4)].type,yyvs[yyvsp + (-3)].str);
+	     SwigType_add_reference(yyvs[yyvsp + (-4)].type);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(yyvs[yyvsp + (-4)].type,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = yyvs[yyvsp + (-4)].type;
+	   }
 
   /* declarator: idcolon DSTAR AND notso_direct_declarator  */
   private static void yyreduce_406()
-                                                       { throw new NotImplementedException("parser.y:8474"); }
+                                                       {
+	     SwigType t = NewStringEmpty();
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-3)].str);
+	     SwigType_add_reference(t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(t,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = t;
+	   }
 
   /* declarator: pointer ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_407()
-                                                       { throw new NotImplementedException("parser.y:8488"); }
+                                                       {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-2)].type;
+	      SwigType_add_variadic(yyval.decl.type);
+           }
 
   /* declarator: pointer AND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_408()
-                                                          { throw new NotImplementedException("parser.y:8497"); }
+                                                          {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      SwigType_add_reference(yyvs[yyvsp + (-3)].type);
+              if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-3)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-3)].type;
+	      SwigType_add_variadic(yyval.decl.type);
+           }
 
   /* declarator: pointer LAND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_409()
-                                                           { throw new NotImplementedException("parser.y:8507"); }
+                                                           {
+              yyval.decl = yyvs[yyvsp + (0)].decl;
+	      SwigType_add_rvalue_reference(yyvs[yyvsp + (-3)].type);
+              if (yyval.decl.type != null) {
+		SwigType_push(yyvs[yyvsp + (-3)].type,yyval.decl.type);
+		Delete(yyval.decl.type);
+	      }
+	      yyval.decl.type = yyvs[yyvsp + (-3)].type;
+	      SwigType_add_variadic(yyval.decl.type);
+           }
 
   /* declarator: AND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_410()
-                                                  { throw new NotImplementedException("parser.y:8517"); }
+                                                  {
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     yyval.decl.type = NewStringEmpty();
+	     SwigType_add_reference(yyval.decl.type);
+	     SwigType_add_variadic(yyval.decl.type);
+	     if (yyvs[yyvsp + (0)].decl.type != null) {
+	       SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+	       Delete(yyvs[yyvsp + (0)].decl.type);
+	     }
+           }
 
   /* declarator: LAND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_411()
-                                                   { throw new NotImplementedException("parser.y:8527"); }
+                                                   {
+	     /* Introduced in C++11, move operator && */
+             /* Adds one S/R conflict */
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     yyval.decl.type = NewStringEmpty();
+	     SwigType_add_rvalue_reference(yyval.decl.type);
+	     SwigType_add_variadic(yyval.decl.type);
+	     if (yyvs[yyvsp + (0)].decl.type != null) {
+	       SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+	       Delete(yyvs[yyvsp + (0)].decl.type);
+	     }
+           }
 
   /* declarator: idcolon DSTAR ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_412()
-                                                            { throw new NotImplementedException("parser.y:8539"); }
+                                                            {
+	     SwigType t = NewStringEmpty();
+
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-3)].str);
+	     SwigType_add_variadic(t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(t,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = t;
+	     }
 
   /* declarator: pointer idcolon DSTAR ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_413()
-                                                                    { throw new NotImplementedException("parser.y:8551"); }
+                                                                    {
+	     SwigType t = NewStringEmpty();
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-3)].str);
+	     SwigType_add_variadic(t);
+	     SwigType_push(yyvs[yyvsp + (-4)].type,t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(yyvs[yyvsp + (-4)].type,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = yyvs[yyvsp + (-4)].type;
+	     Delete(t);
+	   }
 
   /* declarator: pointer idcolon DSTAR AND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_414()
-                                                                        { throw new NotImplementedException("parser.y:8564"); }
+                                                                        {
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(yyvs[yyvsp + (-5)].type,yyvs[yyvsp + (-4)].str);
+	     SwigType_add_reference(yyvs[yyvsp + (-5)].type);
+	     SwigType_add_variadic(yyvs[yyvsp + (-5)].type);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(yyvs[yyvsp + (-5)].type,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = yyvs[yyvsp + (-5)].type;
+	   }
 
   /* declarator: pointer idcolon DSTAR LAND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_415()
-                                                                         { throw new NotImplementedException("parser.y:8575"); }
+                                                                         {
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(yyvs[yyvsp + (-5)].type,yyvs[yyvsp + (-4)].str);
+	     SwigType_add_rvalue_reference(yyvs[yyvsp + (-5)].type);
+	     SwigType_add_variadic(yyvs[yyvsp + (-5)].type);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(yyvs[yyvsp + (-5)].type,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = yyvs[yyvsp + (-5)].type;
+	   }
 
   /* declarator: idcolon DSTAR AND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_416()
-                                                                { throw new NotImplementedException("parser.y:8586"); }
+                                                                {
+	     SwigType t = NewStringEmpty();
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-4)].str);
+	     SwigType_add_reference(t);
+	     SwigType_add_variadic(t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(t,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = t;
+	   }
 
   /* declarator: idcolon DSTAR LAND ELLIPSIS notso_direct_declarator  */
   private static void yyreduce_417()
-                                                                 { throw new NotImplementedException("parser.y:8598"); }
+                                                                 {
+	     SwigType t = NewStringEmpty();
+	     yyval.decl = yyvs[yyvsp + (0)].decl;
+	     SwigType_add_memberpointer(t,yyvs[yyvsp + (-4)].str);
+	     SwigType_add_rvalue_reference(t);
+	     SwigType_add_variadic(t);
+	     if (yyval.decl.type != null) {
+	       SwigType_push(t,yyval.decl.type);
+	       Delete(yyval.decl.type);
+	     }
+	     yyval.decl.type = t;
+	   }
 
   /* notso_direct_declarator: idcolon  */
   private static void yyreduce_418()
-                                  { throw new NotImplementedException("parser.y:8612"); }
+                                  {
+                /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
+		 yyval.decl = default_decl;
+                 yyval.decl.id = Char(yyvs[yyvsp + (0)].str);
+                  }
 
   /* notso_direct_declarator: NOT idcolon  */
   private static void yyreduce_419()
-                                { throw new NotImplementedException("parser.y:8617"); }
+                                {
+		  yyval.decl = default_decl;
+                  yyval.decl.id = Char(NewStringf("~%s",yyvs[yyvsp + (0)].str));
+                  }
 
   /* notso_direct_declarator: LPAREN idcolon RPAREN  */
   private static void yyreduce_420()
-                                         { throw new NotImplementedException("parser.y:8623"); }
+                                         {
+		  yyval.decl = default_decl;
+                  yyval.decl.id = Char(yyvs[yyvsp + (-1)].str);
+                  }
 
   /* notso_direct_declarator: LPAREN pointer qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_421()
-                                                                                { throw new NotImplementedException("parser.y:8635"); }
+                                                                                {
+		    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    if (yyval.decl.type != null) {
+		      SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+                  }
 
   /* notso_direct_declarator: LPAREN pointer AND qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_422()
-                                                                                    { throw new NotImplementedException("parser.y:8644"); }
+                                                                                    {
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_reference(yyvs[yyvsp + (-3)].type);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(yyvs[yyvsp + (-3)].type, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = yyvs[yyvsp + (-3)].type;
+                  }
 
   /* notso_direct_declarator: LPAREN pointer LAND qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_423()
-                                                                                     { throw new NotImplementedException("parser.y:8653"); }
+                                                                                     {
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_rvalue_reference(yyvs[yyvsp + (-3)].type);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(yyvs[yyvsp + (-3)].type, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = yyvs[yyvsp + (-3)].type;
+                  }
 
   /* notso_direct_declarator: LPAREN AND qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_424()
-                                                                            { throw new NotImplementedException("parser.y:8663"); }
+                                                                            {
+                    SwigType t = NewStringEmpty();
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_reference(t);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(t, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = t;
+                  }
 
   /* notso_direct_declarator: LPAREN LAND qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_425()
-                                                                             { throw new NotImplementedException("parser.y:8673"); }
+                                                                             {
+                    SwigType t = NewStringEmpty();
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_rvalue_reference(t);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(t, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = t;
+                  }
 
   /* notso_direct_declarator: LPAREN idcolon DSTAR qualified_notso_direct_declarator RPAREN  */
   private static void yyreduce_426()
-                                                                                      { throw new NotImplementedException("parser.y:8683"); }
+                                                                                      {
+		    SwigType t;
+		    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t,yyvs[yyvsp + (-3)].str);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(t,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = t;
+		    }
 
   /* notso_direct_declarator: notso_direct_declarator LBRACKET array_dimension RBRACKET  */
   private static void yyreduce_427()
-                                                                                  { throw new NotImplementedException("parser.y:8694"); }
+                                                                                  {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_array(ref yyval.decl, yyvs[yyvsp + (-1)].arraydim.dim, yyvs[yyvsp + (-1)].arraydim.parmonly);
+                  }
 
   /* notso_direct_declarator: notso_direct_declarator LPAREN fn_parms RPAREN  */
   private static void yyreduce_428()
-                                                                       { throw new NotImplementedException("parser.y:8698"); }
+                                                                       {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_function(ref yyval.decl, drop_explicit_object_parameter(yyvs[yyvsp + (-1)].pl, ref yyval.decl.explicit_object_type), null);
+                  }
 
   /* qualified_notso_direct_declarator: notso_direct_declarator LPAREN fn_parms RPAREN function_qualifiers  */
   private static void yyreduce_430()
-                                                                                           { throw new NotImplementedException("parser.y:8709"); }
+                                                                                           {
+                    yyval.decl = yyvs[yyvsp + (-4)].decl;
+                    declarator_add_qualified_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].dtype);
+                  }
 
   /* qualified_function_declarator: direct_declarator LPAREN fn_parms RPAREN function_qualifiers  */
   private static void yyreduce_433()
-                                                                                                 { throw new NotImplementedException("parser.y:8719"); }
+                                                                                                 {
+                    yyval.decl = yyvs[yyvsp + (-4)].decl;
+                    declarator_add_qualified_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].dtype);
+                  }
 
   /* direct_declarator: idcolon  */
   private static void yyreduce_436()
-                            { throw new NotImplementedException("parser.y:8734"); }
+                            {
+                /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
+		 yyval.decl = default_decl;
+                 yyval.decl.id = Char(yyvs[yyvsp + (0)].str);
+                  }
 
   /* direct_declarator: NOT idcolon  */
   private static void yyreduce_437()
-                                { throw new NotImplementedException("parser.y:8740"); }
+                                {
+		  yyval.decl = default_decl;
+                  yyval.decl.id = Char(NewStringf("~%s",yyvs[yyvsp + (0)].str));
+                  }
 
   /* direct_declarator: LPAREN pointer qualified_direct_declarator RPAREN  */
   private static void yyreduce_438()
-                                                                          { throw new NotImplementedException("parser.y:8753"); }
+                                                                          {
+		    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    if (yyval.decl.type != null) {
+		      SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+                  }
 
   /* direct_declarator: LPAREN pointer AND qualified_direct_declarator RPAREN  */
   private static void yyreduce_439()
-                                                                              { throw new NotImplementedException("parser.y:8762"); }
+                                                                              {
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_reference(yyvs[yyvsp + (-3)].type);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(yyvs[yyvsp + (-3)].type, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = yyvs[yyvsp + (-3)].type;
+                  }
 
   /* direct_declarator: LPAREN pointer LAND qualified_direct_declarator RPAREN  */
   private static void yyreduce_440()
-                                                                               { throw new NotImplementedException("parser.y:8771"); }
+                                                                               {
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_rvalue_reference(yyvs[yyvsp + (-3)].type);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(yyvs[yyvsp + (-3)].type, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = yyvs[yyvsp + (-3)].type;
+                  }
 
   /* direct_declarator: LPAREN AND qualified_direct_declarator RPAREN  */
   private static void yyreduce_441()
-                                                                      { throw new NotImplementedException("parser.y:8781"); }
+                                                                      {
+                    SwigType t = NewStringEmpty();
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_reference(t);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(t, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = t;
+                  }
 
   /* direct_declarator: LPAREN LAND qualified_direct_declarator RPAREN  */
   private static void yyreduce_442()
-                                                                       { throw new NotImplementedException("parser.y:8791"); }
+                                                                       {
+                    SwigType t = NewStringEmpty();
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+                    SwigType_add_rvalue_reference(t);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(t, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = t;
+                  }
 
   /* direct_declarator: LPAREN idcolon DSTAR qualified_declarator RPAREN  */
   private static void yyreduce_443()
-                                                                         { throw new NotImplementedException("parser.y:8801"); }
+                                                                         {
+		    SwigType t;
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t,yyvs[yyvsp + (-3)].str);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(t,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = t;
+		  }
 
   /* direct_declarator: LPAREN idcolon DSTAR type_qualifier qualified_declarator RPAREN  */
   private static void yyreduce_444()
-                                                                                        { throw new NotImplementedException("parser.y:8812"); }
+                                                                                        {
+		    SwigType t;
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, yyvs[yyvsp + (-4)].str);
+		    SwigType_push(t, yyvs[yyvsp + (-2)].str);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(t, yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = t;
+		  }
 
   /* direct_declarator: LPAREN idcolon DSTAR abstract_declarator RPAREN  */
   private static void yyreduce_445()
-                                                                    { throw new NotImplementedException("parser.y:8824"); }
+                                                                    {
+		    SwigType t;
+		    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, yyvs[yyvsp + (-3)].str);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(t, yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = t;
+		  }
 
   /* direct_declarator: LPAREN idcolon DSTAR type_qualifier abstract_declarator RPAREN  */
   private static void yyreduce_446()
-                                                                                   { throw new NotImplementedException("parser.y:8835"); }
+                                                                                   {
+		    SwigType t;
+		    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		    t = NewStringEmpty();
+		    SwigType_add_memberpointer(t, yyvs[yyvsp + (-4)].str);
+		    SwigType_push(t, yyvs[yyvsp + (-2)].str);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(t, yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = t;
+		  }
 
   /* direct_declarator: direct_declarator LBRACKET array_dimension RBRACKET  */
   private static void yyreduce_447()
-                                                                            { throw new NotImplementedException("parser.y:8847"); }
+                                                                            {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_array(ref yyval.decl, yyvs[yyvsp + (-1)].arraydim.dim, yyvs[yyvsp + (-1)].arraydim.parmonly);
+                  }
 
   /* direct_declarator: direct_declarator LPAREN fn_parms RPAREN  */
   private static void yyreduce_448()
-                                                                 { throw new NotImplementedException("parser.y:8855"); }
+                                                                 {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_function(ref yyval.decl, drop_explicit_object_parameter(yyvs[yyvsp + (-1)].pl, ref yyval.decl.explicit_object_type), null);
+                  }
 
   /* direct_declarator: OPERATOR ID LPAREN parms RPAREN  */
   private static void yyreduce_449()
-                                                   { throw new NotImplementedException("parser.y:8864"); }
+                                                   {
+		    yyval.decl = default_decl;
+		    Append(yyvs[yyvsp + (-4)].str, yyvs[yyvsp + (-3)].id);
+		    yyval.decl.id = Char(yyvs[yyvsp + (-4)].str);
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-1)].pl, null);
+		  }
 
   /* abstract_declarator: idcolon DSTAR  */
   private static void yyreduce_451()
-                                  { throw new NotImplementedException("parser.y:8876"); }
+                                  {
+                    yyval.decl = default_decl;
+                    yyval.decl.type = NewStringEmpty();
+                    SwigType_add_memberpointer(yyval.decl.type, yyvs[yyvsp + (-1)].str);
+                  }
 
   /* abstract_declarator: idcolon DSTAR type_qualifier  */
   private static void yyreduce_452()
-                                                 { throw new NotImplementedException("parser.y:8881"); }
+                                                 {
+                    yyval.decl = default_decl;
+                    yyval.decl.type = NewStringEmpty();
+                    SwigType_add_memberpointer(yyval.decl.type, yyvs[yyvsp + (-2)].str);
+                    SwigType_push(yyval.decl.type, yyvs[yyvsp + (0)].str);
+                  }
 
   /* abstract_declarator: pointer idcolon DSTAR  */
   private static void yyreduce_453()
-                                          { throw new NotImplementedException("parser.y:8887"); }
+                                          {
+                    SwigType t = NewStringEmpty();
+                    yyval.decl = default_decl;
+                    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+                    SwigType_add_memberpointer(t, yyvs[yyvsp + (-1)].str);
+                    SwigType_push(yyval.decl.type, t);
+                    Delete(t);
+                  }
 
   /* abstract_declarator: pointer idcolon DSTAR qualified_direct_abstract_declarator  */
   private static void yyreduce_454()
-                                                                               { throw new NotImplementedException("parser.y:8895"); }
+                                                                               {
+                    yyval.decl = yyvs[yyvsp + (0)].decl;
+                    SwigType_add_memberpointer(yyvs[yyvsp + (-3)].type, yyvs[yyvsp + (-2)].str);
+                    if (yyval.decl.type != null) {
+                      SwigType_push(yyvs[yyvsp + (-3)].type, yyval.decl.type);
+                      Delete(yyval.decl.type);
+                    }
+                    yyval.decl.type = yyvs[yyvsp + (-3)].type;
+                  }
 
   /* abstract_declarator_no_memberpointer: pointer variadic_opt  */
   private static void yyreduce_455()
-                                                            { throw new NotImplementedException("parser.y:8906"); }
+                                                            {
+		    yyval.decl = default_decl;
+		    yyval.decl.type = yyvs[yyvsp + (-1)].type;
+		    if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.decl.type);
+                  }
 
   /* abstract_declarator_no_memberpointer: pointer qualified_direct_abstract_declarator  */
   private static void yyreduce_456()
-                                                                 { throw new NotImplementedException("parser.y:8911"); }
+                                                                 {
+                     yyval.decl = yyvs[yyvsp + (0)].decl;
+                     SwigType_push(yyvs[yyvsp + (-1)].type,yyvs[yyvsp + (0)].decl.type);
+		     yyval.decl.type = yyvs[yyvsp + (-1)].type;
+		     Delete(yyvs[yyvsp + (0)].decl.type);
+                  }
 
   /* abstract_declarator_no_memberpointer: pointer AND variadic_opt  */
   private static void yyreduce_457()
-                                             { throw new NotImplementedException("parser.y:8917"); }
+                                             {
+		    yyval.decl = default_decl;
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+		    SwigType_add_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.decl.type);
+		  }
 
   /* abstract_declarator_no_memberpointer: pointer LAND variadic_opt  */
   private static void yyreduce_458()
-                                              { throw new NotImplementedException("parser.y:8923"); }
+                                              {
+		    yyval.decl = default_decl;
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+		    SwigType_add_rvalue_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.decl.type);
+		  }
 
   /* abstract_declarator_no_memberpointer: pointer AND qualified_direct_abstract_declarator  */
   private static void yyreduce_459()
-                                                                     { throw new NotImplementedException("parser.y:8929"); }
+                                                                     {
+		    yyval.decl = yyvs[yyvsp + (0)].decl;
+		    SwigType_add_reference(yyvs[yyvsp + (-2)].type);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+                  }
 
   /* abstract_declarator_no_memberpointer: pointer LAND qualified_direct_abstract_declarator  */
   private static void yyreduce_460()
-                                                                      { throw new NotImplementedException("parser.y:8938"); }
+                                                                      {
+		    yyval.decl = yyvs[yyvsp + (0)].decl;
+		    SwigType_add_rvalue_reference(yyvs[yyvsp + (-2)].type);
+		    if (yyval.decl.type != null) {
+		      SwigType_push(yyvs[yyvsp + (-2)].type,yyval.decl.type);
+		      Delete(yyval.decl.type);
+		    }
+		    yyval.decl.type = yyvs[yyvsp + (-2)].type;
+                  }
 
   /* abstract_declarator_no_memberpointer: AND qualified_direct_abstract_declarator  */
   private static void yyreduce_462()
-                                                             { throw new NotImplementedException("parser.y:8948"); }
+                                                             {
+		    yyval.decl = yyvs[yyvsp + (0)].decl;
+		    yyval.decl.type = NewStringEmpty();
+		    SwigType_add_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].decl.type != null) {
+		      SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+		      Delete(yyvs[yyvsp + (0)].decl.type);
+		    }
+                  }
 
   /* abstract_declarator_no_memberpointer: LAND qualified_direct_abstract_declarator  */
   private static void yyreduce_463()
-                                                              { throw new NotImplementedException("parser.y:8957"); }
+                                                              {
+		    yyval.decl = yyvs[yyvsp + (0)].decl;
+		    yyval.decl.type = NewStringEmpty();
+		    SwigType_add_rvalue_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].decl.type != null) {
+		      SwigType_push(yyval.decl.type,yyvs[yyvsp + (0)].decl.type);
+		      Delete(yyvs[yyvsp + (0)].decl.type);
+		    }
+                  }
 
   /* abstract_declarator_no_memberpointer: AND variadic_opt  */
   private static void yyreduce_464()
-                                     { throw new NotImplementedException("parser.y:8966"); }
+                                     {
+		    yyval.decl = default_decl;
+                    yyval.decl.type = NewStringEmpty();
+		    SwigType_add_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.decl.type);
+                  }
 
   /* abstract_declarator_no_memberpointer: LAND variadic_opt  */
   private static void yyreduce_465()
-                                      { throw new NotImplementedException("parser.y:8972"); }
+                                      {
+		    yyval.decl = default_decl;
+                    yyval.decl.type = NewStringEmpty();
+		    SwigType_add_rvalue_reference(yyval.decl.type);
+		    if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.decl.type);
+                  }
 
   /* direct_abstract_declarator: direct_abstract_declarator LBRACKET array_dimension RBRACKET  */
   private static void yyreduce_466()
-                                                                                              { throw new NotImplementedException("parser.y:8980"); }
+                                                                                              {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_array(ref yyval.decl, yyvs[yyvsp + (-1)].arraydim.dim, yyvs[yyvsp + (-1)].arraydim.parmonly);
+                  }
 
   /* direct_abstract_declarator: LBRACKET array_dimension RBRACKET  */
   private static void yyreduce_467()
-                                                      { throw new NotImplementedException("parser.y:8984"); }
+                                                      {
+                    yyval.decl = default_decl;
+                    declarator_add_array(ref yyval.decl, yyvs[yyvsp + (-1)].arraydim.dim, yyvs[yyvsp + (-1)].arraydim.parmonly);
+                  }
 
   /* direct_abstract_declarator: LPAREN abstract_declarator RPAREN  */
   private static void yyreduce_468()
-                                                      { yyval.decl = yyvs[yyvsp + (-1)].decl; }
+                                                      {
+                    yyval.decl = yyvs[yyvsp + (-1)].decl;
+		  }
 
   /* direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN  */
   private static void yyreduce_469()
-                                                                       { throw new NotImplementedException("parser.y:8991"); }
+                                                                       {
+                    yyval.decl = yyvs[yyvsp + (-3)].decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-1)].pl, null);
+		  }
 
   /* direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN cv_ref_qualifier  */
   private static void yyreduce_470()
-                                                                                        { throw new NotImplementedException("parser.y:8995"); }
+                                                                                        {
+                    yyval.decl = yyvs[yyvsp + (-4)].decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, yyvs[yyvsp + (0)].dtype.qualifier);
+		  }
 
   /* direct_abstract_declarator: LPAREN parms RPAREN  */
   private static void yyreduce_471()
-                                        { throw new NotImplementedException("parser.y:8999"); }
+                                        {
+		    yyval.decl = default_decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-1)].pl, null);
+                  }
 
   /* qualified_direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN exception_specification_no_virt_specifier  */
   private static void yyreduce_473()
-                                                                                                                 { throw new NotImplementedException("parser.y:9012"); }
+                                                                                                                 {
+                    yyval.decl = yyvs[yyvsp + (-4)].decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, add_noexcept_qualifier(null, yyvs[yyvsp + (0)].dtype.nexcept));
+                  }
 
   /* qualified_direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN cv_ref_qualifier exception_specification_no_virt_specifier  */
   private static void yyreduce_474()
-                                                                                                                                  { throw new NotImplementedException("parser.y:9016"); }
+                                                                                                                                  {
+                    SwigType qualifier = add_noexcept_qualifier(yyvs[yyvsp + (-1)].dtype.qualifier, yyvs[yyvsp + (0)].dtype.nexcept);
+                    yyval.decl = yyvs[yyvsp + (-5)].decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-3)].pl, qualifier);
+                  }
 
   /* qualified_direct_abstract_declarator: LPAREN parms RPAREN exception_specification_no_virt_specifier  */
   private static void yyreduce_475()
-                                                                                  { throw new NotImplementedException("parser.y:9021"); }
+                                                                                  {
+                    yyval.decl = default_decl;
+                    declarator_add_function(ref yyval.decl, yyvs[yyvsp + (-2)].pl, add_noexcept_qualifier(null, yyvs[yyvsp + (0)].dtype.nexcept));
+                  }
 
   /* array_dimension: array_qualifiers_opt  */
   private static void yyreduce_476()
-                                       { throw new NotImplementedException("parser.y:9032"); }
+                                       {
+                    yyval.arraydim.dim = NewStringEmpty();
+                    yyval.arraydim.parmonly = yyvs[yyvsp + (0)].intvalue;
+                  }
 
   /* array_dimension: array_qualifiers_opt expr  */
   private static void yyreduce_477()
-                                            { throw new NotImplementedException("parser.y:9036"); }
+                                            {
+                    yyval.arraydim.dim = yyvs[yyvsp + (0)].dtype.val;
+                    yyval.arraydim.parmonly = yyvs[yyvsp + (-1)].intvalue;
+                  }
 
   /* array_dimension: array_qualifiers_opt STAR  */
   private static void yyreduce_478()
-                                            { throw new NotImplementedException("parser.y:9040"); }
+                                            {
+                    yyval.arraydim.dim = NewString("*");
+                    yyval.arraydim.parmonly = yyvs[yyvsp + (-1)].intvalue | SWIG_ARRAY_UNSPECIFIED_SIZE;
+                  }
 
   /* array_qualifiers_opt: array_qualifiers_opt ARRAY_QUALIFIER  */
   private static void yyreduce_479()
-                                                            { throw new NotImplementedException("parser.y:9046"); }
+                                                            {
+                    yyval.intvalue = SWIG_ARRAY_QUALIFIED;
+                  }
 
   /* array_qualifiers_opt: %empty  */
   private static void yyreduce_480()
-                         { throw new NotImplementedException("parser.y:9049"); }
+                         {
+                    yyval.intvalue = SWIG_ARRAY_PLAIN;
+                  }
 
   /* pointer: pointer STAR type_qualifier  */
   private static void yyreduce_481()
-                                             { throw new NotImplementedException("parser.y:9054"); }
+                                             {
+	     yyval.type = yyvs[yyvsp + (-2)].type;
+             SwigType_add_pointer(yyval.type);
+	     SwigType_push(yyval.type,yyvs[yyvsp + (0)].str);
+           }
 
   /* pointer: pointer STAR  */
   private static void yyreduce_482()
-                              { throw new NotImplementedException("parser.y:9059"); }
+                              {
+	     yyval.type = yyvs[yyvsp + (-1)].type;
+	     SwigType_add_pointer(yyval.type);
+	   }
 
   /* pointer: STAR type_qualifier  */
   private static void yyreduce_483()
-                                 { throw new NotImplementedException("parser.y:9063"); }
+                                 {
+	     yyval.type = NewStringEmpty();
+	     SwigType_add_pointer(yyval.type);
+	     SwigType_push(yyval.type,yyvs[yyvsp + (0)].str);
+           }
 
   /* pointer: STAR  */
   private static void yyreduce_484()
-                  { throw new NotImplementedException("parser.y:9068"); }
+                  {
+	     yyval.type = NewStringEmpty();
+	     SwigType_add_pointer(yyval.type);
+           }
 
   /* cv_ref_qualifier: type_qualifier  */
   private static void yyreduce_485()
-                                  { throw new NotImplementedException("parser.y:9075"); }
+                                  {
+		  yyval.dtype.qualifier = yyvs[yyvsp + (0)].str;
+	       }
 
   /* cv_ref_qualifier: type_qualifier ref_qualifier  */
   private static void yyreduce_486()
-                                              { throw new NotImplementedException("parser.y:9078"); }
+                                              {
+		  yyval.dtype.qualifier = yyvs[yyvsp + (-1)].str;
+		  yyval.dtype.refqualifier = yyvs[yyvsp + (0)].str;
+		  SwigType_push(yyval.dtype.qualifier, yyvs[yyvsp + (0)].str);
+	       }
 
   /* cv_ref_qualifier: ref_qualifier  */
   private static void yyreduce_487()
-                               { throw new NotImplementedException("parser.y:9083"); }
+                               {
+		  yyval.dtype.qualifier = NewStringEmpty();
+		  yyval.dtype.refqualifier = yyvs[yyvsp + (0)].str;
+		  SwigType_push(yyval.dtype.qualifier, yyvs[yyvsp + (0)].str);
+	       }
 
   /* ref_qualifier: AND  */
   private static void yyreduce_488()
-                    { throw new NotImplementedException("parser.y:9090"); }
+                    {
+	          yyval.str = NewStringEmpty();
+	          SwigType_add_reference(yyval.str);
+	       }
 
   /* ref_qualifier: LAND  */
   private static void yyreduce_489()
-                      { throw new NotImplementedException("parser.y:9094"); }
+                      {
+	          yyval.str = NewStringEmpty();
+	          SwigType_add_rvalue_reference(yyval.str);
+	       }
 
   /* type_qualifier: type_qualifier_raw  */
   private static void yyreduce_490()
-                                    { throw new NotImplementedException("parser.y:9100"); }
+                                    {
+	          yyval.str = NewStringEmpty();
+	          if (yyvs[yyvsp + (0)].id != null) SwigType_add_qualifier(yyval.str,yyvs[yyvsp + (0)].id);
+               }
 
   /* type_qualifier: type_qualifier type_qualifier_raw  */
   private static void yyreduce_491()
-                                                       { throw new NotImplementedException("parser.y:9104"); }
+                                                       {
+		  yyval.str = yyvs[yyvsp + (-1)].str;
+	          if (yyvs[yyvsp + (0)].id != null) SwigType_add_qualifier(yyval.str,yyvs[yyvsp + (0)].id);
+               }
 
   /* type_qualifier_raw: CONST_QUAL  */
   private static void yyreduce_492()
-                                 { throw new NotImplementedException("parser.y:9110"); }
+                                 { yyval.id = "const"; }
 
   /* type_qualifier_raw: VOLATILE  */
   private static void yyreduce_493()
-                               { throw new NotImplementedException("parser.y:9111"); }
+                               { yyval.id = "volatile"; }
 
   /* type_qualifier_raw: REGISTER  */
   private static void yyreduce_494()
-                               { throw new NotImplementedException("parser.y:9112"); }
+                               { yyval.id = null; }
 
   /* type: rawtype  */
   private static void yyreduce_495()
-                                    { throw new NotImplementedException("parser.y:9118"); }
+                                    {
+                   yyval.type = yyvs[yyvsp + (0)].type;
+                   Replace(yyval.type,"typename ","", DOH_REPLACE_ANY);
+                }
 
   /* rawtype: rawtype ELLIPSIS  */
   private static void yyreduce_498()
-                                      { throw new NotImplementedException("parser.y:9126"); }
+                                      {
+		  yyval.type = yyvs[yyvsp + (-1)].type;
+		  SwigType_add_variadic(yyval.type);
+	       }
 
   /* qualified_type: type_qualifier type_right  */
   private static void yyreduce_499()
-                                           { throw new NotImplementedException("parser.y:9132"); }
+                                           {
+                 yyval.type = yyvs[yyvsp + (0)].type;
+                 SwigType_push(yyval.type, yyvs[yyvsp + (-1)].str);
+               }
 
   /* qualified_type: type_right type_qualifier  */
   private static void yyreduce_500()
-                                           { throw new NotImplementedException("parser.y:9136"); }
+                                           {
+                 yyval.type = yyvs[yyvsp + (-1)].type;
+                 SwigType_push(yyval.type, yyvs[yyvsp + (0)].str);
+               }
 
   /* qualified_type: type_qualifier type_right type_qualifier  */
   private static void yyreduce_501()
-                                                                                            { throw new NotImplementedException("parser.y:9140"); }
+                                                                                            {
+                 yyval.type = yyvs[yyvsp + (-1)].type;
+                 SwigType_push(yyval.type, yyvs[yyvsp + (0)].str);
+                 SwigType_push(yyval.type, yyvs[yyvsp + (-2)].str);
+               }
 
   /* type_right: idcolon  */
   private static void yyreduce_503()
-                                                      { yyval.type = yyvs[yyvsp + (0)].str; }
+                                                      {
+		  yyval.type = yyvs[yyvsp + (0)].str;
+               }
 
   /* keyword_type: c_enum_key idcolon  */
   private static void yyreduce_507()
-                                    { throw new NotImplementedException("parser.y:9157"); }
+                                    { yyval.type = NewStringf("enum %s", yyvs[yyvsp + (0)].str); }
 
   /* keyword_type: cpptype idcolon  */
   private static void yyreduce_508()
-                                           { throw new NotImplementedException("parser.y:9158"); }
+                                           {
+                 yyval.type = NewStringf("%s %s", yyvs[yyvsp + (-1)].type, yyvs[yyvsp + (0)].str);
+               }
 
   /* type_id: type abstract_declarator  */
   private static void yyreduce_511()
-                                          { throw new NotImplementedException("parser.y:9166"); }
+                                          {
+                 yyval.type = yyvs[yyvsp + (-1)].type;
+                 SwigType_push(yyval.type, yyvs[yyvsp + (0)].decl.type);
+                 Delete(yyvs[yyvsp + (0)].decl.type);
+               }
 
   /* type_id_default: EQUAL type_id  */
   private static void yyreduce_512()
@@ -5256,905 +9306,2155 @@ public static partial class parser_y {
 
   /* type_id_default: %empty  */
   private static void yyreduce_513()
-                        { throw new NotImplementedException("parser.y:9175"); }
+                        { yyval.type = null; }
 
   /* array_type_id: array_element_type LBRACKET  */
   private static void yyreduce_514()
-                                             { throw new NotImplementedException("parser.y:9180"); }
+                                             {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.type = yyvs[yyvsp + (-1)].type;
+                 add_array_from_scanner(yyval.type);
+               }
 
   /* array_type_id: array_type_id LBRACKET  */
   private static void yyreduce_515()
-                                            { throw new NotImplementedException("parser.y:9185"); }
+                                            {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.type = yyvs[yyvsp + (-1)].type;
+                 add_array_from_scanner(yyval.type);
+               }
 
   /* decltype_prefix: DECLTYPE LPAREN  */
   private static void yyreduce_518()
-                                  { throw new NotImplementedException("parser.y:9201"); }
+                                  {
+                 yyval.group.text = get_raw_text_balanced('(', ')');
+                 if (yyval.group.text == null) Exit(EXIT_FAILURE);
+                 yyval.group.depth = bracket_depth_outside('(');
+                 trailing_rettype_state.decltype_mentions_local = 0;
+               }
 
   /* decltype: decltype_prefix expr RPAREN  */
   private static void yyreduce_519()
-                                                     { throw new NotImplementedException("parser.y:9209"); }
+                                                     {
+                 yyval.type = decltype_type(yyvs[yyvsp + (-1)].dtype);
+                 if (yyval.type == null)
+                   yyval.type = undeduced_decltype_type(yyvs[yyvsp + (-2)].group.text);
+                 Delete(yyvs[yyvsp + (-2)].group.text);
+               }
 
   /* decltype: decltype_prefix error  */
   private static void yyreduce_520()
-                                               { throw new NotImplementedException("parser.y:9217"); }
+                                               {
+                 if (skip_to_bracket_depth('(', ')', yyvs[yyvsp + (-1)].group.depth) < 0) Exit(EXIT_FAILURE);
+                 yyclearin();
+                 note_names_in_trailing_rettype(yyvs[yyvsp + (-1)].group.text);
+                 yyval.type = undeduced_decltype_type(yyvs[yyvsp + (-1)].group.text);
+                 Delete(yyvs[yyvsp + (-1)].group.text);
+               }
 
   /* primitive_type: primitive_type_list  */
   private static void yyreduce_521()
-                                     { throw new NotImplementedException("parser.y:9226"); }
+                                     {
+		 String type = yyvs[yyvsp + (0)].ptype.type;
+		 if (type == null) type = NewString("int");
+		 if (yyvs[yyvsp + (0)].ptype.us != null) {
+		   yyval.type = NewStringf("%s %s", yyvs[yyvsp + (0)].ptype.us, type);
+		   Delete(yyvs[yyvsp + (0)].ptype.us);
+                   Delete(type);
+		 } else {
+                   yyval.type = type;
+		 }
+		 if (Cmp(yyval.type,"signed int") == 0) {
+		   Delete(yyval.type);
+		   yyval.type = NewString("int");
+                 } else if (Cmp(yyval.type,"signed long") == 0) {
+		   Delete(yyval.type);
+                   yyval.type = NewString("long");
+                 } else if (Cmp(yyval.type,"signed short") == 0) {
+		   Delete(yyval.type);
+		   yyval.type = NewString("short");
+		 } else if (Cmp(yyval.type,"signed long long") == 0) {
+		   Delete(yyval.type);
+		   yyval.type = NewString("long long");
+		 }
+               }
 
   /* primitive_type_list: type_specifier primitive_type_list  */
   private static void yyreduce_523()
-                                                        { throw new NotImplementedException("parser.y:9253"); }
+                                                        {
+                    if (yyvs[yyvsp + (-1)].ptype.us != null && yyvs[yyvsp + (0)].ptype.us != null) {
+		      Swig_error(cparse_file, cparse_line, "Extra %s specifier.\n", yyvs[yyvsp + (0)].ptype.us);
+		    }
+                    yyval.ptype = yyvs[yyvsp + (0)].ptype;
+                    if (yyvs[yyvsp + (-1)].ptype.us != null) yyval.ptype.us = yyvs[yyvsp + (-1)].ptype.us;
+		    if (yyvs[yyvsp + (-1)].ptype.type != null) {
+		      if (yyvs[yyvsp + (0)].ptype.type == null) yyval.ptype.type = yyvs[yyvsp + (-1)].ptype.type;
+		      else {
+			int err = 0;
+			if ((Cmp(yyvs[yyvsp + (-1)].ptype.type,"long") == 0)) {
+			  if ((Cmp(yyvs[yyvsp + (0)].ptype.type,"long") == 0) || (Strncmp(yyvs[yyvsp + (0)].ptype.type,"double",6) == 0)) {
+			    yyval.ptype.type = NewStringf("long %s", yyvs[yyvsp + (0)].ptype.type);
+			  } else if (Cmp(yyvs[yyvsp + (0)].ptype.type,"int") == 0) {
+			    yyval.ptype.type = yyvs[yyvsp + (-1)].ptype.type;
+			  } else {
+			    err = 1;
+			  }
+			} else if ((Cmp(yyvs[yyvsp + (-1)].ptype.type,"short")) == 0) {
+			  if (Cmp(yyvs[yyvsp + (0)].ptype.type,"int") == 0) {
+			    yyval.ptype.type = yyvs[yyvsp + (-1)].ptype.type;
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp(yyvs[yyvsp + (-1)].ptype.type,"int") == 0) {
+			  yyval.ptype.type = yyvs[yyvsp + (0)].ptype.type;
+			} else if (Cmp(yyvs[yyvsp + (-1)].ptype.type,"double") == 0) {
+			  if (Cmp(yyvs[yyvsp + (0)].ptype.type,"long") == 0) {
+			    yyval.ptype.type = NewString("long double");
+			  } else if (Cmp(yyvs[yyvsp + (0)].ptype.type,"_Complex") == 0) {
+			    yyval.ptype.type = NewString("double _Complex");
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp(yyvs[yyvsp + (-1)].ptype.type,"float") == 0) {
+			  if (Cmp(yyvs[yyvsp + (0)].ptype.type,"_Complex") == 0) {
+			    yyval.ptype.type = NewString("float _Complex");
+			  } else {
+			    err = 1;
+			  }
+			} else if (Cmp(yyvs[yyvsp + (-1)].ptype.type,"_Complex") == 0) {
+			  yyval.ptype.type = NewStringf("%s _Complex", yyvs[yyvsp + (0)].ptype.type);
+			} else {
+			  err = 1;
+			}
+			if (err != 0) {
+			  Swig_error(cparse_file, cparse_line, "Extra %s specifier.\n", yyvs[yyvsp + (-1)].ptype.type);
+			}
+		      }
+		    }
+               }
 
   /* type_specifier: TYPE_INT  */
   private static void yyreduce_524()
-                          { throw new NotImplementedException("parser.y:9307"); }
+                          { 
+		    yyval.ptype.type = NewString("int");
+                    yyval.ptype.us = null;
+               }
 
   /* type_specifier: TYPE_SHORT  */
   private static void yyreduce_525()
-                            { throw new NotImplementedException("parser.y:9311"); }
+                            { 
+                    yyval.ptype.type = NewString("short");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_LONG  */
   private static void yyreduce_526()
-                           { throw new NotImplementedException("parser.y:9315"); }
+                           { 
+                    yyval.ptype.type = NewString("long");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_CHAR  */
   private static void yyreduce_527()
-                           { throw new NotImplementedException("parser.y:9319"); }
+                           { 
+                    yyval.ptype.type = NewString("char");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_WCHAR  */
   private static void yyreduce_528()
-                            { throw new NotImplementedException("parser.y:9323"); }
+                            { 
+                    yyval.ptype.type = NewString("wchar_t");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_FLOAT  */
   private static void yyreduce_529()
-                            { throw new NotImplementedException("parser.y:9327"); }
+                            { 
+                    yyval.ptype.type = NewString("float");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_DOUBLE  */
   private static void yyreduce_530()
-                             { throw new NotImplementedException("parser.y:9331"); }
+                             { 
+                    yyval.ptype.type = NewString("double");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_SIGNED  */
   private static void yyreduce_531()
-                             { throw new NotImplementedException("parser.y:9335"); }
+                             { 
+                    yyval.ptype.us = NewString("signed");
+                    yyval.ptype.type = null;
+                }
 
   /* type_specifier: TYPE_UNSIGNED  */
   private static void yyreduce_532()
-                               { throw new NotImplementedException("parser.y:9339"); }
+                               { 
+                    yyval.ptype.us = NewString("unsigned");
+                    yyval.ptype.type = null;
+                }
 
   /* type_specifier: TYPE_COMPLEX  */
   private static void yyreduce_533()
-                              { throw new NotImplementedException("parser.y:9343"); }
+                              { 
+                    yyval.ptype.type = NewString("_Complex");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_NON_ISO_INT8  */
   private static void yyreduce_534()
-                                   { throw new NotImplementedException("parser.y:9347"); }
+                                   { 
+                    yyval.ptype.type = NewString("__int8");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_NON_ISO_INT16  */
   private static void yyreduce_535()
-                                    { throw new NotImplementedException("parser.y:9351"); }
+                                    { 
+                    yyval.ptype.type = NewString("__int16");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_NON_ISO_INT32  */
   private static void yyreduce_536()
-                                    { throw new NotImplementedException("parser.y:9355"); }
+                                    { 
+                    yyval.ptype.type = NewString("__int32");
+                    yyval.ptype.us = null;
+                }
 
   /* type_specifier: TYPE_NON_ISO_INT64  */
   private static void yyreduce_537()
-                                    { throw new NotImplementedException("parser.y:9359"); }
+                                    { 
+                    yyval.ptype.type = NewString("__int64");
+                    yyval.ptype.us = null;
+               }
 
   /* deleted_definition: DELETE_KW deleted_reason  */
   private static void yyreduce_542()
-                                              { throw new NotImplementedException("parser.y:9376"); }
+                                              {
+                  yyval.dtype = default_dtype;
+                  yyval.dtype.val = NewString("delete");
+                  yyval.dtype.type = T_STRING;
+                }
 
   /* deleted_reason: LPAREN string RPAREN  */
   private static void yyreduce_543()
-                                      { throw new NotImplementedException("parser.y:9384"); }
+                                      {
+                  Delete(yyvs[yyvsp + (-1)].str);
+                }
 
   /* explicit_default: DEFAULT  */
   private static void yyreduce_545()
-                           { throw new NotImplementedException("parser.y:9391"); }
+                           {
+		  yyval.dtype = default_dtype;
+		  yyval.dtype.val = NewString("default");
+		  yyval.dtype.type = T_STRING;
+		}
 
   /* ename: %empty  */
   private static void yyreduce_547()
-                         { throw new NotImplementedException("parser.y:9401"); }
+                         { yyval.id = null; }
 
   /* enumlist: enumlist_item  */
   private static void yyreduce_552()
-                                { throw new NotImplementedException("parser.y:9420"); }
+                                {
+		  Setattr(yyvs[yyvsp + (0)].node,"_last",yyvs[yyvsp + (0)].node);
+		  yyval.node = yyvs[yyvsp + (0)].node;
+		}
 
   /* enumlist: enumlist_item DOXYGENPOSTSTRING  */
   private static void yyreduce_553()
-                                                  { throw new NotImplementedException("parser.y:9424"); }
+                                                  {
+		  Setattr(yyvs[yyvsp + (-1)].node,"_last",yyvs[yyvsp + (-1)].node);
+		  set_comment(yyvs[yyvsp + (-1)].node, yyvs[yyvsp + (0)].str);
+		  yyval.node = yyvs[yyvsp + (-1)].node;
+		}
 
   /* enumlist: enumlist_item DOXYGENSTRING  */
   private static void yyreduce_554()
-                                              { throw new NotImplementedException("parser.y:9429"); }
+                                              {
+		  Setattr(yyvs[yyvsp + (-1)].node, "_last", yyvs[yyvsp + (-1)].node);
+		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
+		  set_comment(yyvs[yyvsp + (-1)].node, yyvs[yyvsp + (0)].str);
+		  yyval.node = yyvs[yyvsp + (-1)].node;
+		}
 
   /* enumlist: enumlist_item COMMA enumlist  */
   private static void yyreduce_555()
-                                                   { throw new NotImplementedException("parser.y:9435"); }
+                                                   {
+		  if (yyvs[yyvsp + (0)].node != null) {
+		    set_nextSibling(yyvs[yyvsp + (-2)].node, yyvs[yyvsp + (0)].node);
+		    Setattr(yyvs[yyvsp + (-2)].node,"_last",Getattr(yyvs[yyvsp + (0)].node,"_last"));
+		    Setattr(yyvs[yyvsp + (0)].node,"_last",null);
+		  } else {
+		    Setattr(yyvs[yyvsp + (-2)].node,"_last",yyvs[yyvsp + (-2)].node);
+		  }
+		  yyval.node = yyvs[yyvsp + (-2)].node;
+		}
 
   /* enumlist: enumlist_item DOXYGENPOSTSTRING COMMA enumlist  */
   private static void yyreduce_556()
-                                                                     { throw new NotImplementedException("parser.y:9445"); }
+                                                                     {
+		  if (yyvs[yyvsp + (0)].node != null) {
+		    set_nextSibling(yyvs[yyvsp + (-3)].node, yyvs[yyvsp + (0)].node);
+		    Setattr(yyvs[yyvsp + (-3)].node,"_last",Getattr(yyvs[yyvsp + (0)].node,"_last"));
+		    Setattr(yyvs[yyvsp + (0)].node,"_last",null);
+		  } else {
+		    Setattr(yyvs[yyvsp + (-3)].node,"_last",yyvs[yyvsp + (-3)].node);
+		  }
+		  set_comment(yyvs[yyvsp + (-3)].node, yyvs[yyvsp + (-2)].str);
+		  yyval.node = yyvs[yyvsp + (-3)].node;
+		}
 
   /* enumlist: enumlist_item COMMA DOXYGENPOSTSTRING enumlist  */
   private static void yyreduce_557()
-                                                                     { throw new NotImplementedException("parser.y:9456"); }
+                                                                     {
+		  if (yyvs[yyvsp + (0)].node != null) {
+		    set_nextSibling(yyvs[yyvsp + (-3)].node, yyvs[yyvsp + (0)].node);
+		    Setattr(yyvs[yyvsp + (-3)].node,"_last",Getattr(yyvs[yyvsp + (0)].node,"_last"));
+		    Setattr(yyvs[yyvsp + (0)].node,"_last",null);
+		  } else {
+		    Setattr(yyvs[yyvsp + (-3)].node,"_last",yyvs[yyvsp + (-3)].node);
+		  }
+		  set_comment(yyvs[yyvsp + (-3)].node, yyvs[yyvsp + (-1)].str);
+		  yyval.node = yyvs[yyvsp + (-3)].node;
+		}
 
   /* enumlist: optional_ignored_defines  */
   private static void yyreduce_558()
-                                           { throw new NotImplementedException("parser.y:9467"); }
+                                           {
+		  yyval.node = null;
+		}
 
   /* enumlist_item: optional_ignored_defines edecl_with_dox optional_ignored_defines  */
   private static void yyreduce_559()
-                                                                                   { yyval.node = yyvs[yyvsp + (-1)].node; }
+                                                                                   {
+		  yyval.node = yyvs[yyvsp + (-1)].node;
+		}
 
   /* edecl_with_dox: DOXYGENSTRING edecl  */
   private static void yyreduce_561()
-                                      { throw new NotImplementedException("parser.y:9478"); }
+                                      {
+		  yyval.node = yyvs[yyvsp + (0)].node;
+		  set_comment(yyvs[yyvsp + (0)].node, yyvs[yyvsp + (-1)].str);
+		}
 
   /* edecl: identifier  */
   private static void yyreduce_562()
-                             { throw new NotImplementedException("parser.y:9484"); }
+                             {
+		   SwigType type = NewSwigType(T_INT);
+		   yyval.node = new_node("enumitem");
+		   Setattr(yyval.node,"name",yyvs[yyvsp + (0)].id);
+		   Setattr(yyval.node,"type",type);
+		   SetFlag(yyval.node,"feature:immutable");
+		   Delete(type);
+		 }
 
   /* edecl: identifier EQUAL etype  */
   private static void yyreduce_563()
-                                          { throw new NotImplementedException("parser.y:9492"); }
+                                          {
+		   SwigType type = NewSwigType(yyvs[yyvsp + (0)].dtype.type == T_BOOL ? T_BOOL : (yyvs[yyvsp + (0)].dtype.type == T_CHAR ? T_CHAR : T_INT));
+		   yyval.node = new_node("enumitem");
+		   Setattr(yyval.node,"name",yyvs[yyvsp + (-2)].id);
+		   Setattr(yyval.node,"type",type);
+		   SetFlag(yyval.node,"feature:immutable");
+		   Setattr(yyval.node,"enumvalue", yyvs[yyvsp + (0)].dtype.val);
+		   if (yyvs[yyvsp + (0)].dtype.stringval != null) {
+                     ulong code_point = 0;
+                     bool one_char = yyvs[yyvsp + (0)].dtype.type == T_WCHAR && wide_char_code_point(yyvs[yyvsp + (0)].dtype.stringval, out code_point);
+                     /* A wide character is also given as a number, the only portable form when it is not ASCII, but
+                        not above 0x7FFFFFFF, which is negative with a signed 32 bit wchar_t */
+                     if (one_char && code_point <= 0x7FFFFFFF) {
+                       String numval = NewStringf("%lu", code_point);
+                       Setattr(yyval.node, "enumnumval", numval);
+                       Delete(numval);
+                     }
+                     if (!one_char || code_point <= 0x7F)
+                       Setattr(yyval.node, "enumstringval", yyvs[yyvsp + (0)].dtype.stringval);
+		   }
+		   if (yyvs[yyvsp + (0)].dtype.numval != null) {
+		     Setattr(yyval.node, "enumnumval", yyvs[yyvsp + (0)].dtype.numval);
+		   }
+		   Setattr(yyval.node,"value",yyvs[yyvsp + (-2)].id);
+		   Delete(type);
+                 }
 
   /* etype: expr  */
   private static void yyreduce_564()
-                        { throw new NotImplementedException("parser.y:9520"); }
+                        {
+                   yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		   /* We get T_USER here for a typedef - unfortunately we can't
+		    * currently resolve typedefs at this stage of parsing. */
+		   if ((yyval.dtype.type != T_INT) && (yyval.dtype.type != T_UINT) &&
+		       (yyval.dtype.type != T_LONG) && (yyval.dtype.type != T_ULONG) &&
+		       (yyval.dtype.type != T_LONGLONG) && (yyval.dtype.type != T_ULONGLONG) &&
+		       (yyval.dtype.type != T_SHORT) && (yyval.dtype.type != T_USHORT) &&
+		       (yyval.dtype.type != T_SCHAR) && (yyval.dtype.type != T_UCHAR) &&
+		       (yyval.dtype.type != T_CHAR) && (yyval.dtype.type != T_WCHAR) && (yyval.dtype.type != T_BOOL) &&
+		       (yyval.dtype.type != T_UNKNOWN) && (yyval.dtype.type != T_USER)) {
+		     Swig_error(cparse_file,cparse_line,"Type error. Expecting an integral type\n");
+		   }
+                }
 
   /* expr: type  */
   private static void yyreduce_566()
-                                      { throw new NotImplementedException("parser.y:9539"); }
+                                      {
+		 Node n;
+                 /* A parameter of a trailing return type being parsed hides anything of the same name outside the function, as
+                    a template parameter does outside the template. */
+		 int parm_type_code = trailing_rettype_parm_type_code(yyvs[yyvsp + (0)].type);
+                 if (parm_type_code == 0)
+                   parm_type_code = nontype_template_parameter_type_code(yyvs[yyvsp + (0)].type);
+		 note_name_in_trailing_rettype(yyvs[yyvsp + (0)].type);
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = yyvs[yyvsp + (0)].type;
+		 yyval.dtype.type = parm_type_code != 0 ? parm_type_code : T_UNKNOWN;
+		 /* Check if value is in scope */
+		 n = parm_type_code != 0 ? null : Swig_symbol_clookup(yyvs[yyvsp + (0)].type,null);
+		 if (n != null) {
+                   /* A band-aid for enum values used in expressions. */
+                   if (Strcmp(nodeType(n),"enumitem") == 0) {
+                     String q = Swig_symbol_qualified(n);
+                     if (q != null) {
+                       yyval.dtype.val = NewStringf("%s::%s", q, Getattr(n,"name"));
+		       yyval.dtype.type = SwigType_type(Getattr(n, "type"));
+                       Delete(q);
+                     }
+		   } else {
+		     /* The declarator is part of the type, so a pointer is not taken for the type it points to. */
+		     SwigType type = node_full_type(n);
+		     if (type != null) {
+		       yyval.dtype.type = value_type_code(type);
+		       Delete(type);
+		     }
+		   }
+		 }
+                 /* The name as the value text spells it, which is qualified for an enumerator. */
+                 yyval.dtype.idexpr = yyval.dtype.val;
+               }
 
   /* exprmem: idcolon ARROW ID  */
   private static void yyreduce_567()
-                                  { throw new NotImplementedException("parser.y:9576"); }
+                                  {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s->%s", yyvs[yyvsp + (-2)].str, yyvs[yyvsp + (0)].id);
+                 note_name_in_trailing_rettype(yyvs[yyvsp + (-2)].str);
+	       }
 
   /* exprmem: THIS ARROW ID  */
   private static void yyreduce_568()
-                               { throw new NotImplementedException("parser.y:9581"); }
+                               {
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = NewStringf("this->%s", yyvs[yyvsp + (0)].id);
+                 note_this_in_trailing_rettype();
+                 yyval.dtype.newtype = this_member_type(yyvs[yyvsp + (0)].id);
+                 if (yyval.dtype.newtype != null)
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+               }
 
   /* exprmem: exprmem ARROW ID  */
   private static void yyreduce_569()
-                                      { throw new NotImplementedException("parser.y:9589"); }
+                                      {
+		 yyval.dtype = yyvs[yyvsp + (-2)].dtype;
+		 yyval.dtype.newtype = null;
+		 Printf(yyval.dtype.val, "->%s", yyvs[yyvsp + (0)].id);
+	       }
 
   /* exprmem: idcolon PERIOD ID  */
   private static void yyreduce_570()
-                                   { throw new NotImplementedException("parser.y:9594"); }
+                                   {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s.%s", yyvs[yyvsp + (-2)].str, yyvs[yyvsp + (0)].id);
+                 note_name_in_trailing_rettype(yyvs[yyvsp + (-2)].str);
+	       }
 
   /* exprmem: exprmem PERIOD ID  */
   private static void yyreduce_571()
-                                       { throw new NotImplementedException("parser.y:9599"); }
+                                       {
+		 yyval.dtype = yyvs[yyvsp + (-2)].dtype;
+		 yyval.dtype.newtype = null;
+		 Printf(yyval.dtype.val, ".%s", yyvs[yyvsp + (0)].id);
+	       }
 
   /* exprmem: idcolon LBRACKET  */
   private static void yyreduce_572()
-                                  { throw new NotImplementedException("parser.y:9606"); }
+                                  {
+                 Define operand = default_dtype;
+                 note_name_in_trailing_rettype(yyvs[yyvsp + (-1)].str);
+                 operand.val = SwigType_istemplate(yyvs[yyvsp + (-1)].str) ? SwigType_namestr(yyvs[yyvsp + (-1)].str) : yyvs[yyvsp + (-1)].str;
+                 operand.idexpr = yyvs[yyvsp + (-1)].str;
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = subscript_dtype(operand);
+               }
 
   /* exprmem: exprmem LBRACKET  */
   private static void yyreduce_573()
-                                      { throw new NotImplementedException("parser.y:9614"); }
+                                      {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = subscript_dtype(yyvs[yyvsp + (-1)].dtype);
+               }
 
   /* exprmem: exprstring LBRACKET  */
   private static void yyreduce_574()
-                                     { throw new NotImplementedException("parser.y:9618"); }
+                                     {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = subscript_dtype(yyvs[yyvsp + (-1)].dtype);
+               }
 
   /* exprmem: exprnum LBRACKET  */
   private static void yyreduce_575()
-                                  { throw new NotImplementedException("parser.y:9623"); }
+                                  {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = subscript_dtype(yyvs[yyvsp + (-1)].dtype);
+               }
 
   /* exprmem: exprmem LPAREN  */
   private static void yyreduce_576()
-                                    { throw new NotImplementedException("parser.y:9627"); }
+                                    {
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+		 yyval.dtype = yyvs[yyvsp + (-1)].dtype;
+		 yyval.dtype.newtype = null;
+		 append_expr_from_scanner(yyval.dtype.val);
+	       }
 
   /* exprmem: type LPAREN  */
   private static void yyreduce_577()
-                             { throw new NotImplementedException("parser.y:9634"); }
+                             {
+		 yyval.dtype = default_dtype;
+                 /* One of the four named casts casts to its template argument, which is the type of the
+                  * expression, unlike the constructor cast and the function call this rule also matches. */
+                 int cast_type_code = named_cast_type_code(yyvs[yyvsp + (-1)].type);
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+
+		 String qty = Swig_symbol_type_qualify(yyvs[yyvsp + (-1)].type, null);
+		 SwigType call_type = null;
+		 if (cast_type_code == 0)
+		   yyval.dtype.newtype = functional_cast_type(yyvs[yyvsp + (-1)].type, qty);
+		 note_name_in_trailing_rettype(yyvs[yyvsp + (-1)].type);
+		 if (cast_type_code == 0 && yyval.dtype.newtype == null)
+		   call_type = member_call_type(yyvs[yyvsp + (-1)].type);
+		 if (SwigType_istemplate(qty)) {
+		   String nstr = SwigType_namestr(qty);
+		   Delete(qty);
+		   qty = nstr;
+		 }
+		 /* Try to deduce the type - this could be a C++ "constructor
+		  * cast" such as `double(4)` or a function call such as
+		  * `some_func()`.  In the latter case we get T_USER, but that
+		  * is wrong so we map it to T_UNKNOWN until we can actually
+		  * deduce the return type of a function call (which is
+		  * complicated because the return type can vary between
+		  * overloaded forms).
+		  */
+                 yyval.dtype.type = cast_type_code != 0 ? cast_type_code : SwigType_type(qty);
+		 if (yyval.dtype.type == T_USER) yyval.dtype.type = T_UNKNOWN;
+		 yyval.dtype.unary_arg_type = 0;
+		 if (call_type != null) {
+		   yyval.dtype.newtype = call_type;
+		   yyval.dtype.type = value_type_code(call_type);
+		 }
+
+		 yyval.dtype.val = qty;
+		 append_expr_from_scanner(yyval.dtype.val);
+	       }
 
   /* exprmem: type LBRACE  */
   private static void yyreduce_578()
-                             { throw new NotImplementedException("parser.y:9675"); }
+                             {
+		 String qty;
+		 if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+                 note_names_in_trailing_rettype(scanner_ccode);
+		 yyval.dtype = default_dtype;
+		 qty = Swig_symbol_type_qualify(yyvs[yyvsp + (-1)].type, null);
+		 yyval.dtype.newtype = functional_cast_type(yyvs[yyvsp + (-1)].type, qty);
+		 if (SwigType_istemplate(qty)) {
+		   String nstr = SwigType_namestr(qty);
+		   Delete(qty);
+		   qty = nstr;
+		 }
+		 yyval.dtype.type = SwigType_type(qty);
+		 if (yyval.dtype.type == T_USER) yyval.dtype.type = T_UNKNOWN;
+		 yyval.dtype.val = qty;
+		 append_expr_from_scanner(yyval.dtype.val);
+	       }
 
   /* constraint_or: constraint_or LOR constraint_and  */
   private static void yyreduce_581()
-                                                  { throw new NotImplementedException("parser.y:9719"); }
+                                                  {
+                    yyval.node = Constraint_combine("or", yyvs[yyvsp + (-2)].node, yyvs[yyvsp + (0)].node);
+                 }
 
   /* constraint_and: constraint_and LAND constraint_primary  */
   private static void yyreduce_583()
-                                                        { throw new NotImplementedException("parser.y:9725"); }
+                                                        {
+                    yyval.node = Constraint_combine("and", yyvs[yyvsp + (-2)].node, yyvs[yyvsp + (0)].node);
+                 }
 
   /* constraint_primary: idcolon  */
   private static void yyreduce_584()
-                             { throw new NotImplementedException("parser.y:9730"); }
+                             {
+                    /* idcolon's value is a SwigType encoded concept-id (e.g. 'AllNumeric<(T,v.Rest)>'),
+                       so it lives on a "type" attribute, not "name". */
+                    yyval.node = Constraint_new_atom("concept-id");
+                    Setattr(yyval.node, "type", yyvs[yyvsp + (0)].str);
+                 }
 
   /* @16: %empty  */
   private static void yyreduce_585()
-                              { yyval.node = default; throw new NotImplementedException("parser.y:9736"); }
+                              {
+                    /* Parenthesised primary - opaque captured at the scanner
+                     * level so the body can be any C++ expression, not only a
+                     * constraint.  This handles forms like '(sizeof(T) <= 4)'
+                     * that are valid constraint primaries but not constraint
+                     * expressions, and avoids the LALR(1) conflict between
+                     * 'LPAREN constraint RPAREN' and an expression alternative.
+                     * The captured text retains its surrounding parens. */
+                    String captured;
+                    if (skip_balanced('(', ')') < 0)
+                     Exit(EXIT_FAILURE);
+                    captured = Copy(scanner_ccode);
+                    yyval.node = Constraint_new_atom("expression");
+                    Setattr(yyval.node, "value", captured);
+                    Delete(captured);
+                 }
 
   /* constraint_primary: LPAREN @16  */
   private static void yyreduce_586()
-                                                                                                          { yyval.node = yyvs[yyvsp + (0)].node; }
+                         {
+                    yyval.node = yyvs[yyvsp + (0)].node;
+                 }
 
   /* constraint_primary: NUM_BOOL  */
   private static void yyreduce_587()
-                          { throw new NotImplementedException("parser.y:9754"); }
+                          {
+                    /* A literal is a primary-expression, so 'requires true' and 'requires false' are constraints; no other
+                     * literal is useful, as [temp.constr.atomic] requires an atomic constraint to be of type bool. */
+                    yyval.node = Constraint_new_atom("expression");
+                    Setattr(yyval.node, "value", yyvs[yyvsp + (0)].dtype.val);
+                 }
 
   /* constraint_primary: requires_expression  */
   private static void yyreduce_588()
-                                     { throw new NotImplementedException("parser.y:9760"); }
+                                     {
+                    yyval.node = Constraint_new_atom("requires-expression");
+                    appendChild(yyval.node, yyvs[yyvsp + (0)].node);
+                 }
 
   /* requires_expression: REQUIRES requirement_parameter_list_opt requirement_body  */
   private static void yyreduce_589()
-                                                                               { throw new NotImplementedException("parser.y:9766"); }
+                                                                               {
+                    yyval.node = Constraint_new_requires_expression();
+                    if (yyvs[yyvsp + (-1)].pl != null)
+                      Setattr(yyval.node, "parms", yyvs[yyvsp + (-1)].pl);
+                    {
+                      Node r = yyvs[yyvsp + (0)].node;
+                      while (r != null) {
+                        Node next = nextSibling(r);
+                        set_nextSibling(r, null);
+                        set_previousSibling(r, null);
+                        appendChild(yyval.node, r);
+                        r = next;
+                      }
+                    }
+                 }
 
   /* requirement_parameter_list_opt: LPAREN parms RPAREN  */
   private static void yyreduce_590()
-                                                     { yyval.pl = yyvs[yyvsp + (-1)].pl; }
+                                                     {
+                    yyval.pl = yyvs[yyvsp + (-1)].pl;
+                 }
 
   /* requirement_parameter_list_opt: %empty  */
   private static void yyreduce_591()
-                        { throw new NotImplementedException("parser.y:9786"); }
+                        {
+                    yyval.pl = null;
+                 }
 
   /* requirement_body: LBRACE  */
   private static void yyreduce_592()
-                          { throw new NotImplementedException("parser.y:9791"); }
+                          {
+                    if (skip_balanced('{', '}') < 0)
+                     Exit(EXIT_FAILURE);
+                    yyval.node = parse_requirement_seq(scanner_ccode);
+                 }
 
   /* exprsimple: THIS  */
   private static void yyreduce_595()
-                      { throw new NotImplementedException("parser.y:9805"); }
+                      {
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = NewString("this");
+                 yyval.dtype.type = T_UNKNOWN;
+                 note_this_in_trailing_rettype();
+                 if (trailing_rettype_state.this_type != null) {
+                   yyval.dtype.newtype = Copy(trailing_rettype_state.this_type);
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+                 }
+               }
 
   /* exprsimple: CHARCONST  */
   private static void yyreduce_597()
-                           { throw new NotImplementedException("parser.y:9816"); }
+                           {
+		  yyval.dtype = default_dtype;
+                  yyval.dtype.literal = LITERAL_CHARACTER;
+                  yyval.dtype.val = NewStringf("'%(escape)s'", yyvs[yyvsp + (0)].literal.text);
+                  if (Len(yyvs[yyvsp + (0)].literal.text) > 1) {
+		    /* A multicharacter constant, e.g. 'ab', has type int per the C and
+		     * C++ standards (unlike a single-character literal, which has type
+		     * char in C++). Its value is implementation-defined. */
+		    yyval.dtype.type = T_INT;
+		  } else {
+                    yyval.dtype.stringval = yyvs[yyvsp + (0)].literal.text;
+		    yyval.dtype.type = T_CHAR;
+		  }
+	       }
 
   /* exprsimple: WCHARCONST  */
   private static void yyreduce_598()
-                            { throw new NotImplementedException("parser.y:9830"); }
+                            {
+                  ulong code_point;
+                  // REVIEW: wide_char_code_point is C int; converted as bool, check its C# signature.
+                  bool one_char = wide_char_code_point(yyvs[yyvsp + (0)].literal.text, out code_point);
+		  yyval.dtype = default_dtype;
+                  yyval.dtype.stringval = yyvs[yyvsp + (0)].literal.text;
+                  if (one_char && code_point > 0x7F) {
+                    /* Not ASCII, so the scanned text is a UTF-8 encoding that must not be escaped byte by byte */
+                    yyval.dtype.val = NewStringf("L'\\x%lX'", code_point);
+                  } else {
+                    yyval.dtype.val = NewStringf("L'%(escape)s'", yyvs[yyvsp + (0)].literal.text);
+                  }
+		  yyval.dtype.type = T_WCHAR;
+                  yyval.dtype.literal = LITERAL_CHARACTER;
+                  yyval.dtype.literalprefix = yyvs[yyvsp + (0)].literal.prefix;
+	       }
 
   /* exprsimple: ALIGNOF LPAREN  */
   private static void yyreduce_600()
-                                { throw new NotImplementedException("parser.y:9848"); }
+                                {
+		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		  yyval.dtype = default_dtype;
+		  yyval.dtype.val = NewString("alignof");
+		  append_expr_from_scanner(yyval.dtype.val);
+		  yyval.dtype.type = T_ULONG;
+	       }
 
   /* exprsimple: NOEXCEPT LPAREN  */
   private static void yyreduce_601()
-                                 { throw new NotImplementedException("parser.y:9856"); }
+                                 {
+		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		  yyval.dtype = default_dtype;
+		  yyval.dtype.val = NewString("noexcept");
+		  append_expr_from_scanner(yyval.dtype.val);
+		  yyval.dtype.type = T_BOOL;
+	       }
 
   /* exprsimple: SIZEOF ELLIPSIS LPAREN identifier RPAREN  */
   private static void yyreduce_602()
-                                                          { throw new NotImplementedException("parser.y:9863"); }
+                                                          {
+		  yyval.dtype = default_dtype;
+		  yyval.dtype.val = NewStringf("sizeof...(%s)", yyvs[yyvsp + (-1)].id);
+		  yyval.dtype.type = T_ULONG;
+               }
 
   /* exprsimple: SIZEOF exprsimple  */
   private static void yyreduce_603()
-                                       { throw new NotImplementedException("parser.y:9873"); }
+                                       {
+		  yyval.dtype = default_dtype;
+		  yyval.dtype.val = NewStringf("sizeof(%s)", yyvs[yyvsp + (0)].dtype.val);
+		  yyval.dtype.type = T_ULONG;
+	       }
 
   /* sizeof_paren: SIZEOF LPAREN  */
   private static void yyreduce_604()
-                               { throw new NotImplementedException("parser.y:9884"); }
+                               {
+                 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.val = NewString("sizeof");
+                 append_expr_from_scanner(yyval.dtype.val);
+                 yyval.dtype.type = T_ULONG;
+               }
 
   /* sizeof_paren: sizeof_paren LBRACKET  */
   private static void yyreduce_605()
-                                           { throw new NotImplementedException("parser.y:9891"); }
+                                           {
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = yyvs[yyvsp + (-1)].dtype;
+                 append_expr_from_scanner(yyval.dtype.val);
+               }
 
   /* sizeof_paren: sizeof_paren PERIOD ID  */
   private static void yyreduce_606()
-                                            { throw new NotImplementedException("parser.y:9896"); }
+                                            {
+                 yyval.dtype = yyvs[yyvsp + (-2)].dtype;
+                 Printf(yyval.dtype.val, ".%s", yyvs[yyvsp + (0)].id);
+               }
 
   /* sizeof_paren: sizeof_paren ARROW ID  */
   private static void yyreduce_607()
-                                           { throw new NotImplementedException("parser.y:9900"); }
+                                           {
+                 yyval.dtype = yyvs[yyvsp + (-2)].dtype;
+                 Printf(yyval.dtype.val, "->%s", yyvs[yyvsp + (0)].id);
+               }
 
   /* valexpr: requires_expression  */
   private static void yyreduce_610()
-                                     { throw new NotImplementedException("parser.y:9917"); }
+                                     {
+		    yyval.dtype = default_dtype;
+		    yyval.dtype.val = NewString("");
+		    yyval.dtype.type = T_BOOL;
+		    Delete(yyvs[yyvsp + (0)].node);
+	       }
 
   /* valexpr: LPAREN expr RPAREN  */
   private static void yyreduce_611()
-                                                { throw new NotImplementedException("parser.y:9925"); }
+                                                {
+	            yyval.dtype = default_dtype;
+		    yyval.dtype.val = NewStringf("(%s)",yyvs[yyvsp + (-1)].dtype.val);
+		    yyval.dtype.stringval = Copy(yyvs[yyvsp + (-1)].dtype.stringval);
+		    yyval.dtype.numval = Copy(yyvs[yyvsp + (-1)].dtype.numval);
+		    yyval.dtype.type = yyvs[yyvsp + (-1)].dtype.type;
+		    yyval.dtype.newtype = yyvs[yyvsp + (-1)].dtype.newtype;
+                    yyval.dtype.untyped = yyvs[yyvsp + (-1)].dtype.untyped;
+                    yyval.dtype.idexpr = yyvs[yyvsp + (-1)].dtype.idexpr;
+                    yyval.dtype.unparenthesised = yyvs[yyvsp + (-1)].dtype.unparenthesised != null ? yyvs[yyvsp + (-1)].dtype.unparenthesised : yyvs[yyvsp + (-1)].dtype.val;
+                    yyval.dtype.literal = yyvs[yyvsp + (-1)].dtype.literal;
+                    yyval.dtype.literalprefix = yyvs[yyvsp + (-1)].dtype.literalprefix;
+	       }
 
   /* valexpr: LPAREN expr RPAREN LBRACKET  */
   private static void yyreduce_612()
-                                             { throw new NotImplementedException("parser.y:9939"); }
+                                             {
+                 Define operand = yyvs[yyvsp + (-2)].dtype;
+                 operand.val = NewStringf("(%s)", yyvs[yyvsp + (-2)].dtype.val);
+                 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+                 yyval.dtype = subscript_dtype(operand);
+               }
 
   /* valexpr: LPAREN expr RPAREN expr  */
   private static void yyreduce_613()
-                                                              { throw new NotImplementedException("parser.y:9948"); }
+                                                              {
+		 int cast_type_code = SwigType_type(yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 /* A cast is not an id-expression or a literal, even where it keeps the value text of the string
+                  * literal it casts. */
+                 clear_expression_form(ref yyval.dtype);
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+		   switch (yyvs[yyvsp + (-2)].dtype.type) {
+		     case T_FLOAT:
+		     case T_DOUBLE:
+		     case T_LONGDOUBLE:
+		     case T_FLTCPLX:
+		     case T_DBLCPLX:
+		       yyval.dtype.val = NewStringf("(%s)%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val); /* SwigType_str and decimal points don't mix! */
+		       break;
+		     default:
+		       yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-2)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		       break;
+		   }
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+		 /* As well as C-style casts, this grammar rule currently also
+		  * matches a binary operator with a LHS in parentheses for
+		  * binary operators which also have an unary form, e.g.:
+		  *
+		  * (6)*7
+		  * (6)&7
+		  * (6)+7
+		  * (6)-7
+		  */
+		 if (cast_type_code != T_USER && cast_type_code != T_UNKNOWN) {
+		   /* $lhs is definitely a type so we know this is a cast. */
+		   yyval.dtype.type = cast_type_code;
+		   yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-2)].dtype.val);
+		 } else if (yyvs[yyvsp + (0)].dtype.type == 0 || yyvs[yyvsp + (0)].dtype.unary_arg_type == 0) {
+		   /* Not one of the cases above, so we know this is a cast. */
+		   yyval.dtype.type = cast_type_code;
+		   yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-2)].dtype.val);
+		 } else {
+		   yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type, yyvs[yyvsp + (0)].dtype.unary_arg_type);
+		   yyval.dtype.newtype = null;
+		 }
+ 	       }
 
   /* valexpr: LPAREN expr pointer RPAREN expr  */
   private static void yyreduce_614()
-                                                                      { throw new NotImplementedException("parser.y:9993"); }
+                                                                      {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 clear_expression_form(ref yyval.dtype);
+                 SwigType_push(yyvs[yyvsp + (-3)].dtype.val,yyvs[yyvsp + (-2)].type);
+                 yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-3)].dtype.val);
+                 /* A string literal operand keeps its value text and type code, which a string constant is
+                  * wrapped with, but an auto variable still deduces the type cast to. */
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+		   yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-3)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+ 	       }
 
   /* valexpr: LPAREN expr AND RPAREN expr  */
   private static void yyreduce_615()
-                                                                  { throw new NotImplementedException("parser.y:10008"); }
+                                                                  {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 clear_expression_form(ref yyval.dtype);
+                 SwigType_add_reference(yyvs[yyvsp + (-3)].dtype.val);
+                 yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-3)].dtype.val);
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+		   yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-3)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+ 	       }
 
   /* valexpr: LPAREN expr LAND RPAREN expr  */
   private static void yyreduce_616()
-                                                                   { throw new NotImplementedException("parser.y:10021"); }
+                                                                   {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 clear_expression_form(ref yyval.dtype);
+                 SwigType_add_rvalue_reference(yyvs[yyvsp + (-3)].dtype.val);
+                 yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-3)].dtype.val);
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+		   yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-3)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+ 	       }
 
   /* valexpr: LPAREN expr pointer AND RPAREN expr  */
   private static void yyreduce_617()
-                                                                          { throw new NotImplementedException("parser.y:10034"); }
+                                                                          {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 clear_expression_form(ref yyval.dtype);
+                 SwigType_push(yyvs[yyvsp + (-4)].dtype.val,yyvs[yyvsp + (-3)].type);
+                 SwigType_add_reference(yyvs[yyvsp + (-4)].dtype.val);
+                 yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-4)].dtype.val);
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+		   yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-4)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+ 	       }
 
   /* valexpr: LPAREN expr pointer LAND RPAREN expr  */
   private static void yyreduce_618()
-                                                                           { throw new NotImplementedException("parser.y:10048"); }
+                                                                           {
+                 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.unary_arg_type = 0;
+                 clear_expression_form(ref yyval.dtype);
+                 SwigType_push(yyvs[yyvsp + (-4)].dtype.val,yyvs[yyvsp + (-3)].type);
+                 SwigType_add_rvalue_reference(yyvs[yyvsp + (-4)].dtype.val);
+                 yyval.dtype.newtype = c_style_cast_type(yyvs[yyvsp + (-4)].dtype.val);
+		 if (yyvs[yyvsp + (0)].dtype.type != T_STRING) {
+                   yyval.dtype.type = value_type_code(yyval.dtype.newtype);
+		   yyval.dtype.val = NewStringf("(%s) %s", SwigType_str(yyvs[yyvsp + (-4)].dtype.val,null), yyvs[yyvsp + (0)].dtype.val);
+		   yyval.dtype.stringval = null;
+		   yyval.dtype.numval = null;
+		 }
+ 	       }
 
   /* valexpr: AND expr  */
   private static void yyreduce_619()
-                          { throw new NotImplementedException("parser.y:10062"); }
+                          {
+		 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+                 clear_expression_form(ref yyval.dtype);
+                 if (yyvs[yyvsp + (0)].dtype.idexpr != null) {
+                   /* The address of a name can be a pointer to member, or have no type at all. */
+                   yyval.dtype.newtype = address_of_name_type(yyvs[yyvsp + (0)].dtype.idexpr, yyvs[yyvsp + (0)].dtype.unparenthesised != null ? 1 : 0);
+                   // REVIEW: $$.untyped is a C int or bool; the C# type must be checked.
+                   yyval.dtype.untyped = yyval.dtype.newtype == null ? 1 : 0;
+                 } else {
+                   yyval.dtype.newtype = address_type(yyvs[yyvsp + (0)].dtype.newtype);
+                 }
+		 yyval.dtype.val = NewStringf("&%s", yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.stringval = null;
+		 yyval.dtype.numval = null;
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)&7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 yyval.dtype.unary_arg_type = yyvs[yyvsp + (0)].dtype.type;
+		 switch (yyval.dtype.type) {
+		   case T_CHAR:
+		     yyval.dtype.type = T_STRING;
+		     break;
+		   case T_WCHAR:
+		     yyval.dtype.type = T_WSTRING;
+		     break;
+		   default:
+		     yyval.dtype.type = T_POINTER; break;
+		 }
+	       }
 
   /* valexpr: STAR expr  */
   private static void yyreduce_620()
-                           { throw new NotImplementedException("parser.y:10091"); }
+                           {
+		 /* A string literal keeps the character type code handled below. */
+		 bool literal = yyvs[yyvsp + (0)].dtype.type == T_STRING || yyvs[yyvsp + (0)].dtype.type == T_WSTRING;
+		 SwigType operand_type = literal ? null : deduce_type(yyvs[yyvsp + (0)].dtype, 1);
+		 yyval.dtype = yyvs[yyvsp + (0)].dtype;
+		 yyval.dtype.newtype = dereference_type(operand_type);
+		 Delete(operand_type);
+		 yyval.dtype.val = NewStringf("*%s", yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.stringval = null;
+		 yyval.dtype.numval = null;
+                 clear_expression_form(ref yyval.dtype);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)*7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 yyval.dtype.unary_arg_type = yyvs[yyvsp + (0)].dtype.type;
+		 switch (yyval.dtype.type) {
+		   case T_STRING:
+		     yyval.dtype.type = T_CHAR;
+		     break;
+		   case T_WSTRING:
+		     yyval.dtype.type = T_WCHAR;
+		     break;
+		   default:
+		     yyval.dtype.type = yyval.dtype.newtype != null ? value_type_code(yyval.dtype.newtype) : T_UNKNOWN; break;
+		 }
+	       }
 
   /* exprstring: string_literal  */
   private static void yyreduce_631()
-                                { throw new NotImplementedException("parser.y:10132"); }
+                                {
+                 yyval.dtype = default_dtype;
+                 Delete(yyvs[yyvsp + (0)].literal.widetext);
+                 yyval.dtype.stringval = yyvs[yyvsp + (0)].literal.text;
+                 yyval.dtype.val = NewStringf("\"%(escape)s\"", yyvs[yyvsp + (0)].literal.text);
+                 yyval.dtype.type = T_STRING;
+                 yyval.dtype.literal = LITERAL_STRING;
+                 yyval.dtype.literalprefix = yyvs[yyvsp + (0)].literal.prefix;
+               }
 
   /* exprstring: wstring  */
   private static void yyreduce_632()
-                         { throw new NotImplementedException("parser.y:10141"); }
+                         {
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.stringval = yyvs[yyvsp + (0)].literal.text;
+                 yyval.dtype.val = NewStringf("L\"%(wideescape)s\"", yyvs[yyvsp + (0)].literal.text);
+                 yyval.dtype.type = T_WSTRING;
+                 yyval.dtype.literal = LITERAL_STRING;
+                 yyval.dtype.literalprefix = yyvs[yyvsp + (0)].literal.prefix;
+               }
 
   /* exprcompound: expr PLUS expr  */
   private static void yyreduce_633()
-                                          { throw new NotImplementedException("parser.y:10151"); }
+                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s+%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr MINUS expr  */
   private static void yyreduce_634()
-                                           { throw new NotImplementedException("parser.y:10156"); }
+                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s-%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr STAR expr  */
   private static void yyreduce_635()
-                                          { throw new NotImplementedException("parser.y:10161"); }
+                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s*%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr SLASH expr  */
   private static void yyreduce_636()
-                                           { throw new NotImplementedException("parser.y:10166"); }
+                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s/%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr MODULO expr  */
   private static void yyreduce_637()
-                                            { throw new NotImplementedException("parser.y:10171"); }
+                                            {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s%%%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr AND expr  */
   private static void yyreduce_638()
-                                         { throw new NotImplementedException("parser.y:10176"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s&%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr OR expr  */
   private static void yyreduce_639()
-                                        { throw new NotImplementedException("parser.y:10181"); }
+                                        {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s|%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr XOR expr  */
   private static void yyreduce_640()
-                                         { throw new NotImplementedException("parser.y:10186"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s^%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type,yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: expr LSHIFT expr  */
   private static void yyreduce_641()
-                                            { throw new NotImplementedException("parser.y:10191"); }
+                                            {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s << %s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr RSHIFT expr  */
   private static void yyreduce_642()
-                                            { throw new NotImplementedException("parser.y:10196"); }
+                                            {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s >> %s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr LAND expr  */
   private static void yyreduce_643()
-                                          { throw new NotImplementedException("parser.y:10201"); }
+                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s&&%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr LOR expr  */
   private static void yyreduce_644()
-                                         { throw new NotImplementedException("parser.y:10206"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s||%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr EQUALTO expr  */
   private static void yyreduce_645()
-                                             { throw new NotImplementedException("parser.y:10211"); }
+                                             {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s==%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr NOTEQUALTO expr  */
   private static void yyreduce_646()
-                                                { throw new NotImplementedException("parser.y:10216"); }
+                                                {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s!=%s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: LPAREN expr GREATERTHAN expr RPAREN  */
   private static void yyreduce_647()
-                                                               { throw new NotImplementedException("parser.y:10225"); }
+                                                               {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("(%s > %s)", yyvs[yyvsp + (-3)].dtype.val, yyvs[yyvsp + (-1)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: LPAREN exprsimple LESSTHAN expr RPAREN  */
   private static void yyreduce_648()
-                                                                  { throw new NotImplementedException("parser.y:10236"); }
+                                                                  {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("(%s < %s)", yyvs[yyvsp + (-3)].dtype.val, yyvs[yyvsp + (-1)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr GREATERTHANOREQUALTO expr  */
   private static void yyreduce_649()
-                                                          { throw new NotImplementedException("parser.y:10241"); }
+                                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s >= %s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr LESSTHANOREQUALTO expr  */
   private static void yyreduce_650()
-                                                       { throw new NotImplementedException("parser.y:10246"); }
+                                                       {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s <= %s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr PLUS ELLIPSIS  */
   private static void yyreduce_651()
-                                         { throw new NotImplementedException("parser.y:10263"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s+...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr MINUS ELLIPSIS  */
   private static void yyreduce_652()
-                                          { throw new NotImplementedException("parser.y:10268"); }
+                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s-...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr STAR ELLIPSIS  */
   private static void yyreduce_653()
-                                         { throw new NotImplementedException("parser.y:10273"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s*...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr SLASH ELLIPSIS  */
   private static void yyreduce_654()
-                                          { throw new NotImplementedException("parser.y:10278"); }
+                                          {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s/...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr MODULO ELLIPSIS  */
   private static void yyreduce_655()
-                                           { throw new NotImplementedException("parser.y:10283"); }
+                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s%%...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr AND ELLIPSIS  */
   private static void yyreduce_656()
-                                        { throw new NotImplementedException("parser.y:10288"); }
+                                        {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s&...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr OR ELLIPSIS  */
   private static void yyreduce_657()
-                                       { throw new NotImplementedException("parser.y:10293"); }
+                                       {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s|...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr XOR ELLIPSIS  */
   private static void yyreduce_658()
-                                        { throw new NotImplementedException("parser.y:10298"); }
+                                        {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s^...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr LSHIFT ELLIPSIS  */
   private static void yyreduce_659()
-                                           { throw new NotImplementedException("parser.y:10303"); }
+                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s << ...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr RSHIFT ELLIPSIS  */
   private static void yyreduce_660()
-                                           { throw new NotImplementedException("parser.y:10308"); }
+                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s >> ...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (-2)].dtype.type);
+	       }
 
   /* exprcompound: expr LAND ELLIPSIS  */
   private static void yyreduce_661()
-                                         { throw new NotImplementedException("parser.y:10313"); }
+                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s&&...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr LOR ELLIPSIS  */
   private static void yyreduce_662()
-                                        { throw new NotImplementedException("parser.y:10318"); }
+                                        {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s||...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr EQUALTO ELLIPSIS  */
   private static void yyreduce_663()
-                                            { throw new NotImplementedException("parser.y:10323"); }
+                                            {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s==...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr NOTEQUALTO ELLIPSIS  */
   private static void yyreduce_664()
-                                               { throw new NotImplementedException("parser.y:10328"); }
+                                               {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s!=...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: LPAREN expr GREATERTHAN ELLIPSIS RPAREN  */
   private static void yyreduce_665()
-                                                              { throw new NotImplementedException("parser.y:10337"); }
+                                                              {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("(%s > ...)", yyvs[yyvsp + (-3)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: LPAREN exprsimple LESSTHAN ELLIPSIS RPAREN  */
   private static void yyreduce_666()
-                                                                 { throw new NotImplementedException("parser.y:10347"); }
+                                                                 {
+		 yyval.dtype = default_dtype;
+		 // REVIEW: the format has two %s but one argument; kept as in C.
+		 yyval.dtype.val = NewStringf("(%s < %s)", yyvs[yyvsp + (-3)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr GREATERTHANOREQUALTO ELLIPSIS  */
   private static void yyreduce_667()
-                                                         { throw new NotImplementedException("parser.y:10352"); }
+                                                         {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s >= ...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr LESSTHANOREQUALTO ELLIPSIS  */
   private static void yyreduce_668()
-                                                      { throw new NotImplementedException("parser.y:10357"); }
+                                                      {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s <= ...", yyvs[yyvsp + (-2)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* exprcompound: expr LESSEQUALGREATER expr  */
   private static void yyreduce_669()
-                                                      { throw new NotImplementedException("parser.y:10363"); }
+                                                      {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s <=> %s", yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 /* `<=>` returns one of `std::strong_ordering`,
+		  * `std::partial_ordering` or `std::weak_ordering`.  The main
+		  * thing to do with the return value in this context is to
+		  * compare it with another ordering of the same type or
+		  * with a literal 0.  We set .type = T_USER here which does
+		  * what we want for the comparison operators, and also means
+		  * that deduce_type() won't deduce a type for this (which is
+		  * better than it deducing the wrong type).
+		  */
+		 yyval.dtype.type = T_USER;
+		 yyval.dtype.unary_arg_type = 0;
+	       }
 
   /* exprcompound: expr QUESTIONMARK expr COLON expr  */
   private static void yyreduce_670()
-                                                                                           { throw new NotImplementedException("parser.y:10378"); }
+                                                                                           {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("%s?%s:%s", yyvs[yyvsp + (-4)].dtype.val, yyvs[yyvsp + (-2)].dtype.val, yyvs[yyvsp + (0)].dtype.val);
+		 /* This may not be exactly right, but is probably good enough
+		  * for the purposes of parsing constant expressions. */
+		 yyval.dtype.type = promote(yyvs[yyvsp + (-2)].dtype.type, yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: MINUS expr  */
   private static void yyreduce_671()
-                                             { throw new NotImplementedException("parser.y:10385"); }
+                                             {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("-%s",yyvs[yyvsp + (0)].dtype.val);
+		 if (yyvs[yyvsp + (0)].dtype.numval != null) {
+		   switch (yyvs[yyvsp + (0)].dtype.type) {
+		     case T_CHAR: // Unsigned on some architectures.
+		     case T_UCHAR:
+		     case T_USHORT:
+		     case T_UINT:
+		     case T_ULONG:
+		     case T_ULONGLONG:
+		       // Avoid negative numval with an unsigned type.
+		       break;
+		     default:
+		       yyval.dtype.numval = NewStringf("-%s", yyvs[yyvsp + (0)].dtype.numval);
+		       break;
+		   }
+		   Delete(yyvs[yyvsp + (0)].dtype.numval);
+		 }
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (0)].dtype.type);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)-7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 yyval.dtype.unary_arg_type = yyvs[yyvsp + (0)].dtype.type;
+	       }
 
   /* exprcompound: PLUS expr  */
   private static void yyreduce_672()
-                                            { throw new NotImplementedException("parser.y:10411"); }
+                                            {
+		 yyval.dtype = default_dtype;
+                 yyval.dtype.val = NewStringf("+%s",yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.numval = yyvs[yyvsp + (0)].dtype.numval;
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (0)].dtype.type);
+		 /* Record the type code for expr so we can properly handle
+		  * cases such as (6)+7 which get parsed using this rule then
+		  * the rule for a C-style cast.
+		  */
+		 yyval.dtype.unary_arg_type = yyvs[yyvsp + (0)].dtype.type;
+	       }
 
   /* exprcompound: NOT expr  */
   private static void yyreduce_673()
-                              { throw new NotImplementedException("parser.y:10422"); }
+                              {
+		 yyval.dtype = default_dtype;
+		 yyval.dtype.val = NewStringf("~%s",yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = promote_type(yyvs[yyvsp + (0)].dtype.type);
+	       }
 
   /* exprcompound: LNOT expr  */
   private static void yyreduce_674()
-                               { throw new NotImplementedException("parser.y:10427"); }
+                               {
+		 yyval.dtype = default_dtype;
+                 yyval.dtype.val = NewStringf("!%s", yyvs[yyvsp + (0)].dtype.val);
+		 yyval.dtype.type = cparse_cplusplus != 0 ? T_BOOL : T_INT;
+	       }
 
   /* variadic_opt: ELLIPSIS  */
   private static void yyreduce_675()
-                         { throw new NotImplementedException("parser.y:10434"); }
+                         {
+		yyval.intvalue = 1;
+	      }
 
   /* variadic_opt: %empty  */
   private static void yyreduce_676()
-                       { throw new NotImplementedException("parser.y:10437"); }
+                       {
+	        yyval.intvalue = 0;
+	      }
 
   /* $@17: %empty  */
   private static void yyreduce_678()
-                        { throw new NotImplementedException("parser.y:10445"); }
+                        { inherit_list = 1; }
 
   /* raw_inherit: COLON $@17 base_list  */
   private static void yyreduce_679()
-                                                                                           { throw new NotImplementedException("parser.y:10445"); }
+                                                        { yyval.bases = yyvs[yyvsp + (0)].bases; inherit_list = 0; }
 
   /* raw_inherit: %empty  */
   private static void yyreduce_680()
-                         { throw new NotImplementedException("parser.y:10446"); }
+                         { yyval.bases = null; }
 
   /* base_list: base_specifier  */
   private static void yyreduce_681()
-                                { throw new NotImplementedException("parser.y:10449"); }
+                                {
+		   Hash list = NewHash();
+		   Node basenode = yyvs[yyvsp + (0)].node;
+		   Node name = Getattr(basenode,"name");
+		   List lpublic = NewList();
+		   List lprotected = NewList();
+		   List lprivate = NewList();
+		   Setattr(list,"public",lpublic);
+		   Setattr(list,"protected",lprotected);
+		   Setattr(list,"private",lprivate);
+		   Delete(lpublic);
+		   Delete(lprotected);
+		   Delete(lprivate);
+		   Append(Getattr(list,Getattr(basenode,"access")),name);
+	           yyval.bases = list;
+               }
 
   /* base_list: base_list COMMA base_specifier  */
   private static void yyreduce_682()
-                                                    { throw new NotImplementedException("parser.y:10466"); }
+                                                    {
+		   Hash list = yyvs[yyvsp + (-2)].bases;
+		   Node basenode = yyvs[yyvsp + (0)].node;
+		   Node name = Getattr(basenode,"name");
+		   Append(Getattr(list,Getattr(basenode,"access")),name);
+                   yyval.bases = list;
+               }
 
   /* @18: %empty  */
   private static void yyreduce_683()
-                                       { yyval.intvalue = default; throw new NotImplementedException("parser.y:10475"); }
+                                       {
+		 yyval.intvalue = cparse_line;
+	       }
 
   /* base_specifier: opt_virtual @18 idcolon variadic_opt  */
   private static void yyreduce_684()
-                                                                                                                                         { throw new NotImplementedException("parser.y:10477"); }
+                                            {
+		 yyval.node = NewHash();
+		 Setfile(yyval.node, cparse_file);
+		 Setline(yyval.node, yyvs[yyvsp + (-2)].intvalue);
+		 Setattr(yyval.node, "name", yyvs[yyvsp + (-1)].str);
+		 Setfile(yyvs[yyvsp + (-1)].str, cparse_file);
+		 Setline(yyvs[yyvsp + (-1)].str, yyvs[yyvsp + (-2)].intvalue);
+                 if (last_cpptype != null && (Strcmp(last_cpptype,"struct") != 0)) {
+		   Setattr(yyval.node,"access","private");
+		   Swig_warning(WARN_PARSE_NO_ACCESS, Getfile(yyval.node), Getline(yyval.node), "No access specifier given for base class '%s' (ignored).\n", SwigType_namestr(yyvs[yyvsp + (-1)].str));
+                 } else {
+		   Setattr(yyval.node,"access","public");
+		 }
+		 if (yyvs[yyvsp + (0)].intvalue != 0) {
+		   SwigType_add_variadic(Getattr(yyval.node, "name"));
+		 }
+               }
 
   /* @19: %empty  */
   private static void yyreduce_685()
-                                                        { yyval.intvalue = default; throw new NotImplementedException("parser.y:10494"); }
+                                                        {
+		 yyval.intvalue = cparse_line;
+	       }
 
   /* base_specifier: opt_virtual access_specifier @19 opt_virtual idcolon variadic_opt  */
   private static void yyreduce_686()
-                                                                                                                                                                      { throw new NotImplementedException("parser.y:10496"); }
+                                                        {
+		 yyval.node = NewHash();
+		 Setfile(yyval.node, cparse_file);
+		 Setline(yyval.node, yyvs[yyvsp + (-3)].intvalue);
+		 Setattr(yyval.node, "name", yyvs[yyvsp + (-1)].str);
+		 Setfile(yyvs[yyvsp + (-1)].str, cparse_file);
+		 Setline(yyvs[yyvsp + (-1)].str, yyvs[yyvsp + (-3)].intvalue);
+		 Setattr(yyval.node, "access", yyvs[yyvsp + (-4)].id);
+		 if (Strcmp(yyvs[yyvsp + (-4)].id, "public") != 0) {
+		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile(yyval.node), Getline(yyval.node), "%s inheritance from base '%s' (ignored).\n", yyvs[yyvsp + (-4)].id, SwigType_namestr(yyvs[yyvsp + (-1)].str));
+		 }
+		 if (yyvs[yyvsp + (0)].intvalue != 0) {
+		   SwigType_add_variadic(Getattr(yyval.node, "name"));
+		 }
+               }
 
   /* access_specifier: PUBLIC  */
   private static void yyreduce_687()
-                           { throw new NotImplementedException("parser.y:10513"); }
+                           { yyval.id = "public"; }
 
   /* access_specifier: PRIVATE  */
   private static void yyreduce_688()
-                         { throw new NotImplementedException("parser.y:10514"); }
+                         { yyval.id = "private"; }
 
   /* access_specifier: PROTECTED  */
   private static void yyreduce_689()
-                           { throw new NotImplementedException("parser.y:10515"); }
+                           { yyval.id = "protected"; }
 
   /* templcpptype: CLASS variadic_opt  */
   private static void yyreduce_690()
-                                    { throw new NotImplementedException("parser.y:10518"); }
+                                    {
+                   yyval.type = NewString("class");
+		   if (inherit_list == 0) last_cpptype = yyval.type;
+		   if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.type);
+               }
 
   /* templcpptype: TYPENAME variadic_opt  */
   private static void yyreduce_691()
-                                       { throw new NotImplementedException("parser.y:10523"); }
+                                       {
+                   yyval.type = NewString("typename");
+		   if (inherit_list == 0) last_cpptype = yyval.type;
+		   if (yyvs[yyvsp + (0)].intvalue != 0) SwigType_add_variadic(yyval.type);
+               }
 
   /* cpptype: STRUCT  */
   private static void yyreduce_693()
-                        { throw new NotImplementedException("parser.y:10531"); }
+                        {
+                   yyval.type = NewString("struct");
+		   if (inherit_list == 0) last_cpptype = yyval.type;
+               }
 
   /* cpptype: UNION  */
   private static void yyreduce_694()
-                       { throw new NotImplementedException("parser.y:10535"); }
+                       {
+                   yyval.type = NewString("union");
+		   if (inherit_list == 0) last_cpptype = yyval.type;
+               }
 
   /* classkey: CLASS  */
   private static void yyreduce_695()
-                       { throw new NotImplementedException("parser.y:10541"); }
+                       {
+		   if (inherit_list == 0) last_cpptype = NewString("class");
+               }
 
   /* classkey: STRUCT  */
   private static void yyreduce_696()
-                        { throw new NotImplementedException("parser.y:10544"); }
+                        {
+		   if (inherit_list == 0) last_cpptype = NewString("struct");
+               }
 
   /* classkey: UNION  */
   private static void yyreduce_697()
-                       { throw new NotImplementedException("parser.y:10547"); }
+                       {
+		   if (inherit_list == 0) last_cpptype = NewString("union");
+               }
 
   /* virt_specifier_seq: OVERRIDE  */
   private static void yyreduce_702()
-                              { throw new NotImplementedException("parser.y:10560"); }
+                              {
+                   yyval.str = null;
+	       }
 
   /* virt_specifier_seq: FINAL  */
   private static void yyreduce_703()
-                       { throw new NotImplementedException("parser.y:10563"); }
+                       {
+                   yyval.str = NewString("1");
+	       }
 
   /* virt_specifier_seq: FINAL OVERRIDE  */
   private static void yyreduce_704()
-                                { throw new NotImplementedException("parser.y:10566"); }
+                                {
+                   yyval.str = NewString("1");
+	       }
 
   /* virt_specifier_seq: OVERRIDE FINAL  */
   private static void yyreduce_705()
-                                { throw new NotImplementedException("parser.y:10569"); }
+                                {
+                   yyval.str = NewString("1");
+	       }
 
   /* virt_specifier_seq_opt: %empty  */
   private static void yyreduce_707()
-                        { throw new NotImplementedException("parser.y:10575"); }
+                        {
+                   yyval.str = null;
+               }
 
   /* requires_clause_opt: REQUIRES constraint  */
   private static void yyreduce_708()
-                                          { yyval.node = yyvs[yyvsp + (0)].node; }
+                                          {
+                   yyval.node = yyvs[yyvsp + (0)].node;
+               }
 
   /* requires_clause_opt: %empty  */
   private static void yyreduce_709()
-                        { throw new NotImplementedException("parser.y:10590"); }
+                        {
+                   yyval.node = null;
+               }
 
   /* class_virt_specifier_opt: FINAL  */
   private static void yyreduce_710()
-                                 { throw new NotImplementedException("parser.y:10595"); }
+                                 {
+                   yyval.str = NewString("1");
+               }
 
   /* class_virt_specifier_opt: %empty  */
   private static void yyreduce_711()
-                        { throw new NotImplementedException("parser.y:10598"); }
+                        {
+                   yyval.str = null;
+               }
 
   /* exception_specification_no_virt_specifier: THROW LPAREN parms RPAREN  */
   private static void yyreduce_712()
-                                                                      { throw new NotImplementedException("parser.y:10605"); }
+                                                                      {
+                    yyval.dtype = default_dtype;
+                    yyval.dtype.throws = yyvs[yyvsp + (-1)].pl;
+                    yyval.dtype.throwf = NewString("1");
+               }
 
   /* exception_specification_no_virt_specifier: NOEXCEPT  */
   private static void yyreduce_713()
-                          { throw new NotImplementedException("parser.y:10610"); }
+                          {
+                    yyval.dtype = default_dtype;
+                    yyval.dtype.nexcept = NewString("true");
+               }
 
   /* exception_specification_no_virt_specifier: NOEXCEPT LPAREN expr RPAREN  */
   private static void yyreduce_714()
-                                             { throw new NotImplementedException("parser.y:10614"); }
+                                             {
+                    yyval.dtype = default_dtype;
+                    yyval.dtype.nexcept = yyvs[yyvsp + (-1)].dtype.val;
+               }
 
   /* exception_specification: virt_specifier_seq  */
   private static void yyreduce_716()
-                                    { throw new NotImplementedException("parser.y:10621"); }
+                                    {
+		    yyval.dtype = default_dtype;
+                    yyval.dtype.final = yyvs[yyvsp + (0)].str;
+	       }
 
   /* exception_specification: THROW LPAREN parms RPAREN virt_specifier_seq  */
   private static void yyreduce_717()
-                                                              { throw new NotImplementedException("parser.y:10625"); }
+                                                              {
+		    yyval.dtype = default_dtype;
+                    yyval.dtype.throws = yyvs[yyvsp + (-2)].pl;
+                    yyval.dtype.throwf = NewString("1");
+                    yyval.dtype.final = yyvs[yyvsp + (0)].str;
+	       }
 
   /* exception_specification: NOEXCEPT virt_specifier_seq  */
   private static void yyreduce_718()
-                                             { throw new NotImplementedException("parser.y:10631"); }
+                                             {
+		    yyval.dtype = default_dtype;
+                    yyval.dtype.nexcept = NewString("true");
+		    yyval.dtype.final = yyvs[yyvsp + (0)].str;
+	       }
 
   /* function_qualifiers: cv_ref_qualifier  */
   private static void yyreduce_719()
-                                       { throw new NotImplementedException("parser.y:10642"); }
+                                       {
+                    yyval.dtype = default_dtype;
+                    yyval.dtype.qualifier = yyvs[yyvsp + (0)].dtype.qualifier;
+                    yyval.dtype.refqualifier = yyvs[yyvsp + (0)].dtype.refqualifier;
+               }
 
   /* function_qualifiers: cv_ref_qualifier exception_specification_no_virt_specifier  */
   private static void yyreduce_721()
-                                                                            { throw new NotImplementedException("parser.y:10648"); }
+                                                                            {
+                    yyval.dtype = yyvs[yyvsp + (0)].dtype;
+                    yyval.dtype.qualifier = yyvs[yyvsp + (-1)].dtype.qualifier;
+                    yyval.dtype.refqualifier = yyvs[yyvsp + (-1)].dtype.refqualifier;
+               }
 
   /* qualifiers_exception_specification: cv_ref_qualifier  */
   private static void yyreduce_722()
-                                                      { throw new NotImplementedException("parser.y:10655"); }
+                                                      {
+		    yyval.dtype = default_dtype;
+                    yyval.dtype.qualifier = yyvs[yyvsp + (0)].dtype.qualifier;
+                    yyval.dtype.refqualifier = yyvs[yyvsp + (0)].dtype.refqualifier;
+               }
 
   /* qualifiers_exception_specification: exception_specification  */
   private static void yyreduce_723()
-                                         { yyval.dtype = yyvs[yyvsp + (0)].dtype; }
+                                         {
+		    yyval.dtype = yyvs[yyvsp + (0)].dtype;
+               }
 
   /* qualifiers_exception_specification: cv_ref_qualifier exception_specification  */
   private static void yyreduce_724()
-                                                          { throw new NotImplementedException("parser.y:10663"); }
+                                                          {
+		    yyval.dtype = yyvs[yyvsp + (0)].dtype;
+                    yyval.dtype.qualifier = yyvs[yyvsp + (-1)].dtype.qualifier;
+                    yyval.dtype.refqualifier = yyvs[yyvsp + (-1)].dtype.refqualifier;
+               }
 
   /* cpp_const: qualifiers_exception_specification REQUIRES constraint virt_specifier_seq_opt  */
   private static void yyreduce_726()
-                                                                                               { throw new NotImplementedException("parser.y:10673"); }
+                                                                                               {
+                 yyval.dtype = yyvs[yyvsp + (-3)].dtype;
+                 yyval.dtype.constraint_node = yyvs[yyvsp + (-1)].node;
+                 if (yyvs[yyvsp + (0)].str != null)
+                   yyval.dtype.final = yyvs[yyvsp + (0)].str;
+               }
 
   /* cpp_const: REQUIRES constraint virt_specifier_seq_opt  */
   private static void yyreduce_727()
-                                                            { throw new NotImplementedException("parser.y:10679"); }
+                                                            {
+                 yyval.dtype = default_dtype;
+                 yyval.dtype.constraint_node = yyvs[yyvsp + (-1)].node;
+                 yyval.dtype.final = yyvs[yyvsp + (0)].str;
+               }
 
   /* cpp_const: %empty  */
   private static void yyreduce_728()
-                        { throw new NotImplementedException("parser.y:10684"); }
+                        {
+                 yyval.dtype = default_dtype;
+               }
 
   /* ctor_end: cpp_const ctor_initializer SEMI  */
   private static void yyreduce_729()
-                                                 { throw new NotImplementedException("parser.y:10689"); }
+                                                 {
+                    Clear(scanner_ccode);
+		    yyval.decl = default_decl;
+		    yyval.decl.throws = yyvs[yyvsp + (-2)].dtype.throws;
+		    yyval.decl.throwf = yyvs[yyvsp + (-2)].dtype.throwf;
+		    yyval.decl.nexcept = yyvs[yyvsp + (-2)].dtype.nexcept;
+		    yyval.decl.final = yyvs[yyvsp + (-2)].dtype.final;
+		    yyval.decl.constraint_node = yyvs[yyvsp + (-2)].dtype.constraint_node;
+                    if (yyvs[yyvsp + (-2)].dtype.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+               }
 
   /* ctor_end: cpp_const ctor_initializer LBRACE  */
   private static void yyreduce_730()
-                                                   { throw new NotImplementedException("parser.y:10700"); }
+                                                   {
+                    if (yyvs[yyvsp + (-2)].dtype.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+                    if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		    yyval.decl = default_decl;
+                    yyval.decl.throws = yyvs[yyvsp + (-2)].dtype.throws;
+                    yyval.decl.throwf = yyvs[yyvsp + (-2)].dtype.throwf;
+                    yyval.decl.nexcept = yyvs[yyvsp + (-2)].dtype.nexcept;
+                    yyval.decl.final = yyvs[yyvsp + (-2)].dtype.final;
+		    yyval.decl.constraint_node = yyvs[yyvsp + (-2)].dtype.constraint_node;
+               }
 
   /* ctor_end: LPAREN parms RPAREN cpp_const def_args SEMI  */
   private static void yyreduce_731()
-                                                             { throw new NotImplementedException("parser.y:10711"); }
+                                                             {
+                    Clear(scanner_ccode);
+                    yyval.decl = parenthesised_name_function_end(yyvs[yyvsp + (-4)].pl, yyvs[yyvsp + (-2)].dtype);
+                    yyval.decl.defarg = yyvs[yyvsp + (-1)].dtype.val;
+                    yyval.decl.stringdefarg = yyvs[yyvsp + (-1)].dtype.stringval;
+                    yyval.decl.numdefarg = yyvs[yyvsp + (-1)].dtype.numval;
+               }
 
   /* ctor_end: LPAREN parms RPAREN cpp_const LBRACE  */
   private static void yyreduce_732()
-                                                      { throw new NotImplementedException("parser.y:10718"); }
+                                                      {
+                    if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+                    yyval.decl = parenthesised_name_function_end(yyvs[yyvsp + (-3)].pl, yyvs[yyvsp + (-1)].dtype);
+               }
 
   /* ctor_end: EQUAL definetype SEMI  */
   private static void yyreduce_733()
-                                       { throw new NotImplementedException("parser.y:10722"); }
+                                       { 
+		    yyval.decl = default_decl;
+                    yyval.decl.defarg = yyvs[yyvsp + (-1)].dtype.val; 
+		    yyval.decl.stringdefarg = yyvs[yyvsp + (-1)].dtype.stringval;
+		    yyval.decl.numdefarg = yyvs[yyvsp + (-1)].dtype.numval;
+               }
 
   /* ctor_end: exception_specification EQUAL default_delete SEMI  */
   private static void yyreduce_734()
-                                                                   { throw new NotImplementedException("parser.y:10728"); }
+                                                                   {
+		    yyval.decl = default_decl;
+                    yyval.decl.defarg = yyvs[yyvsp + (-1)].dtype.val;
+		    yyval.decl.stringdefarg = yyvs[yyvsp + (-1)].dtype.stringval;
+		    yyval.decl.numdefarg = yyvs[yyvsp + (-1)].dtype.numval;
+                    yyval.decl.throws = yyvs[yyvsp + (-3)].dtype.throws;
+                    yyval.decl.throwf = yyvs[yyvsp + (-3)].dtype.throwf;
+                    yyval.decl.nexcept = yyvs[yyvsp + (-3)].dtype.nexcept;
+                    yyval.decl.final = yyvs[yyvsp + (-3)].dtype.final;
+                    if (yyvs[yyvsp + (-3)].dtype.qualifier != null)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+               }
 
   /* mem_initializer: idcolon LPAREN  */
   private static void yyreduce_741()
-                                 { throw new NotImplementedException("parser.y:10752"); }
+                                 {
+		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
+		  Clear(scanner_ccode);
+		}
 
   /* mem_initializer: idcolon LBRACE  */
   private static void yyreduce_742()
-                                 { throw new NotImplementedException("parser.y:10764"); }
+                                 {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		  Clear(scanner_ccode);
+		}
 
   /* less_valparms_greater: LESSTHAN valparms GREATERTHAN  */
   private static void yyreduce_743()
-                                                      { throw new NotImplementedException("parser.y:10770"); }
+                                                      {
+                     String s = NewStringEmpty();
+                     SwigType_add_template(s,yyvs[yyvsp + (-1)].p);
+		     yyval.str = s;
+		     scanner_last_id(1);
+                }
 
   /* identifier: OVERRIDE  */
   private static void yyreduce_745()
-                          { throw new NotImplementedException("parser.y:10780"); }
+                          { yyval.id = Swig_copy_string("override"); }
 
   /* identifier: FINAL  */
   private static void yyreduce_746()
-                       { throw new NotImplementedException("parser.y:10781"); }
+                       { yyval.id = Swig_copy_string("final"); }
 
   /* idstring: default_delete  */
   private static void yyreduce_748()
-                                { throw new NotImplementedException("parser.y:10785"); }
+                                { yyval.id = Char(yyvs[yyvsp + (0)].dtype.val); }
 
   /* idstring: string  */
   private static void yyreduce_749()
-                        { throw new NotImplementedException("parser.y:10786"); }
+                        { yyval.id = Char(yyvs[yyvsp + (0)].str); }
 
   /* idstringopt: %empty  */
   private static void yyreduce_751()
-                        { throw new NotImplementedException("parser.y:10790"); }
+                        { yyval.id = null; }
 
   /* idcolon: idtemplate idcolontail  */
   private static void yyreduce_752()
-                                        { throw new NotImplementedException("parser.y:10793"); }
+                                        { 
+		 yyval.str = NewStringf("%s%s", yyvs[yyvsp + (-1)].str, yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolon: NONID DCOLON idtemplatetemplate idcolontail  */
   private static void yyreduce_753()
-                                                             { throw new NotImplementedException("parser.y:10797"); }
+                                                             {
+		 yyval.str = NewStringf("::%s%s",yyvs[yyvsp + (-1)].str,yyvs[yyvsp + (0)].str);
+                 Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolon: idtemplate  */
   private static void yyreduce_754()
-                            { throw new NotImplementedException("parser.y:10801"); }
+                            {
+		 yyval.str = NewString(yyvs[yyvsp + (0)].str);
+   	       }
 
   /* idcolon: NONID DCOLON idtemplatetemplate  */
   private static void yyreduce_755()
-                                                 { throw new NotImplementedException("parser.y:10804"); }
+                                                 {
+		 yyval.str = NewStringf("::%s",yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolon: OPERATOR  */
   private static void yyreduce_756()
-                                    { yyval.str = yyvs[yyvsp + (0)].str; }
+                                    {
+		 yyval.str = yyvs[yyvsp + (0)].str;
+	       }
 
   /* idcolon: OPERATOR less_valparms_greater  */
   private static void yyreduce_757()
-                                                { throw new NotImplementedException("parser.y:10810"); }
+                                                {
+		 yyval.str = yyvs[yyvsp + (-1)].str;
+		 Append(yyval.str, yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+	       }
 
   /* idcolon: NONID DCOLON OPERATOR  */
   private static void yyreduce_758()
-                                       { throw new NotImplementedException("parser.y:10815"); }
+                                       {
+		 yyval.str = yyvs[yyvsp + (0)].str;
+		 Insert(yyval.str, 0, "::");
+               }
 
   /* idcolontail: DCOLON idtemplatetemplate idcolontail  */
   private static void yyreduce_759()
-                                                           { throw new NotImplementedException("parser.y:10821"); }
+                                                           {
+                   yyval.str = NewStringf("::%s%s",yyvs[yyvsp + (-1)].str,yyvs[yyvsp + (0)].str);
+		   Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolontail: DCOLON idtemplatetemplate  */
   private static void yyreduce_760()
-                                           { throw new NotImplementedException("parser.y:10825"); }
+                                           {
+                   yyval.str = NewStringf("::%s",yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolontail: DCOLON OPERATOR  */
   private static void yyreduce_761()
-                                 { throw new NotImplementedException("parser.y:10828"); }
+                                 {
+		   yyval.str = yyvs[yyvsp + (0)].str;
+		   Insert(yyval.str, 0, "::");
+               }
 
   /* idcolontail: DCNOT idtemplate  */
   private static void yyreduce_762()
-                                  { throw new NotImplementedException("parser.y:10832"); }
+                                  {
+		 yyval.str = NewStringf("::~%s",yyvs[yyvsp + (0)].str);
+               }
 
   /* idtemplate: identifier  */
   private static void yyreduce_763()
-                                              { throw new NotImplementedException("parser.y:10838"); }
+                                              {
+		yyval.str = NewString(yyvs[yyvsp + (0)].id);
+	      }
 
   /* idtemplate: identifier less_valparms_greater  */
   private static void yyreduce_764()
-                                                 { throw new NotImplementedException("parser.y:10841"); }
+                                                 {
+		yyval.str = NewString(yyvs[yyvsp + (-1)].id);
+		Append(yyval.str, yyvs[yyvsp + (0)].str);
+		Delete(yyvs[yyvsp + (0)].str);
+	      }
 
   /* idtemplatetemplate: TEMPLATE identifier less_valparms_greater  */
   private static void yyreduce_766()
-                                                          { throw new NotImplementedException("parser.y:10849"); }
+                                                          {
+		yyval.str = NewString(yyvs[yyvsp + (-1)].id);
+		Append(yyval.str, yyvs[yyvsp + (0)].str);
+		Delete(yyvs[yyvsp + (0)].str);
+	      }
 
   /* idcolonnt: identifier idcolontailnt  */
   private static void yyreduce_767()
-                                         { throw new NotImplementedException("parser.y:10857"); }
+                                         {
+		 yyval.str = NewStringf("%s%s", yyvs[yyvsp + (-1)].id, yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolonnt: NONID DCOLON identifier idcolontailnt  */
   private static void yyreduce_768()
-                                                       { throw new NotImplementedException("parser.y:10861"); }
+                                                       {
+		 yyval.str = NewStringf("::%s%s",yyvs[yyvsp + (-1)].id,yyvs[yyvsp + (0)].str);
+                 Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolonnt: identifier  */
   private static void yyreduce_769()
-                            { throw new NotImplementedException("parser.y:10865"); }
+                            {
+		 yyval.str = NewString(yyvs[yyvsp + (0)].id);
+   	       }
 
   /* idcolonnt: NONID DCOLON identifier  */
   private static void yyreduce_770()
-                                         { throw new NotImplementedException("parser.y:10868"); }
+                                         {
+		 yyval.str = NewStringf("::%s",yyvs[yyvsp + (0)].id);
+               }
 
   /* idcolonnt: OPERATOR  */
   private static void yyreduce_771()
-                          { yyval.str = yyvs[yyvsp + (0)].str; }
+                          {
+		 yyval.str = yyvs[yyvsp + (0)].str;
+	       }
 
   /* idcolonnt: NONID DCOLON OPERATOR  */
   private static void yyreduce_772()
-                                       { throw new NotImplementedException("parser.y:10874"); }
+                                       {
+		 yyval.str = yyvs[yyvsp + (0)].str;
+		 Insert(yyval.str, 0, "::");
+               }
 
   /* idcolontailnt: DCOLON identifier idcolontailnt  */
   private static void yyreduce_773()
-                                                      { throw new NotImplementedException("parser.y:10880"); }
+                                                      {
+                   yyval.str = NewStringf("::%s%s",yyvs[yyvsp + (-1)].id,yyvs[yyvsp + (0)].str);
+		   Delete(yyvs[yyvsp + (0)].str);
+               }
 
   /* idcolontailnt: DCOLON identifier  */
   private static void yyreduce_774()
-                                   { throw new NotImplementedException("parser.y:10884"); }
+                                   {
+                   yyval.str = NewStringf("::%s",yyvs[yyvsp + (0)].id);
+               }
 
   /* idcolontailnt: DCOLON OPERATOR  */
   private static void yyreduce_775()
-                                 { throw new NotImplementedException("parser.y:10887"); }
+                                 {
+		   yyval.str = yyvs[yyvsp + (0)].str;
+		   Insert(yyval.str, 0, "::");
+               }
 
   /* idcolontailnt: DCNOT identifier  */
   private static void yyreduce_776()
-                                  { throw new NotImplementedException("parser.y:10891"); }
+                                  {
+		 yyval.str = NewStringf("::~%s",yyvs[yyvsp + (0)].id);
+               }
 
   /* string: string_literal  */
   private static void yyreduce_777()
-                                { throw new NotImplementedException("parser.y:10897"); }
+                                {
+                   Delete(yyvs[yyvsp + (0)].literal.widetext);
+                   yyval.str = yyvs[yyvsp + (0)].literal.text;
+               }
 
   /* string_literal: string_literal STRING  */
   private static void yyreduce_778()
-                                           { throw new NotImplementedException("parser.y:10902"); }
+                                           {
+		   yyval.literal = yyvs[yyvsp + (-1)].literal;
+                   append_string_literal(ref yyval.literal, yyvs[yyvsp + (0)].literal);
+	       }
 
   /* wstring: wstring WSTRING  */
   private static void yyreduce_780()
-                                     { throw new NotImplementedException("parser.y:10908"); }
+                                     {
+		   // Concatenated wide strings: L"str1" L"str2"
+		   yyval.literal = yyvs[yyvsp + (-1)].literal;
+                   append_string_literal(ref yyval.literal, yyvs[yyvsp + (0)].literal);
+	       }
 
   /* wstring: wstring STRING  */
   private static void yyreduce_781()
-                                    { throw new NotImplementedException("parser.y:10913"); }
+                                    {
+		   // Concatenated wide string and normal string literal: L"str1" "str2" (C++11).
+		   yyval.literal = yyvs[yyvsp + (-1)].literal;
+                   append_string_literal(ref yyval.literal, yyvs[yyvsp + (0)].literal);
+	       }
 
   /* wstring: string_literal WSTRING  */
   private static void yyreduce_782()
-                                            { throw new NotImplementedException("parser.y:10918"); }
+                                            {
+		   // Concatenated normal string and wide string literal: "str1" L"str2" (C++11).
+		   yyval.literal = yyvs[yyvsp + (-1)].literal;
+                   append_string_literal(ref yyval.literal, yyvs[yyvsp + (0)].literal);
+	       }
 
   /* stringbrace: LBRACE  */
   private static void yyreduce_785()
-                        { throw new NotImplementedException("parser.y:10927"); }
+                        {
+		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		  yyval.str = NewString(scanner_ccode);
+               }
 
   /* options: LPAREN kwargs RPAREN  */
   private static void yyreduce_787()
-                                      { throw new NotImplementedException("parser.y:10934"); }
+                                      {
+                  Hash n;
+                  yyval.node = NewHash();
+                  n = yyvs[yyvsp + (-1)].node;
+                  while (n != null) {
+                     String name, value;
+                     name = Getattr(n,"name");
+                     value = Getattr(n,"value");
+		     if (value == null) value = "1";
+                     Setattr(yyval.node,name, value);
+		     n = nextSibling(n);
+		  }
+               }
 
   /* options: %empty  */
   private static void yyreduce_788()
-                        { throw new NotImplementedException("parser.y:10947"); }
+                        { yyval.node = null; }
 
   /* kwargs: kwargs_builder  */
   private static void yyreduce_789()
-                                { throw new NotImplementedException("parser.y:10951"); }
+                                {
+		 yyval.node = yyvs[yyvsp + (0)].nodebuilder.node;
+	       }
 
   /* kwargs_builder: idstring EQUAL stringnum  */
   private static void yyreduce_790()
-                                          { throw new NotImplementedException("parser.y:10956"); }
+                                          {
+		 Node n = NewHash();
+		 Setattr(n, "name", yyvs[yyvsp + (-2)].id);
+		 Setattr(n, "value", yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+		 yyval.nodebuilder.node = yyval.nodebuilder.last = n;
+	       }
 
   /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringnum  */
   private static void yyreduce_791()
-                                                                   { throw new NotImplementedException("parser.y:10963"); }
+                                                                   {
+		 yyval.nodebuilder = yyvs[yyvsp + (-4)].nodebuilder;
+		 Node n = NewHash();
+		 Setattr(n, "name", yyvs[yyvsp + (-2)].id);
+		 Setattr(n, "value", yyvs[yyvsp + (0)].str);
+		 Delete(yyvs[yyvsp + (0)].str);
+		 set_nextSibling(yyval.nodebuilder.last, n);
+		 yyval.nodebuilder.last = n;
+	       }
 
   /* kwargs_builder: idstring  */
   private static void yyreduce_792()
-                          { throw new NotImplementedException("parser.y:10972"); }
+                          {
+		 Node n = NewHash();
+		 Setattr(n, "name", yyvs[yyvsp + (0)].id);
+		 yyval.nodebuilder.node = yyval.nodebuilder.last = n;
+	       }
 
   /* kwargs_builder: kwargs_builder COMMA idstring  */
   private static void yyreduce_793()
-                                                   { throw new NotImplementedException("parser.y:10977"); }
+                                                   {
+		 yyval.nodebuilder = yyvs[yyvsp + (-2)].nodebuilder;
+		 Node n = NewHash();
+		 Setattr(n, "name", yyvs[yyvsp + (0)].id);
+		 set_nextSibling(yyval.nodebuilder.last, n);
+		 yyval.nodebuilder.last = n;
+	       }
 
   /* kwargs_builder: idstring EQUAL stringtype  */
   private static void yyreduce_794()
-                                           { throw new NotImplementedException("parser.y:10984"); }
+                                           {
+		 Node n = yyvs[yyvsp + (0)].node;
+		 Setattr(n, "name", yyvs[yyvsp + (-2)].id);
+		 yyval.nodebuilder.node = yyval.nodebuilder.last = n;
+	       }
 
   /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringtype  */
   private static void yyreduce_795()
-                                                                    { throw new NotImplementedException("parser.y:10989"); }
+                                                                    {
+		 yyval.nodebuilder = yyvs[yyvsp + (-4)].nodebuilder;
+		 Node n = yyvs[yyvsp + (0)].node;
+		 Setattr(n, "name", yyvs[yyvsp + (-2)].id);
+		 set_nextSibling(yyval.nodebuilder.last, n);
+		 yyval.nodebuilder.last = n;
+	       }
 
   /* stringnum: exprnum  */
   private static void yyreduce_797()
-                         { throw new NotImplementedException("parser.y:10999"); }
+                         {
+		 yyval.str = yyvs[yyvsp + (0)].dtype.val;
+               }
 }
