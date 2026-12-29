@@ -13,6 +13,7 @@
 
 global using static Swig.main_cxx;
 
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Swig;
@@ -22,6 +23,7 @@ internal static class Program {
   private const int STACK_SIZE = 256 * 1024 * 1024;
 
   private static int Main(string[] args) {
+    reexec(args);
     int status = 1;
     Thread thread = new Thread(() => {
       // An unhandled exception does not raise ProcessExit, thus flush here to keep the output.
@@ -30,6 +32,25 @@ internal static class Program {
     thread.Start();
     thread.Join();
     return status;
+  }
+
+  [DllImport("libc")]
+  private static extern int setenv(string name, string value, int overwrite);
+  [DllImport("libc")]
+  private static extern int execv(string path, string[] argv);
+
+  // A gen0 budget of 256 MB removes most collections. The GC reads it only from the environment,
+  // at startup, thus start the program again. A value of the user wins.
+  // shortcut: not on Windows, which has no exec. Start a child process there if the time matters.
+  private static void reexec(string[] args) {
+    if (OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("DOTNET_GCgen0size") != null)
+      return;
+    string path = Environment.ProcessPath;
+    string[] argv = [path, .. args, null];
+    if (System.IO.Path.GetFileNameWithoutExtension(path) == "dotnet")
+      argv = [path, typeof(Program).Assembly.Location, .. args, null];
+    setenv("DOTNET_GCgen0size", "0x10000000", 1);
+    execv(path, argv);   // Returns only on failure. Then continue with the small budget.
   }
 
   private static int run(string[] args) {
