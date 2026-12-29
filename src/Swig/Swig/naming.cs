@@ -292,7 +292,7 @@ public static Doh Swig_name_mangle_string(Doh s) {
       if (isalpha(c)) {
         Printf(result, "_S%c_", (int)c);
       } else {
-        Printf(result, "_S%02X_", (int)c);
+        Printf(result, "_S%02X_", (int)(sbyte)c);
       }
     }
     ++pc;
