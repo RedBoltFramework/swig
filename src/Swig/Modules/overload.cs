@@ -33,6 +33,9 @@ public static partial class overload_cxx {
     public bool implicitconv_function; /* For ordering implicitconv functions*/
   }
 
+  // Swig_overload_rank is not reentrant: all calls share this array.
+  private static readonly Overloaded[] overloaded = new Overloaded[MAX_OVERLOAD];
+
   private static int fast_dispatch_mode = 0;
   private static int cast_dispatch_mode = 0;
 
@@ -89,7 +92,7 @@ public static partial class overload_cxx {
    * ----------------------------------------------------------------------------- */
 
   public static List Swig_overload_rank(Node n, bool script_lang_wrapping) {
-    var nodes = new Overloaded[MAX_OVERLOAD];
+    var nodes = overloaded;
     int nnodes = 0;
     Node o = Getattr(n, "sym:overloaded");
     Node c;
@@ -358,6 +361,7 @@ public static partial class overload_cxx {
         }
       }
     }
+    Array.Clear(nodes, 0, nnodes);
     return result;
   }
 
