@@ -1,5 +1,5 @@
 # Prints one line for each C# test case: kind, name, SWIGOPT, CSHARPFLAGSSPECIAL, CSHARPSRCS_EXTRA_RUN.
-# Run it through tools/manifest.sh. UP is the SWIG source root.
+# Run it through tools/manifest.sh. UP is the repository root.
 # The command line of tools/manifest.sh replaces the @...@ placeholders of Makefile.in.
 include $(UP)/Examples/test-suite/csharp/Makefile.in
 

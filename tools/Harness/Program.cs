@@ -6,17 +6,20 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Swig = "/home/rk/src/projects/swig";
-const string Upstream = Swig + "/upstream";
-const string Suite = Upstream + "/Examples/test-suite";
-const string CsDir = Suite + "/csharp";
-const string Overlay = Swig + "/ref/Lib-overlay";
-const string Boost = Swig + "/ref/boost/boost_1_90_0";
 const string SdkVersion = "10.0.403", RefVersion = "10.0.14";
 
 var root = Directory.GetCurrentDirectory();
 while (!File.Exists(Path.Combine(root, "tests/manifest.tsv")))
     root = Path.GetDirectoryName(root) ?? throw new Exception("tests/manifest.tsv not found");
+// ref/ is not in git, so a worktree uses the ref/build of a parent directory.
+var home = root;
+while (!Directory.Exists(Path.Combine(home, "ref/build")))
+    home = Path.GetDirectoryName(home) ?? throw new Exception("ref/build not found");
+
+var suite = root + "/Examples/test-suite";
+var csDir = suite + "/csharp";
+var overlay = root + "/ref/Lib-overlay";
+var boost = home + "/ref/boost/boost_1_90_0";
 
 var dotnetRoot = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "../../.."));
 var dotnet = Path.Combine(dotnetRoot, "dotnet");
@@ -25,7 +28,7 @@ var refDir = Path.Combine(dotnetRoot, "packs/Microsoft.NETCore.App.Ref", RefVers
 
 var mode = args.Length > 0 ? args[0] : "";
 var stage = mode == "diff" && args.Length > 1 ? args[1] : "";
-string[]? swig = [Swig + "/ref/build/swig"], port = null;
+string[]? swig = [home + "/ref/build/swig"], port = null;
 int jobs = 16, timeout = 600;
 var names = new List<string>();
 for (var i = mode == "diff" ? 2 : 1; i < args.Length; i++)
@@ -54,7 +57,7 @@ if (mode != "e2e" && (mode != "diff" || stageArgs is null || port is null))
 }
 
 var tests = File.ReadLines(Path.Combine(root, "tests/manifest.tsv"))
-    .Select(l => l.Replace("@UP@", Upstream).Split('\t'))
+    .Select(l => l.Replace("@UP@", root).Split('\t'))
     .Select(f => new Test(f[0], f[1], Words(f[2]), Words(f[3]), Words(f[4])))
     .ToList();
 var unknown = names.Except(tests.Select(t => t.Name)).ToList();
@@ -99,32 +102,33 @@ static string[] Words(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEn
 // The working directory changes for each test, so make file arguments absolute.
 static string[] Command(string s) => Words(s).Select(w => File.Exists(w) ? Path.GetFullPath(w) : w).ToArray();
 
-static void CreateOverlay()
+// shortcut: an existing overlay stays; delete ref/Lib-overlay after a change in Lib/.
+void CreateOverlay()
 {
-    if (Directory.Exists(Overlay)) return;
-    var tmp = Overlay + "." + Environment.ProcessId;
-    foreach (var f in Directory.EnumerateFiles(Upstream + "/Lib", "*", SearchOption.AllDirectories))
+    if (Directory.Exists(overlay)) return;
+    var tmp = overlay + "." + Environment.ProcessId;
+    foreach (var f in Directory.EnumerateFiles(root + "/Lib", "*", SearchOption.AllDirectories))
     {
-        var to = Path.Combine(tmp, Path.GetRelativePath(Upstream + "/Lib", f));
+        var to = Path.Combine(tmp, Path.GetRelativePath(root + "/Lib", f));
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         File.Copy(f, to);
     }
-    File.Copy(Swig + "/ref/build/swigwarn.swg", Path.Combine(tmp, "swigwarn.swg"), true);
-    try { Directory.Move(tmp, Overlay); }
-    catch (IOException) when (Directory.Exists(Overlay)) { } // another run created it first
+    File.Copy(home + "/ref/build/swigwarn.swg", Path.Combine(tmp, "swigwarn.swg"), true);
+    try { Directory.Move(tmp, overlay); }
+    catch (IOException) when (Directory.Exists(overlay)) { } // another run created it first
 }
 
 // Modules of a test: the names in the .list file for a multi-module test.
-static string[] Modules(Test t) => t.Kind == "multicpptest"
-    ? File.ReadAllText($"{Suite}/{t.Name}.list").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+string[] Modules(Test t) => t.Kind == "multicpptest"
+    ? File.ReadAllText($"{suite}/{t.Name}.list").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
     : [t.Name];
 
-static string Wrap(Test t, string module) => module + (t.Kind == "ctest" ? "_wrap.c" : "_wrap.cxx");
+string Wrap(Test t, string module) => module + (t.Kind == "ctest" ? "_wrap.c" : "_wrap.cxx");
 
-static string[] SwigArgs(Test t, string module, string[] extra)
+string[] SwigArgs(Test t, string module, string[] extra)
 {
     string[] cxx = t.Kind == "ctest" ? [] : ["-c++"];
-    return ["-csharp", .. cxx, .. t.SwigOpt, .. extra, "-o", Wrap(t, module), $"{Suite}/{module}.i"];
+    return ["-csharp", .. cxx, .. t.SwigOpt, .. extra, "-o", Wrap(t, module), $"{suite}/{module}.i"];
 }
 
 static string Fresh(params string[] parts)
@@ -135,10 +139,10 @@ static string Fresh(params string[] parts)
     return dir;
 }
 
-static async Task<(int Code, byte[] Out, byte[] Err)> Exec(string cwd, string[] cmd, CancellationToken ct, string? libPath = null)
+async Task<(int Code, byte[] Out, byte[] Err)> Exec(string cwd, string[] cmd, CancellationToken ct, string? libPath = null)
 {
     var psi = new ProcessStartInfo(cmd[0], cmd[1..]) { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true };
-    psi.Environment["SWIG_LIB"] = Overlay;
+    psi.Environment["SWIG_LIB"] = overlay;
     if (libPath is not null) psi.Environment["LD_LIBRARY_PATH"] = libPath;
     using var p = Process.Start(psi)!;
     var o = new MemoryStream();
@@ -178,11 +182,11 @@ async Task<string?> E2e(Test t, CancellationToken ct)
         {
             if (!await Step("swig", dir, [.. swig!, .. SwigArgs(t, m, [])])) return "swig";
             string[] cc = t.Kind == "ctest" ? ["gcc"] : ["g++", "-std=c++23"];
-            if (!await Step("cc", dir, [.. cc, "-fPIC", "-shared", "-I.", "-I" + CsDir, "-I" + Suite, "-I" + Boost, Wrap(t, m), "-o", $"lib{m}.so"]))
+            if (!await Step("cc", dir, [.. cc, "-fPIC", "-shared", "-I.", "-I" + csDir, "-I" + suite, "-I" + boost, Wrap(t, m), "-o", $"lib{m}.so"]))
                 return "cc";
         }
 
-        var runme = $"{CsDir}/{t.Name}_runme.cs";
+        var runme = $"{csDir}/{t.Name}_runme.cs";
         var run = File.Exists(runme);
         var generated = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal);
         string[] sources = run ? [runme, .. generated, .. t.ExtraSources] : [.. generated];
