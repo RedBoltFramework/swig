@@ -216,6 +216,12 @@ It does not run the actions.
 - The reference `swig` has no asserts (`NDEBUG`). Do not port an `assert` that can fail in normal use.
 - `Swig -selfcheck` tests the reference equality of `Doh`.
 
+## Test run
+
+- The build of `swig.slnx` makes `Lib/swigwarn.swg` from `src/Swig/Swig/swigwarn.h`. Change `swigwarn.h` and `swigwarn_h.cs` together.
+- `tools/get-boost.sh` downloads the Boost headers to `.boost/`. Without them, the e2e run skips the Boost tests.
+- `ref/build/swig` is necessary only for `diff` and for `e2e --swig`.
+
 ## Reference fixtures
 
 - The repository contains no C code. The C fixtures and their scripts are in `ref/reffix`, which git ignores.

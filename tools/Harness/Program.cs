@@ -19,7 +19,12 @@ while (home is not null && !Directory.Exists(Path.Combine(home, "ref/build")))
 var suite = root + "/Examples/test-suite";
 var csDir = suite + "/csharp";
 var lib = root + "/Lib";
-var boost = home + "/ref/boost/boost_1_90_0";
+// $BOOST_ROOT, or the first Boost directory in this directory or a parent. See tools/get-boost.sh.
+var boost = Environment.GetEnvironmentVariable("BOOST_ROOT");
+for (var d = root; boost is null && d is not null; d = Path.GetDirectoryName(d))
+    boost = new[] { d + "/.boost/boost_1_90_0", d + "/ref/boost/boost_1_90_0" }.FirstOrDefault(Directory.Exists);
+boost ??= root + "/.boost/boost_1_90_0";
+const string NoBoost = "no Boost";
 
 var dotnetRoot = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "../../.."));
 var dotnet = Path.Combine(dotnetRoot, "dotnet");
@@ -92,13 +97,15 @@ var allowed = mode == "diff" && File.Exists(allowFile)
     : [];
 var tsv = Path.Combine(work, mode == "e2e" ? "e2e.tsv" : $"diff-{stage}.tsv");
 File.WriteAllLines(tsv, sorted.Select(r =>
-    $"{r.Test.Name}\t{r.Test.Kind}\t{(r.Failure is null ? "pass" : allowed.Contains(r.Test.Name) ? "allowed" : "fail")}\t{r.Failure}"));
-var failed = sorted.Where(r => r.Failure is not null && !allowed.Contains(r.Test.Name)).ToList();
+    $"{r.Test.Name}\t{r.Test.Kind}\t{(r.Failure is null ? "pass" : r.Failure == NoBoost ? "skip" : allowed.Contains(r.Test.Name) ? "allowed" : "fail")}\t{r.Failure}"));
+var skipped = sorted.Count(r => r.Failure == NoBoost);
+var failed = sorted.Where(r => r.Failure is not null && r.Failure != NoBoost && !allowed.Contains(r.Test.Name)).ToList();
 foreach (var r in failed.Take(50)) Console.WriteLine($"FAIL {r.Test.Name} ({r.Test.Kind}): {r.Failure}");
 if (failed.Count > 50) Console.WriteLine($"... {failed.Count - 50} more");
 foreach (var g in failed.Where(r => r.Missing is not null).GroupBy(r => r.Missing).OrderByDescending(g => g.Count()))
     Console.WriteLine($"missing {g.Count(),4} {g.Key}");
-Console.WriteLine($"pass {sorted.Count - failed.Count}/{sorted.Count} (allowed failures: {sorted.Count(r => r.Failure is not null) - failed.Count})\nresults: {tsv}");
+if (skipped > 0) Console.WriteLine($"skip {skipped}: Boost headers not found in {boost}. Run tools/get-boost.sh or set BOOST_ROOT.");
+Console.WriteLine($"pass {sorted.Count - failed.Count - skipped}/{sorted.Count} (allowed failures: {sorted.Count(r => r.Failure is not null) - failed.Count - skipped})\nresults: {tsv}");
 return failed.Count == 0 ? 0 : 1;
 
 static string[] Words(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -131,6 +138,7 @@ async Task<(int Code, byte[] Out, byte[] Err)> Exec(string cwd, string[] cmd, Ca
 {
     var psi = new ProcessStartInfo(cmd[0], cmd[1..]) { WorkingDirectory = cwd, RedirectStandardOutput = true, RedirectStandardError = true };
     psi.Environment["SWIG_LIB"] = lib;
+    psi.Environment["LC_ALL"] = "C"; // E2e reads a compiler message
     if (libPath is not null) psi.Environment["LD_LIBRARY_PATH"] = libPath;
     using var p = Process.Start(psi)!;
     var o = new MemoryStream();
@@ -171,7 +179,8 @@ async Task<string?> E2e(Test t, CancellationToken ct)
             if (!await Step("swig", dir, [.. swig!, .. SwigArgs(t, m, [])])) return "swig";
             string[] cc = t.Kind == "ctest" ? ["gcc"] : ["g++", "-std=c++23"];
             if (!await Step("cc", dir, [.. cc, "-fPIC", "-shared", "-I.", "-I" + csDir, "-I" + suite, "-I" + boost, Wrap(t, m), "-o", $"lib{m}.so"]))
-                return "cc";
+                return !Directory.Exists(boost + "/boost") && Regex.IsMatch(File.ReadAllText(Path.Combine(top, "cc.log")), @"fatal error: boost/\S+: No such file")
+                    ? NoBoost : "cc";
         }
 
         var runme = $"{csDir}/{t.Name}_runme.cs";
