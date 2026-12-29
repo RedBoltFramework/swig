@@ -314,6 +314,8 @@ public static bool checkAttribute(Node n, Doh name, Doh value) {
 
 public static void Swig_require(string ns, Node n, params string[] ap) {
   foreach (string arg in ap) {
+    if (arg == null)
+      break; // NIL ends the list, as va_list does in C
     string name = arg;
     int newref = 0;
     int opt = 0;
@@ -360,6 +362,8 @@ public static void Swig_require(string ns, Node n, params string[] ap) {
 
 public static void Swig_save(string ns, Node n, params string[] ap) {
   foreach (string arg in ap) {
+    if (arg == null)
+      break; // NIL ends the list, as va_list does in C
     string name = arg;
     if (At(name, 0) == '*') {
       name = name.Substring(1);
