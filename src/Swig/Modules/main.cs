@@ -313,7 +313,7 @@ public static void SWIG_library_directory(string subdirectory) {
 
 // Returns the directory for generating language specific files (non C/C++ files)
 public static String SWIG_output_directory() {
-  System.Diagnostics.Debug.Assert(outdir != null);
+  System.Diagnostics.Trace.Assert(outdir != null);
   return outdir;
 }
 
@@ -322,7 +322,7 @@ public static void SWIG_config_cppext(string ext) {
 }
 
 public static List SWIG_output_files() {
-  System.Diagnostics.Debug.Assert(all_output_files != null);
+  System.Diagnostics.Trace.Assert(all_output_files != null);
   return all_output_files;
 }
 
