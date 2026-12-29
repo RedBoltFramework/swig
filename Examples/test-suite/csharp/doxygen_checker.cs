@@ -68,7 +68,7 @@ public class doxygen_checker{
                // parse all children of member until #text is found
                string valMember = member.ChildNodes.Cast<XmlNode>().ToList().Find(node => node.Name == "#text").InnerText;
 
-               if (uniformizeString(expectedContent) != uniformizeString(valMember))
+               if (uniformizeString(dedent(expectedContent)) != uniformizeString(dedent(valMember)))
                {
                    throw new ApplicationException("Error: " + objectName + " contains '" + valMember + "', expected '" + expectedContent + "'");
                }
@@ -130,6 +130,14 @@ public class doxygen_checker{
             return "M:" + _namespace_prefix + objectName;
         else
             return "T:" + _namespace_prefix + objectName;
+    }
+
+    /// Removes the common indentation. It differs between compilers: Mono keeps the space
+    /// after "///", but Roslyn removes it if all lines of the comment have it.
+    private string dedent(string str)
+    {
+        int indent = Regex.Matches(str, @"(?m)^ *(?=\S)").Cast<Match>().Select(m => m.Length).DefaultIfEmpty().Min();
+        return Regex.Replace(str, "(?m)^ {0," + indent + "}", "").TrimEnd();
     }
 
     /// Returns a string without break lines so as to avoid issues during string comparison

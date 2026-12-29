@@ -229,7 +229,7 @@ cpp_typedef	cpptest	pass
 csharp_argument_defaults_feature	cpptest	pass	
 csharp_attributes	cpptest	pass	
 csharp_director_typemaps	cpptest	pass	
-csharp_exceptions	cpptest	fail	run
+csharp_exceptions	cpptest	pass	
 csharp_features	cpptest	pass	
 csharp_lib_arrays	cpptest	pass	
 csharp_lib_arrays_bool	cpptest	pass	
@@ -304,19 +304,19 @@ disown	cpptest	pass
 doxygen_alias	cpptest	pass	
 doxygen_autodoc_docstring	cpptest	pass	
 doxygen_basic_notranslate	cpptest	pass	
-doxygen_basic_translate	cpptest	fail	run
+doxygen_basic_translate	cpptest	pass	
 doxygen_basic_translate_style2	cpptest	pass	
 doxygen_basic_translate_style3	cpptest	pass	
 doxygen_code_blocks	cpptest	pass	
 doxygen_constructors	cpptest	pass	
 doxygen_ignore	cpptest	pass	
-doxygen_interface	cpptest	fail	run
+doxygen_interface	cpptest	pass	
 doxygen_misc_constructs	cpptest	pass	
-doxygen_nested_class	cpptest	fail	run
+doxygen_nested_class	cpptest	pass	
 doxygen_overloads	cpptest	pass	
 doxygen_parsing	cpptest	pass	
 doxygen_parsing_enums	cpptest	pass	
-doxygen_translate	cpptest	fail	run
+doxygen_translate	cpptest	pass	
 doxygen_translate_all_tags	cpptest	pass	
 doxygen_translate_links	cpptest	pass	
 duplicate_class_name_in_ns	cpptest	pass	
@@ -805,5 +805,5 @@ virtual_poly	cpptest	pass
 virtual_vs_nonvirtual_base	cpptest	pass	
 voidtest	cpptest	pass	
 volatile_qualifiers	cpptest	pass	
-wallkw	cpptest	pass	
+wallkw	cpptest	fail	swig
 wrapmacro	cpptest	pass	

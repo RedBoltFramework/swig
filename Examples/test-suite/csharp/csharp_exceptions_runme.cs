@@ -283,21 +283,21 @@ public class runme
         csharp_exceptions.check_exception(UnmanagedExceptions.UnmanagedArgumentException);
         throw new Exception("ArgumentException not caught");
       } catch (ArgumentException e) {
-        if (e.Message.Replace(CRLF,"\n") != "msg\nParameter name: parm") throw new Exception("ArgumentException msg incorrect");
+        if (e.Message.Replace(CRLF,"\n") != "msg (Parameter 'parm')") throw new Exception("ArgumentException msg incorrect");
         if (e.ParamName != "parm") throw new Exception("ArgumentException parm incorrect");
       }
       try {
         csharp_exceptions.check_exception(UnmanagedExceptions.UnmanagedArgumentNullException);
         throw new Exception("ArgumentNullException not caught");
       } catch (ArgumentNullException e) {
-        if (e.Message.Replace(CRLF,"\n") != "msg\nParameter name: parm") throw new Exception("ArgumentNullException msg incorrect");
+        if (e.Message.Replace(CRLF,"\n") != "msg (Parameter 'parm')") throw new Exception("ArgumentNullException msg incorrect");
         if (e.ParamName != "parm") throw new Exception("ArgumentNullException parm incorrect");
       }
       try {
         csharp_exceptions.check_exception(UnmanagedExceptions.UnmanagedArgumentOutOfRangeException);
         throw new Exception("ArgumentOutOfRangeException not caught");
       } catch (ArgumentOutOfRangeException e) {
-        if (e.Message.Replace(CRLF,"\n") != "msg\nParameter name: parm") throw new Exception("ArgumentOutOfRangeException msg incorrect");
+        if (e.Message.Replace(CRLF,"\n") != "msg (Parameter 'parm')") throw new Exception("ArgumentOutOfRangeException msg incorrect");
         if (e.ParamName != "parm") throw new Exception("ArgumentOutOfRangeException parm incorrect");
       }
 
@@ -352,7 +352,7 @@ public class TestThread {
            throwsClass.ThrowException(i);
            throw new Exception("No exception thrown");
          } catch (ArgumentOutOfRangeException e) {
-           String expectedMessage = "caught:" + i + "\n" + "Parameter name: input";
+           String expectedMessage = "caught:" + i + " (Parameter 'input')";
            if (e.Message.Replace(runme.CRLF,"\n") != expectedMessage)
              throw new Exception("Exception message incorrect. Expected:\n[" + 
                  expectedMessage + "]\n" + "Received:\n[" + 
