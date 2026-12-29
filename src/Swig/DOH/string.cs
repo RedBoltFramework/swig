@@ -9,7 +9,10 @@ public sealed class DohString : Doh {
   public int hashkey = -1;
   public int sp;
   // The length of the array is more than `len`, and `str[len]` is NUL.
+  // Null until the first change: `snapshot` then holds the text. Read through `text`.
   public char[] str;
+
+  internal ReadOnlySpan<char> text => str != null ? str.AsSpan(0, len) : snapshot;
 
   // The string that Char returns. Each change of the text sets it to null.
   public string snapshot;
@@ -18,9 +21,12 @@ public sealed class DohString : Doh {
   public DohString(string s) {
     snapshot = cstr(s);
     len = sp = snapshot.Length;
-    str = new char[len + 1];
-    snapshot.CopyTo(str);
   }
+
+  private DohString() { }
+
+  // Shares all characters of a snapshot, also NUL.
+  internal static DohString share(string s) => new() { snapshot = s, len = s.Length, sp = s.Length };
 
   // Copies all characters, also NUL.
   internal DohString(ReadOnlySpan<char> s) {
@@ -33,8 +39,16 @@ public sealed class DohString : Doh {
 
   // Each function that changes the text calls this.
   private void changed() {
+    materialize();
     hashkey = -1;
     snapshot = null;
+  }
+
+  private void materialize() {
+    if (str != null)
+      return;
+    str = new char[len + 1];
+    snapshot.CopyTo(str);
   }
 
   // Makes sure that the array holds `length` characters and the NUL.
@@ -45,8 +59,14 @@ public sealed class DohString : Doh {
 
   private static int count_newlines(ReadOnlySpan<char> s) => s.Count('\n');
 
-  public override Doh doh_copy() =>
-    new DohString(str.AsSpan(0, len)) { hashkey = hashkey, sp = sp, line = line, file = file, snapshot = snapshot };
+  public override Doh doh_copy() {
+    DohString s = snapshot != null ? share(snapshot) : new DohString(text);
+    s.hashkey = hashkey;
+    s.sp = sp;
+    s.line = line;
+    s.file = file;
+    return s;
+  }
 
   public override void doh_clear() {
     changed();
@@ -56,11 +76,11 @@ public sealed class DohString : Doh {
   }
 
   public override Doh doh_str() => new DohString((string)doh_data());
-  public override object doh_data() => snapshot ??= new string(str, 0, len);
+  public override object doh_data() => snapshot ??= new string(str, 0, len);  // `str` is not null without a snapshot
   public override int doh_dump(Doh @out) {
     int nsent = 0;
     while (nsent < len) {
-      int ret = Write(@out, str.AsSpan(nsent), len - nsent);
+      int ret = Write(@out, text.Slice(nsent), len - nsent);
       if (ret < 0)
         return ret;
       nsent += ret;
@@ -74,7 +94,7 @@ public sealed class DohString : Doh {
   public override int doh_hashval() {
     if (hashkey < 0) {
       uint h = 0;
-      foreach (char c in str.AsSpan(0, Math.Min(len, 50)))
+      foreach (char c in text.Slice(0, Math.Min(len, 50)))
         h = h * 33 + (uint)(sbyte)c;
       hashkey = (int)(h & 0x7fffffff);
     }
@@ -83,15 +103,16 @@ public sealed class DohString : Doh {
 
   public override int doh_cmp(Doh obj2) {
     DohString s2 = (DohString)obj2;
-    int i = str.AsSpan(0, len).CommonPrefixLength(s2.str.AsSpan(0, s2.len));
+    ReadOnlySpan<char> a = text, b = s2.text;
+    int i = a.CommonPrefixLength(b);
     if (i < len && i < s2.len)
-      return (sbyte)str[i] < (sbyte)s2.str[i] ? -1 : 1;
+      return (sbyte)a[i] < (sbyte)b[i] ? -1 : 1;
     return len.CompareTo(s2.len);
   }
 
   public override bool doh_equal(Doh obj2) {
     DohString s2 = (DohString)obj2;
-    return str.AsSpan(0, len).SequenceEqual(s2.str.AsSpan(0, s2.len));
+    return text.SequenceEqual(s2.text);
   }
 
   // C makes an empty string from a null file name.
@@ -123,7 +144,7 @@ public sealed class DohString : Doh {
       return 0;
     DohString s = (DohString)value;
     // The insert moves the text of this object. Thus an insert of the object in itself needs a copy.
-    return insert(index, s == this ? (string)s.doh_data() : s.str.AsSpan(0, s.len));
+    return insert(index, s == this ? (string)s.doh_data() : s.text);
   }
 
   internal int insert(int pos, ReadOnlySpan<char> data) {
@@ -181,7 +202,7 @@ public sealed class DohString : Doh {
   public override int doh_read(Span<char> buffer) {
     int reallen = Math.Min(buffer.Length, len - sp);
     if (reallen > 0) {
-      str.AsSpan(sp, reallen).CopyTo(buffer);
+      text.Slice(sp, reallen).CopyTo(buffer);
       sp += reallen;
     }
     return reallen;
@@ -239,7 +260,7 @@ public sealed class DohString : Doh {
     if (sp >= len)
       return EOF;
     // Replace can make `sp` negative. C then reads before its buffer.
-    int c = sp < 0 ? 0 : str[sp];
+    int c = sp < 0 ? 0 : text[sp];
     sp++;
     if (c == '\n')
       line++;
@@ -284,7 +305,7 @@ public sealed class DohString : Doh {
   }
 
   // The position can be out of the text. C then reads memory that is not a part of the text.
-  private bool is_newline(int i) => i >= 0 && i <= len && str[i] == '\n';
+  private bool is_newline(int i) => i >= 0 && i < len && text[i] == '\n';
 
   public override long doh_tell() => sp;
 
@@ -295,10 +316,15 @@ public sealed class DohString : Doh {
     rep = cstr(rep);
     if (token.Length == 0)
       return 0;
+    // No array for a text without the token.
+    if (text.IndexOf(token) < 0)
+      return 0;
+    materialize();
     return new replace_simple(this, token, rep, flags).run();
   }
 
   public override void doh_chop() {
+    changed();
     while (len > 0 && isspace(str[len - 1])) {
       if (sp >= len) {
         sp--;
@@ -308,7 +334,6 @@ public sealed class DohString : Doh {
       len--;
     }
     str[len] = '\0';
-    changed();
   }
 
   // The C function replace_simple with its four copies of the quote and comment search in one function.
@@ -524,17 +549,25 @@ public sealed class DohString : Doh {
 
 public static partial class string_c {
   public static Doh NewString(Doh c) =>
-    c is null ? NewStringEmpty() : new DohString(((DohString)c).str.AsSpan(0, ((DohString)c).len)) { hashkey = ((DohString)c).hashkey };
+    c is null ? NewStringEmpty() : copy_text((DohString)c);
+  private static DohString copy_text(DohString c) {
+    DohString s = c.snapshot != null ? DohString.share(c.snapshot) : new DohString(c.text);
+    s.hashkey = c.hashkey;
+    return s;
+  }
   public static Doh NewString(string c) => new DohString(c ?? "");
   public static Doh NewStringEmpty() => new DohString("");
 
   public static Doh NewStringWithSize(Doh c, int len) {
     if (c == null)
       return NewStringEmpty();
-    char[] text = new char[len];
     DohString s = (DohString)c;
-    s.str.AsSpan(0, Math.Min(len, s.len)).CopyTo(text);
-    return new DohString(text.AsSpan());
+    if (len <= s.len)
+      return new DohString(s.text.Slice(0, len));
+    // A longer result has NUL after the text.
+    char[] padded = new char[len];
+    s.text.CopyTo(padded);
+    return new DohString(padded.AsSpan());
   }
 
   public static Doh NewStringf(Doh fmt, params object[] ap) => NewStringf(Char(fmt), ap);

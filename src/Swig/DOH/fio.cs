@@ -82,7 +82,7 @@ public static partial class fio_c {
           } else if (i + 1 < format.Length && format[i + 1] == 's' && next_arg < ap?.Length && ap[next_arg] is string or DohString) {
             // Fast path for a plain "%s": the text to the first NUL, without a new string.
             object a = va_arg();
-            ReadOnlySpan<char> text = a is DohString s ? s.str.AsSpan(0, s.len) : (string)a;
+            ReadOnlySpan<char> text = a is DohString s ? s.text : (string)a;
             int nul = text.IndexOf('\0');
             if (nul >= 0)
               text = text.Slice(0, nul);

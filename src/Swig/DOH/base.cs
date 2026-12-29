@@ -118,7 +118,7 @@ public static partial class base_c {
   public static bool Equal(Doh obj1, string obj2) {
     if (obj1 == null || obj2 == null)
       return obj1 == null && obj2 == null;
-    return obj1 is DohString s && s.str.AsSpan(0, s.len).SequenceEqual(cstr(obj2));
+    return obj1 is DohString s && s.text.SequenceEqual(cstr(obj2));
   }
 
   public static DohIterator First(Doh obj) => obj == null ? default : obj.doh_first();

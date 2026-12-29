@@ -85,7 +85,7 @@ internal static class Program {
         x.putrun(run);
         foreach (char c in run)
           y.doh_putc(c);
-        if (x.len != y.len || x.sp != y.sp || x.line != y.line || !x.str.AsSpan(0, x.len + 1).SequenceEqual(y.str.AsSpan(0, y.len + 1)))
+        if (x.len != y.len || x.sp != y.sp || x.line != y.line || !x.text.SequenceEqual(y.text))
           return false;
       }
     }
