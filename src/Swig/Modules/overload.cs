@@ -426,7 +426,9 @@ public static partial class overload_cxx {
   /*
     Cast dispatch mechanism.
   */
-  public static String Swig_overload_dispatch_cast(Node n, Doh fmt, ref int maxargs, ref bool check_emitted) {
+  public static String Swig_overload_dispatch_cast(Node n, Doh fmt, out int maxargs, out bool check_emitted) {
+    maxargs = 0;
+    check_emitted = false;
     int i, j;
 
     maxargs = 0;
@@ -796,7 +798,9 @@ public static partial class overload_cxx {
     return f;
   }
 
-  public static String Swig_overload_dispatch(Node n, Doh fmt, ref int maxargs, ref bool check_emitted, Doh fmt_fastdispatch) {
+  public static String Swig_overload_dispatch(Node n, Doh fmt, out int maxargs, out bool check_emitted, Doh fmt_fastdispatch = null) {
+    maxargs = 0;
+    check_emitted = false;
 
     if (fast_dispatch_mode != 0 || GetFlag(n, "feature:fastdispatch")) {
       return overload_dispatch_fast(n, fmt, ref maxargs, ref check_emitted, fmt_fastdispatch);

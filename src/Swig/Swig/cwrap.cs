@@ -287,7 +287,7 @@ private static int is_zero_initialisable(SwigType type) {
  * ----------------------------------------------------------------------------- */
 public static int Swig_cargs(Wrapper w, ParmList p) {
   int i = 0;
-  int compactdefargs = ParmList_is_compactdefargs(p);
+  bool compactdefargs = ParmList_is_compactdefargs(p);
   ParmList parms = p;
 
   while (p != null) {
@@ -297,7 +297,7 @@ public static int Swig_cargs(Wrapper w, ParmList p) {
       String local = null;
       SwigType type = SwigType_typedef_resolve_all(pt);
       /* default values only emitted if in compact default args mode */
-      String pvalue = (compactdefargs != 0) ? Getattr(p, "value") : null;
+      String pvalue = compactdefargs ? Getattr(p, "value") : null;
 
       /* When using compactdefaultargs, the code generated initialises a variable via a constructor call that accepts the
        * default value as a parameter. The default constructor is not called and therefore SwigValueWrapper is not needed. */
@@ -1227,10 +1227,10 @@ public static Node Swig_methodclass(Node n) {
   return GetFlag(n, "feature:extend") ? parentNode(parentNode(n)) : parentNode(n);
 }
 
-public static int Swig_directorclass(Node n) {
+public static bool Swig_directorclass(Node n) {
   Node classNode = Swig_methodclass(n);
   System.Diagnostics.Trace.Assert(classNode != null);
-  return Getattr(classNode, "vtable") != null ? 1 : 0;
+  return Getattr(classNode, "vtable") != null;
 }
 
 public static Node Swig_directormap(Node module, String type) {
@@ -1257,7 +1257,7 @@ public static int Swig_ConstructorToFunction(Node n, Doh nspace, String classnam
                                int flags, String directorname) {
   ParmList directorparms;
   SwigType type;
-  int use_director = Swig_directorclass(n);
+  bool use_director = Swig_directorclass(n);
   ParmList parms = CopyParmList(nonvoid_parms(Getattr(n, "parms")));
   /* Prepend the list of prefix_args (if any) */
   Parm prefix_args = Getattr(n, "director:prefix_args");
@@ -1301,7 +1301,7 @@ public static int Swig_ConstructorToFunction(Node n, Doh nspace, String classnam
   } else {
     if (cplus != 0) {
       /* if a C++ director class exists, create it rather than the original class */
-      if (use_director != 0) {
+      if (use_director) {
         Node parent = Swig_methodclass(n);
         int @abstract = Getattr(parent, "abstracts") != null ? 1 : 0;
         String action = NewStringEmpty();

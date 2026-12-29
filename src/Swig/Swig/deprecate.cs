@@ -41,7 +41,7 @@ public static partial class deprecate_c {
 
   */
 
-  public static int ParmList_is_compactdefargs(ParmList p) {
+  public static bool ParmList_is_compactdefargs(ParmList p) {
     int compactdefargs = 0;
 
     if (p != null) {
@@ -56,7 +56,7 @@ public static partial class deprecate_c {
       }
     }
 
-    return compactdefargs;
+    return compactdefargs != 0;
   }
 
   /* ---------------------------------------------------------------------

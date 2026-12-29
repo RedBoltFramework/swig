@@ -445,7 +445,7 @@ private static int count_args(Doh s) {
   return na;
 }
 
-public static int Swig_typemap_apply(ParmList src, ParmList dest) {
+public static bool Swig_typemap_apply(ParmList src, ParmList dest) {
   String ssig, dsig;
   Parm p, np, lastp = null, dp, lastdp = null;
   int narg = 0;
@@ -568,7 +568,7 @@ public static int Swig_typemap_apply(ParmList src, ParmList dest) {
   }
   Delete(ssig);
   Delete(dsig);
-  return match;
+  return match != 0;
 }
 
 /* -----------------------------------------------------------------------------
