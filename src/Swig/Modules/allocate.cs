@@ -572,7 +572,7 @@ public static partial class allocate_cxx {
       if (Getattr(nn, "sym:name") == null)
         Setattr(nn, "sym:name", symname);
       Doh st = Getattr(n, "sym:symtab");
-      System.Diagnostics.Debug.Assert(st != null); // C assert()
+      System.Diagnostics.Trace.Assert(st != null);
       Setattr(nn, "sym:symtab", st);
       // The real parent is the "using" declaration node, but subsequent code generally handles
       // and expects a class member to point to the parent class node
