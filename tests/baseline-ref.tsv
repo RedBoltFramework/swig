@@ -805,5 +805,5 @@ virtual_poly	cpptest	pass
 virtual_vs_nonvirtual_base	cpptest	pass	
 voidtest	cpptest	pass	
 volatile_qualifiers	cpptest	pass	
-wallkw	cpptest	fail	swig
+wallkw	cpptest	pass	
 wrapmacro	cpptest	pass	
