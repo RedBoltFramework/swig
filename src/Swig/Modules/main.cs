@@ -1,3 +1,5 @@
+global using static Swig.main_cxx;
+
 using System.Threading;
 
 namespace Swig;
@@ -28,4 +30,21 @@ internal static class Program {
     Doh c = a;
     return !(a == b) && a != b && a == c && (String)(string)null == null;
   }
+}
+
+public static partial class main_cxx {
+  public static int CPlusPlus;
+  public static int Extend;
+  public static int ForceExtern;
+  public static int Verbose;
+  public static int AddExtern;
+  public static int NoExcept;
+  public static int UseWrapperSuffix;
+
+  public static void SWIG_config_file(Doh filename) => throw new NotImplementedException("SWIG_config_file");
+  public static void SWIG_library_directory(string subdirectory) => throw new NotImplementedException("SWIG_library_directory");
+  public static String SWIG_output_directory() => throw new NotImplementedException("SWIG_output_directory");
+  public static void SWIG_config_cppext(string ext) => throw new NotImplementedException("SWIG_config_cppext");
+  public static List SWIG_output_files() => throw new NotImplementedException("SWIG_output_files");
+  public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) => throw new NotImplementedException("SWIG_main");
 }

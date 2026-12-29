@@ -1,0 +1,9 @@
+global using static Swig.contract_cxx;
+
+namespace Swig;
+
+public static partial class contract_cxx {
+  public static void Swig_contract_mode_set(int flag) => throw new NotImplementedException("Swig_contract_mode_set");
+  public static bool Swig_contract_mode_get() => throw new NotImplementedException("Swig_contract_mode_get");
+  public static void Swig_contracts(Node n) => throw new NotImplementedException("Swig_contracts");
+}
