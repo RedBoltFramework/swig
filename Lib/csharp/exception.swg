@@ -8,6 +8,9 @@
 
 /* Map a SWIG error code to a C# exception. NULL is an ArgumentNullException, as for the other null checks in the C#
  * typemaps. */
+#if defined(SWIG_CSHARP_NO_EXCEPTION_HELPER)
+%fragment("SWIG_CSharpException", "header") {}
+#else
 %fragment("SWIG_CSharpException", "header") %{
 SWIGINTERN void SWIG_CSharpException(int code, const char *msg) {
   if (code == SWIG_ValueError) {
@@ -46,6 +49,7 @@ SWIGINTERN void SWIG_CSharpException(int code, const char *msg) {
   }
 }
 %}
+#endif
 
 /* Raise the error for a SWIG error code and leave the wrapper */
 #define SWIG_exception(code, msg) { SWIG_CSharpException(code, msg); return $null; }
