@@ -167,6 +167,7 @@ public static partial class cpp_c {
   private static String kpp_line = null;
   private static String kpp_include = null;
   private static String kpp_pragma = null;
+  private static int macro_redefine = 0; /* Local extension: a new #define replaces the macro */
   private static String kpp_level = null;
 
   private static String kpp_dline = null;
@@ -537,7 +538,7 @@ public static partial class cpp_c {
       Setattr(macro, kpp_swigmacro, "1");
     }
     symbols = Getattr(cpp, kpp_symbols);
-    if ((m1 = Getattr(symbols, macroname)) != null) {
+    if (macro_redefine == 0 && (m1 = Getattr(symbols, macroname)) != null) {
       if (!Checkattr(m1, kpp_value, macrovalue)) {
         Swig_error(Getfile(macroname), Getline(macroname), "Macro '%s' redefined,\n", macroname);
         Swig_error(Getfile(m1), Getline(m1), "previous definition of '%s'.\n", macroname);
@@ -1997,6 +1998,8 @@ state1:
                 Delete(val);
               } else if (libc_h.strncmp(cs, "cpperraswarn=", 13) == 0) {
                 error_as_warning = libc_h.atoi(cs.Substring(13));
+              } else if (libc_h.strncmp(cs, "macroredefine=", 14) == 0) {
+                macro_redefine = libc_h.atoi(cs.Substring(14));
               } else {
                 Swig_error(Getfile(s), Getline(id), "Unknown SWIG pragma: %s\n", cs);
               }

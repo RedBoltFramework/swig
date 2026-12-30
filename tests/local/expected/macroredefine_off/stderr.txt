@@ -1,0 +1,2 @@
+macroredefine_off.i:7: Error: Macro 'NAME' redefined,
+macroredefine_off.i:5: Error: previous definition of 'NAME'.
