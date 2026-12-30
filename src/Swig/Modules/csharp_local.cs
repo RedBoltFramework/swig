@@ -767,6 +767,17 @@ public partial class CSHARP {
       addClassMethod(variable_name, "", Char(proxy_class_code)[start..]);
   }
 
+  // %pragma(csharp) checksize="<C++ type>=<C# type>"
+  private void checkSize(string types) {
+    string[] pair = types.Split('=', System.StringSplitOptions.TrimEntries);
+    if (pair.Length != 2 || pair[0] == "" || pair[1] == "") {
+      Swig_error(input_file, line_number, "The pragma checksize needs \"<C++ type>=<C# type>\".\n");
+    } else if (proxy_flag) {
+      Append(layout_native_code, $"    sizeof({pair[0]}),\n");
+      Append(layout_managed_code, $"    CheckLayout(ref native, \"{pair[0]} ({pair[1]})\", sizeof({pair[1]}));\n");
+    }
+  }
+
   // The native table of all value classes, and the function of the module class that compares it with the C# structs
   private void emitLayout() {
     if (Len(layout_native_code) == 0)

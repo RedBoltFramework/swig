@@ -1761,6 +1761,8 @@ public partial class CSHARP : Language {
           inline_array_modifiers = Char(strvalue);
         } else if (Strcmp(code, "bitfields") == 0) {
           microsoft_bitfields = Strcmp(strvalue, "microsoft") == 0;
+        } else if (Strcmp(code, "checksize") == 0) {
+          checkSize(Char(strvalue));
         } else {
           Swig_error(input_file, line_number, "Unrecognized pragma.\n");
         }

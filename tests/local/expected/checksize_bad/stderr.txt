@@ -1,0 +1,1 @@
+checksize_bad.i:4: Error: The pragma checksize needs "<C++ type>=<C# type>".

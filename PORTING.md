@@ -260,6 +260,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `$csfunctionpointer` in a C# typemap | The type `delegate* unmanaged<A, B, R>` of a function pointer, see below | `functionPointer` in `csharp_local.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
+| `%pragma(csharp) checksize="<C++ type>=<C# type>"` | `VerifyLayout()` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
 
 Rules of `cs:constresolve`:
