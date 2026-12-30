@@ -281,11 +281,12 @@ template <typename T> struct SwigTypeIdentity {
 
 
 namespace N {
-  enum Color { Red = 1, Green };
+  enum Color { Red = 1, Green, Blue = (Red + 3) * 2, Count };
   struct Base {
     int Id = 5;
     unsigned char Flag = 1;
     static int Shared;
+    int sum(int other) const { return Id + other; }   // pins the struct
   };
   struct Middle : public Base {
     float Weight = 2.5f;
@@ -298,6 +299,7 @@ namespace N {
     Color Tint = Green;
     int Id = 6;          // hides Base::Id
     int Values[3] = {1, 2, 3};
+    int Counted[Count - 0x4 + 1];   // the size is an expression: 6
     Leaf *Next = nullptr;
     Base Nested;
   };
@@ -312,6 +314,20 @@ int N::Base::Shared = 0;
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+SWIGEXPORT int SWIGSTDCALL CSharp_Base_sum(void * jarg1, int jarg2) {
+  int jresult = 0 ;
+  N::Base *arg1 = 0 ;
+  int arg2 ;
+  int result;
+  
+  arg1 = (N::Base *)jarg1; 
+  arg2 = (int)jarg2; 
+  result = (int)((N::Base const *)arg1)->sum(arg2);
+  jresult = result; 
+  return jresult;
+}
+
 
 SWIGEXPORT void SWIGSTDCALL CSharp_Base_Init(void *jarg1) {
     new (jarg1) N::Base{};
@@ -329,7 +345,7 @@ SWIGEXPORT const void * SWIGSTDCALL CSharp_valueclass_Layout() {
   static const std::ptrdiff_t table[] = {
     sizeof(N::Base), offsetof(N::Base, Id), offsetof(N::Base, Flag),
     sizeof(N::Middle), offsetof(N::Middle, Weight), offsetof(N::Middle, Special), offsetof(N::Middle, Id), offsetof(N::Middle, Flag),
-    sizeof(N::Leaf), offsetof(N::Leaf, Tint), offsetof(N::Leaf, Id), offsetof(N::Leaf, Values), offsetof(N::Leaf, Next), offsetof(N::Leaf, Nested), offsetof(N::Leaf, Weight), offsetof(N::Leaf, Special), offsetof(N::Leaf, Flag),
+    sizeof(N::Leaf), offsetof(N::Leaf, Tint), offsetof(N::Leaf, Id), offsetof(N::Leaf, Values), offsetof(N::Leaf, Counted), offsetof(N::Leaf, Next), offsetof(N::Leaf, Nested), offsetof(N::Leaf, Weight), offsetof(N::Leaf, Special), offsetof(N::Leaf, Flag),
   };
   return table;
 }

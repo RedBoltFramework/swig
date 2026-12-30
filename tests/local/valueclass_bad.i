@@ -5,7 +5,7 @@
 struct A { int a; };
 struct B { int b; };
 struct TwoBases : A, B { int c; };
-struct Bitfield { int a : 3; };
+struct Bitfield { long double a : 3; };
 struct NoTypemap { double a; };
 %typemap(csclassmodifiers) Plain "public class"
 struct Plain { int a; };

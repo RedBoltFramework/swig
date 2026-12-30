@@ -272,7 +272,13 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 `kind="value"`: a blittable struct. It needs `-c++`.
 
 - Each public non-static member variable is a field `public <csfield> <name>;`, without accessors. The typemap `csfield` gives the C# type. If there is no typemap, it is an error.
-- A base class is the first field, `Base`. Each inherited field is a `ref` property. The base class must also be a value class. Two base classes are an error, and a bitfield is an error.
+- A base class is the first field, `Base`. Each inherited field is a `ref` property. The base class must also be a value class. Two base classes are an error.
+- A method pins the struct in the variable `swigCPtr` during the call. Do not declare `swigCPtr` in `csbody`.
+- A bitfield is a property. Its storage is in private byte fields `_bits<n>`. The layout is that of the Itanium C++ ABI.
+  MSVC starts a new unit for each bitfield type of a different size, so some structs have a different layout there.
+  A struct where only a bitfield has the largest alignment has a wrong size. `VerifyLayout()` compares the position of each bitfield and finds these cases.
+  An enum bitfield is unsigned.
+- The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression with enum items.
 - The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
 - The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
 - The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.

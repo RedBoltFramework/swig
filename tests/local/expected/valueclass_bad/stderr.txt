@@ -1,6 +1,6 @@
 valueclass_bad.i:7: Error: The value class TwoBases must have only one base class, which must be a value class.
 valueclass_bad.i:7: Warning 833: Warning for TwoBases, base B ignored. Multiple inheritance is not supported in C#.
-valueclass_bad.i:8: Error: The value class Bitfield cannot have the bitfield a.
+valueclass_bad.i:8: Error: The value class Bitfield cannot have the bitfield a: its type or its width is not known.
 valueclass_bad.i:9: Error: No csfield typemap defined for double a in the value class NoTypemap.
 valueclass_bad.i:12: Error: The value class PlainBase must have only one base class, which must be a value class.
 valueclass_bad.i:14: Error: Unknown kind 'other' in the csclassmodifiers typemap for Unknown.

@@ -15,4 +15,12 @@ public unsafe partial struct Base {
   public int Id;
   public byte Flag;
 
+  public int sum(int other) {
+    fixed (Base* swigCPtr = &this)
+    {
+      int ret = Native.Base_sum(swigCPtr, other);
+      return ret;
+    }
+  }
+
 }

@@ -16,6 +16,7 @@ public unsafe partial struct Leaf {
   public Color Tint;
   public int Id;
   public global::System.Runtime.CompilerServices.InlineArray3<int> Values;
+  public global::System.Runtime.CompilerServices.InlineArray6<int> Counted;
   public Leaf* Next;
   public Base Nested;
   [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref float Weight => ref Base.Weight;

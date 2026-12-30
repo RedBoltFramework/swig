@@ -11,6 +11,9 @@
 
 class Native {
 
+  [global::System.Runtime.InteropServices.DllImport("valueclass", EntryPoint="CSharp_Base_sum")]
+  public static extern int Base_sum(void* jarg1, int jarg2);
+
   [global::System.Runtime.InteropServices.DllImport("valueclass", EntryPoint="CSharp_Base_Init")]
   public static extern unsafe void Base_Init(void* jarg1);
 

@@ -10,6 +10,8 @@
 
 
 public enum Color {
-  Red = 1,
-  Green
+  Crimson = 1,
+  Green,
+  Blue = (Crimson+3)*2,
+  Count
 }

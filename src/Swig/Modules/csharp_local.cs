@@ -83,10 +83,88 @@ public partial class CSHARP {
     return fields;
   }
 
+  // Returns the value of an integer expression with the operators of an array size, or null. A name can be an enum item.
+  private static long? constantValue(string text, Node scope = null) {
+    int at = 0;
+    long? value = sum();
+    accept('\0');  // Skip the last spaces.
+    return at == text.Length ? value : null;
+
+    bool accept(char c) {
+      while (at < text.Length && text[at] == ' ')
+        at++;
+      if (at == text.Length || text[at] != c)
+        return false;
+      at++;
+      return true;
+    }
+    long? sum() {
+      long? left = product();
+      while (true) {
+        if (accept('+'))
+          left += product();
+        else if (accept('-'))
+          left -= product();
+        else
+          return left;
+      }
+    }
+    long? product() {
+      long? left = factor();
+      while (true) {
+        if (accept('*')) {
+          left *= factor();
+        } else if (accept('/')) {
+          long? right = factor();
+          left = right == 0 ? null : left / right;
+        } else {
+          return left;
+        }
+      }
+    }
+    long? factor() {
+      if (accept('-'))
+        return -factor();
+      if (accept('(')) {
+        long? inner = sum();
+        return accept(')') ? inner : null;
+      }
+      int start = at;
+      while (at < text.Length && (char.IsLetterOrDigit(text[at]) || text[at] is '_' or ':'))
+        at++;
+      string word = text[start..at];
+      if (word.Length == 0)
+        return null;
+      if (!char.IsDigit(word[0]))
+        return enumItemValue(Swig_symbol_clookup(NewString(word), scope));
+      word = word.TrimEnd('u', 'U', 'l', 'L');
+      bool hex = word.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase);
+      return long.TryParse(hex ? word[2..] : word, hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.None, null, out long number) ? number : null;
+    }
+  }
+
+  private static long? enumItemValue(Node item) {
+    if (item == null || !Equal(nodeType(item), "enumitem"))
+      return null;
+    long? value = -1;
+    for (Node c = firstChild(parentNode(item)); c != null; c = nextSibling(c)) {
+      String text = Getattr(c, "cs:cppenumvalue") ?? Getattr(c, "enumvalue");
+      value = text != null ? constantValue(Char(text), Getattr(item, "sym:symtab")) : value + 1;
+      if (ReferenceEquals(c, item))
+        return value;
+    }
+    return null;
+  }
+
   // Returns the text of the typemap csfield, for example "int".
   private string fieldType(Node n, Node field) {
     SwigType type = Copy(Getattr(field, "type"));
     SwigType_push(type, Getattr(field, "decl"));
+    for (int i = 0; i < SwigType_array_ndim(type); i++) {
+      // "InlineArray$1_dim0" needs a number.
+      if (constantValue(Char(SwigType_array_getdim(type, i))) is long dimension)
+        SwigType_array_setdim(type, i, NewStringf("%d", (int)dimension));
+    }
     Parm parm = NewParm(type, Getattr(field, "name"), field);
     String tm = Swig_typemap_lookup("csfield", parm, "", null);
     if (tm == null) {
@@ -97,19 +175,115 @@ public partial class CSHARP {
     return Char(tm);
   }
 
+  // The position of a bitfield in the storage fields of its struct: the bytes "_bits<First>" to "_bits<First + Bytes - 1>"
+  private readonly record struct BitField(int First, int Bytes, int Shift, int Width, bool Signed);
+
+  // Returns the size of an integer type in bits, or 0. An enum has the size of int here. VerifyLayout() finds a different one.
+  private static (int size, bool signed) integerType(SwigType declared) {
+    SwigType type = SwigType_typedef_resolve_all(declared);
+    if (SwigType_isenum(type))
+      return (32, false);
+    return Char(SwigType_str(type, null)) switch {
+      "bool" or "unsigned char" => (8, false), "char" or "signed char" => (8, true),
+      "unsigned short" => (16, false), "short" => (16, true),
+      "unsigned int" => (32, false), "int" => (32, true),
+      "unsigned long long" => (64, false), "long long" => (64, true),
+      _ => (0, false)
+    };
+  }
+
+  // Returns the position of each bitfield in fields, or null after an error. The layout is that of the Itanium C++ ABI: a bitfield is at the next bit, also in
+  // the unit of the field before it, unless it then crosses a unit of its type.
+  private static Dictionary<Node, BitField> layoutBitFields(string classname, List<Node> fields) {
+    Dictionary<Node, BitField> result = new(ReferenceEqualityComparer.Instance);
+    long position = 0;  // The offset in the struct in bits, modulo 64
+    int bytes = 0;      // The number of storage bytes
+    bool in_run = false;
+    foreach (Node field in fields) {
+      SwigType type = Copy(Getattr(field, "type"));
+      (int size, bool signed) = integerType(type);
+      if (Getattr(field, "bitfield") == null) {
+        in_run = false;
+        SwigType_push(type, Getattr(field, "decl"));
+        long count = 1;
+        for (int i = 0; i < SwigType_array_ndim(type); i++)
+          count *= constantValue(Char(SwigType_array_getdim(type, i)), Getattr(field, "sym:symtab")) ?? 0;
+        if (size == 0)
+          size = integerType(SwigType_array_type(type)).size;
+        // A field of a different type has the largest alignment here. VerifyLayout() finds a different one.
+        position = size == 0 || count == 0 || SwigType_ispointer(SwigType_typedef_resolve_all(type)) ? 0 : ((position + size - 1) / size * size + count * size) % 64;
+        continue;
+      }
+      if (!int.TryParse(Char(Getattr(field, "bitfield")), out int width) || width < 1 || width > size) {
+        Swig_error(Getfile(field), Getline(field), "The value class %s cannot have the bitfield %s: its type or its width is not known.\n", classname, Getattr(field, "sym:name"));
+        return null;
+      }
+      long end_byte = (position + 7) / 8;  // The first byte that is not in the storage
+      if (!in_run)
+        position = end_byte * 8;
+      in_run = true;
+      if (position / size != (position + width - 1) / size)
+        position = (position + size - 1) / size * size;
+      int first = bytes + (int)(position / 8 - end_byte);
+      int shift = (int)(position % 8);
+      result[field] = new BitField(first, (shift + width + 7) / 8, shift, width, signed);
+      position += width;
+      bytes = first + (shift + width + 7) / 8;
+    }
+    return result;
+  }
+
+  private static string bitFieldCode(string type, string name, BitField bits) {
+    int register = bits.Bytes > 4 ? 64 : 32;
+    string unsigned = register == 64 ? "ulong" : "uint";
+    ulong mask = ulong.MaxValue >> (64 - bits.Width);
+    StringBuilder all = new(), stores = new();
+    for (int i = 0; i < bits.Bytes; i++) {
+      string storage = $"_bits{bits.First + i}";
+      all.Append(i == 0 ? "" : " | ").Append($"({unsigned}){storage}").Append(i == 0 ? "" : $" << {8 * i}");
+      ulong used = mask << bits.Shift >> (8 * i) & 0xff;
+      stores.Append($" {storage} = (byte)({storage} & 0x{0xff ^ used:x} | (byte)(bits{(i == 0 ? "" : $" >> {8 * i}")}));");
+    }
+    string hex = $"0x{mask:x}{(register == 64 ? "UL" : "U")}";
+    string value = bits.Signed ? $"({(register == 64 ? "long" : "int")})(({all}) << {register - bits.Shift - bits.Width}) >> {register - bits.Width}" : $"(({all}) >> {bits.Shift}) & {hex}";
+    string getter = type == "bool" ? $"({value}) != 0" : $"({type})({value})";
+    string number = type == "bool" ? "(value ? 1U : 0U)" : $"(({unsigned})value & {hex})";
+    return $"  public {type} {name} {{\n    readonly get => {getter};\n    set {{ {unsigned} bits = {number} << {bits.Shift};{stores} }}\n  }}\n";
+  }
+
   private void emitValueClass(Node n) {
     string classname = Char(SwigType_namestr(Getattr(n, "name")));
     string proxyname = Char(getProxyName(Getattr(n, "name")));
     StringBuilder fields = new(), refs = new(), native = new(), managed = new();
+    StringBuilder bit_values = new();
     HashSet<string> names = new();
     string path = "";
     for (Node c = n; c != null; path += "Base.") {
-      foreach (Node field in valueFields(c)) {
+      List<Node> class_fields = valueFields(c);
+      Dictionary<Node, BitField> bitfields = layoutBitFields(classname, class_fields);
+      if (bitfields == null)
+        return;
+      int storage = 0;
+      foreach (Node field in class_fields) {
         string name = Char(Getattr(field, "sym:name"));
-        if (Getattr(field, "bitfield") != null)
-          Swig_error(Getfile(field), Getline(field), "The value class %s cannot have the bitfield %s.\n", classname, name);
+        bool is_bitfield = bitfields.TryGetValue(field, out BitField bits);
+        for (; is_bitfield && c == n && storage < bits.First + bits.Bytes; storage++)
+          fields.Append($"  private byte _bits{storage};\n");
         if (!names.Add(name))  // A field of a derived class hides it.
           continue;
+        if (is_bitfield) {
+          string type = fieldType(n, field);
+          if (c == n)
+            fields.Append(have_docstring(field) ? Char(docstring(field, tab2)) : "").Append(bitFieldCode(type, name, bits));
+          else
+            refs.Append($"  public {type} {name} {{ readonly get => Base.{name}; set => Base.{name} = value; }}\n");
+          // offsetof() does not accept a bitfield. Compare the position of its first bit.
+          string member = Char(Getattr(field, "name"));
+          native.Append($", SWIG_FirstBit<{classname}>([]({classname} &value) {{ value.{member} = (decltype(value.{member}))1; }})");
+          managed.Append($", FirstBit((byte*)&{name}_, sizeof({proxyname}))");
+          bit_values.Append($"{proxyname} {name}_ = default; {name}_.{name} = {(type == "bool" ? "true" : $"({type})1")}; ");
+          continue;
+        }
         native.Append($", offsetof({classname}, {Char(Getattr(field, "name"))})");
         managed.Append($", (byte*)&value.{path}{name} - start");
         if (c == n)
@@ -140,7 +314,7 @@ public partial class CSHARP {
 
     // shortcut: a class name with a comma is not a valid argument of the macro offsetof, use a typedef when a template needs it
     Append(layout_native_code, $"    sizeof({classname}){native},\n");
-    Append(layout_managed_code, $"    {{ {proxyname} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}){managed}); }}\n");
+    Append(layout_managed_code, $"    {{ {bit_values}{proxyname} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}){managed}); }}\n");
   }
 
   private void emitHandleClass(Node n) {
@@ -183,11 +357,35 @@ public partial class CSHARP {
     String name = NewStringf("%s_Layout", module_class_name);
     String wname = Swig_name_wrapper(name);
     Printf(f_header, "#include <cstddef>\n#include <new>\n");
+    bool has_bitfields = Char(layout_native_code).Contains("SWIG_FirstBit");
+    if (has_bitfields)
+      Append(f_header, """
+template <class T, class F> static std::ptrdiff_t SWIG_FirstBit(F set) {
+  alignas(T) unsigned char bytes[sizeof(T)] = {};
+  set(*(T *)bytes);
+  std::ptrdiff_t bit = 0;
+  while (bit < (std::ptrdiff_t)sizeof(T) * 8 && !(bytes[bit / 8] >> (bit % 8) & 1))
+    bit++;
+  return bit;
+}
+
+""");
     Printv(upcasts_code, "SWIGEXPORT const void * SWIGSTDCALL ", wname, "() {\n  static const std::ptrdiff_t table[] = {\n", layout_native_code, "  };\n  return table;\n}\n\n", NIL);
     Printv(imclass_cppcasts_code, "\n  [global::System.Runtime.InteropServices.DllImport(\"", dllimport, "\", EntryPoint=\"", wname, "\")]\n", NIL);
     Printf(imclass_cppcasts_code, "  public static extern unsafe void* %s();\n", name);
     Printv(module_class_code, "  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>\n",
            "  public static unsafe void VerifyLayout() {\n    nint* native = (nint*)", imclass_name, ".", name, "();\n", layout_managed_code, "  }\n\n", NIL);
+    if (has_bitfields)
+      Append(module_class_code, """
+  private static unsafe long FirstBit(byte* bytes, int size) {
+    long bit = 0;
+    while (bit < size * 8L && (bytes[bit / 8] >> (int)(bit % 8) & 1) == 0)
+      bit++;
+    return bit;
+  }
+
+
+""");
     Append(module_class_code, """
   private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
     for (int i = 0; i < managed.Length; i++, native++) {

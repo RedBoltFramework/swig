@@ -1358,8 +1358,10 @@ public partial class CSHARP : Language {
       String numval = Getattr(n, "enumnumval");
       if (numval != null)
         Setattr(n, "enumvalue", numval);
-      if (GetFlag(n, "feature:cs:const") && GetFlag(n, "feature:cs:constresolve") && Getattr(n, "enumvalue") != null)
+      if (GetFlag(n, "feature:cs:const") && GetFlag(n, "feature:cs:constresolve") && Getattr(n, "enumvalue") != null) {
+        Setattr(n, "cs:cppenumvalue", Getattr(n, "enumvalue"));  // enumItemValue() needs the C++ names.
         Setattr(n, "enumvalue", resolveEnumValue(n, Char(Getattr(n, "enumvalue"))));
+      }
     }
 
     {
@@ -2513,6 +2515,8 @@ public partial class CSHARP : Language {
     String function_code = NewString("");
     bool setter_flag = false;
     String pre_code = NewString("");
+    if (class_kind == "value" && !static_flag)
+      Printv(pre_code, "    fixed (", proxy_class_name, "* swigCPtr = &this)", NIL);  // The struct can be in an object of the C# heap.
     String post_code = NewString("");
     String terminator_code = NewString("");
     bool is_interface =
