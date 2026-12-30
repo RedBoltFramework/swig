@@ -14,6 +14,36 @@ public readonly unsafe partial struct IRoot {
   public IRoot(void* pointer) { Pointer = pointer; }
   private void* swigCPtr => Pointer;
 
+  public int Field {
+    set {
+      Native.IRoot_Field_set(swigCPtr, value);
+    } 
+    get {
+      int ret = Native.IRoot_Field_get(swigCPtr);
+      return ret;
+    } 
+  }
+
+  public int Hidden {
+    set {
+      Native.IRoot_Hidden_set(swigCPtr, value);
+    } 
+    get {
+      int ret = Native.IRoot_Hidden_get(swigCPtr);
+      return ret;
+    } 
+  }
+
+  public static int Shared {
+    set {
+      Native.IRoot_Shared_set(value);
+    } 
+    get {
+      int ret = Native.IRoot_Shared_get();
+      return ret;
+    } 
+  }
+
   public int GetId() {
     int ret = Native.IRoot_GetId__SWIG_0(swigCPtr);
     return ret;

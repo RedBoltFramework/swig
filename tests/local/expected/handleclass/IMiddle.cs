@@ -25,6 +25,36 @@ public readonly unsafe partial struct IMiddle {
     return ret;
   }
 
+  public int Field {
+    set {
+      Native.IRoot_Field_set(swigCPtr, value);
+    } 
+    get {
+      int ret = Native.IRoot_Field_get(swigCPtr);
+      return ret;
+    } 
+  }
+
+  public int Hidden {
+    set {
+      Native.IRoot_Hidden_set(swigCPtr, value);
+    } 
+    get {
+      int ret = Native.IRoot_Hidden_get(swigCPtr);
+      return ret;
+    } 
+  }
+
+  public static int Shared {
+    set {
+      Native.IRoot_Shared_set(value);
+    } 
+    get {
+      int ret = Native.IRoot_Shared_get();
+      return ret;
+    } 
+  }
+
   public int Root() {
     int ret = Native.IRoot_Root(swigCPtr);
     return ret;

@@ -3149,6 +3149,7 @@ public partial class CSHARP : Language {
     if (isValueField(n) || Getattr(n, "nested:unnamedtype") != null)
       return SWIG_OK;
 
+    int start = Len(proxy_class_code);
     generate_property_declaration_flag = true;
     variable_name = Getattr(n, "sym:name");
     wrapping_member_flag = true;
@@ -3160,6 +3161,7 @@ public partial class CSHARP : Language {
 
     // End property declaration
     Printf(proxy_class_code, "\n  }\n\n");
+    addClassProperty(start);
 
     return SWIG_OK;
   }
@@ -3170,6 +3172,7 @@ public partial class CSHARP : Language {
 
   public override int staticmembervariableHandler(Node n) {
 
+    int start = Len(proxy_class_code);
     generate_property_declaration_flag = true;
     variable_name = Getattr(n, "sym:name");
     wrapping_member_flag = true;
@@ -3183,6 +3186,7 @@ public partial class CSHARP : Language {
       // End property declaration
       Printf(proxy_class_code, "\n  }\n\n");
     }
+    addClassProperty(start);
 
     return SWIG_OK;
   }

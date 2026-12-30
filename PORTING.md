@@ -334,10 +334,11 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 `kind="handle"`: a struct with one pointer.
 
 - For each base class of the chain, the text of the typemap `csbaseconv` goes into the proxy. `$csbaseclassname` is the C# name of the base class.
-- The proxy gets a copy of each base method, unless a class nearer to it has a method with the same name. Properties are not copied.
+- The proxy gets a copy of each base method and property, unless a class nearer to it has a member with the same name.
 - Only the first base class counts. Each other base class gives warning 833, and its methods are not copied.
 - Each base class must also be a handle class of the same module.
 - A copied method gives the pointer of the derived class to the function of the base class. Thus the base class must be at offset 0.
+  `VerifyLayout()` throws if it is not. A virtual base class is a C++ compile error.
 - With `-jobs`, one process emits a class and its base classes if the input has a `kind` attribute.
 
 `kind="fieldhandle"`: a handle with a property for each field. It needs `-c++`. The rules of `kind="handle"` also apply.

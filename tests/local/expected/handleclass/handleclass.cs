@@ -12,4 +12,19 @@
 public unsafe partial class handleclass {
   public static ILeaf CreateLeaf() { return new ILeaf(Native.CreateLeaf()); }
 
+  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
+  public static unsafe void VerifyLayout() {
+    nint* native = (nint*)Native.handleclass_Layout();
+    if (*native++ != 0) throw new global::System.InvalidOperationException("IMiddle: the base class IRoot is not at offset 0.");
+    if (*native++ != 0) throw new global::System.InvalidOperationException("ILeaf: the base class IMiddle is not at offset 0.");
+    if (*native++ != 0) throw new global::System.InvalidOperationException("ITwo: the base class IRoot is not at offset 0.");
+  }
+
+  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
+    for (int i = 0; i < managed.Length; i++, native++) {
+      if (*native != managed[i])
+        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
+    }
+  }
+
 }

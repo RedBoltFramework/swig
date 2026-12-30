@@ -11,6 +11,24 @@
 
 internal unsafe partial class Native {
 
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Field_set")]
+  public static extern void IRoot_Field_set(void* jarg1, int jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Field_get")]
+  public static extern int IRoot_Field_get(void* jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Hidden_set")]
+  public static extern void IRoot_Hidden_set(void* jarg1, int jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Hidden_get")]
+  public static extern int IRoot_Hidden_get(void* jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Shared_set")]
+  public static extern void IRoot_Shared_set(int jarg1);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_Shared_get")]
+  public static extern int IRoot_Shared_get();
+
   [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IRoot_GetId__SWIG_0")]
   public static extern int IRoot_GetId__SWIG_0(void* jarg1);
 
@@ -35,6 +53,12 @@ internal unsafe partial class Native {
   [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_IOther_Other")]
   public static extern int IOther_Other(void* jarg1);
 
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_ILeaf_Hidden_set")]
+  public static extern void ILeaf_Hidden_set(void* jarg1, float jarg2);
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_ILeaf_Hidden_get")]
+  public static extern float ILeaf_Hidden_get(void* jarg1);
+
   [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_ILeaf_Root")]
   public static extern int ILeaf_Root(void* jarg1);
 
@@ -43,4 +67,7 @@ internal unsafe partial class Native {
 
   [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_CreateLeaf")]
   public static extern void* CreateLeaf();
+
+  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_handleclass_Layout")]
+  public static extern unsafe void* handleclass_Layout();
 }

@@ -281,6 +281,9 @@ template <typename T> struct SwigTypeIdentity {
 
 
 struct IRoot {
+  int Field = 7;
+  int Hidden = 8;
+  static int Shared;
   virtual int GetId() { return 1; }
   virtual int GetId(int offset) { return 1 + offset; }
   virtual int Root() { return 10; }
@@ -293,6 +296,7 @@ struct IMiddle : public IRoot {
 };
 struct IOther { virtual int Other() { return 0; } };
 struct ILeaf : public IMiddle {
+  float Hidden = 9;                   // hides IRoot::Hidden
   virtual int Root() { return 30; }
   int Leaf() { return 40; }
 };
@@ -300,9 +304,76 @@ struct ITwo : public IRoot, public IOther { };   // warning 833: IOther is ignor
 ILeaf *CreateLeaf() { static ILeaf leaf; return &leaf; }
 
 
+int IRoot::Shared = 6;
+
+#include <cstddef>
+#include <new>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+SWIGEXPORT void SWIGSTDCALL CSharp_IRoot_Field_set(void * jarg1, int jarg2) {
+  IRoot *arg1 = 0 ;
+  int arg2 ;
+  
+  arg1 = (IRoot *)jarg1; 
+  arg2 = (int)jarg2; 
+  if (arg1) (arg1)->Field = arg2;
+}
+
+
+SWIGEXPORT int SWIGSTDCALL CSharp_IRoot_Field_get(void * jarg1) {
+  int jresult = 0 ;
+  IRoot *arg1 = 0 ;
+  int result;
+  
+  arg1 = (IRoot *)jarg1; 
+  result = (int) ((arg1)->Field);
+  jresult = result; 
+  return jresult;
+}
+
+
+SWIGEXPORT void SWIGSTDCALL CSharp_IRoot_Hidden_set(void * jarg1, int jarg2) {
+  IRoot *arg1 = 0 ;
+  int arg2 ;
+  
+  arg1 = (IRoot *)jarg1; 
+  arg2 = (int)jarg2; 
+  if (arg1) (arg1)->Hidden = arg2;
+}
+
+
+SWIGEXPORT int SWIGSTDCALL CSharp_IRoot_Hidden_get(void * jarg1) {
+  int jresult = 0 ;
+  IRoot *arg1 = 0 ;
+  int result;
+  
+  arg1 = (IRoot *)jarg1; 
+  result = (int) ((arg1)->Hidden);
+  jresult = result; 
+  return jresult;
+}
+
+
+SWIGEXPORT void SWIGSTDCALL CSharp_IRoot_Shared_set(int jarg1) {
+  int arg1 ;
+  
+  arg1 = (int)jarg1; 
+  IRoot::Shared = arg1;
+}
+
+
+SWIGEXPORT int SWIGSTDCALL CSharp_IRoot_Shared_get() {
+  int jresult = 0 ;
+  int result;
+  
+  result = (int)IRoot::Shared;
+  jresult = result; 
+  return jresult;
+}
+
 
 SWIGEXPORT int SWIGSTDCALL CSharp_IRoot_GetId__SWIG_0(void * jarg1) {
   int jresult = 0 ;
@@ -402,6 +473,28 @@ SWIGEXPORT int SWIGSTDCALL CSharp_IOther_Other(void * jarg1) {
 }
 
 
+SWIGEXPORT void SWIGSTDCALL CSharp_ILeaf_Hidden_set(void * jarg1, float jarg2) {
+  ILeaf *arg1 = 0 ;
+  float arg2 ;
+  
+  arg1 = (ILeaf *)jarg1; 
+  arg2 = (float)jarg2; 
+  if (arg1) (arg1)->Hidden = arg2;
+}
+
+
+SWIGEXPORT float SWIGSTDCALL CSharp_ILeaf_Hidden_get(void * jarg1) {
+  float jresult = 0 ;
+  ILeaf *arg1 = 0 ;
+  float result;
+  
+  arg1 = (ILeaf *)jarg1; 
+  result = (float) ((arg1)->Hidden);
+  jresult = result; 
+  return jresult;
+}
+
+
 SWIGEXPORT int SWIGSTDCALL CSharp_ILeaf_Root(void * jarg1) {
   int jresult = 0 ;
   ILeaf *arg1 = 0 ;
@@ -435,6 +528,15 @@ SWIGEXPORT void * SWIGSTDCALL CSharp_CreateLeaf() {
   return jresult;
 }
 
+
+SWIGEXPORT const void * SWIGSTDCALL CSharp_handleclass_Layout() {
+  static const std::ptrdiff_t table[] = {
+    (const char *)static_cast<IMiddle *>(reinterpret_cast<IRoot *>(0x1000)) - (const char *)0x1000,
+    (const char *)static_cast<ILeaf *>(reinterpret_cast<IMiddle *>(0x1000)) - (const char *)0x1000,
+    (const char *)static_cast<ITwo *>(reinterpret_cast<IRoot *>(0x1000)) - (const char *)0x1000,
+  };
+  return table;
+}
 
 #ifdef __cplusplus
 }

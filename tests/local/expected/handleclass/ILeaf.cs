@@ -16,6 +16,16 @@ public readonly unsafe partial struct ILeaf {
 
   public static implicit operator IMiddle(ILeaf value) => new(value.Pointer);
   public static implicit operator IRoot(ILeaf value) => new(value.Pointer);
+  public float Hidden {
+    set {
+      Native.ILeaf_Hidden_set(swigCPtr, value);
+    } 
+    get {
+      float ret = Native.ILeaf_Hidden_get(swigCPtr);
+      return ret;
+    } 
+  }
+
   public int Root() {
     int ret = Native.ILeaf_Root(swigCPtr);
     return ret;
@@ -34,6 +44,26 @@ public readonly unsafe partial struct ILeaf {
   public int Middle(int a) {
     int ret = Native.IMiddle_Middle(swigCPtr, a);
     return ret;
+  }
+
+  public int Field {
+    set {
+      Native.IRoot_Field_set(swigCPtr, value);
+    } 
+    get {
+      int ret = Native.IRoot_Field_get(swigCPtr);
+      return ret;
+    } 
+  }
+
+  public static int Shared {
+    set {
+      Native.IRoot_Shared_set(value);
+    } 
+    get {
+      int ret = Native.IRoot_Shared_get();
+      return ret;
+    } 
   }
 
   public IRoot Self() { return new IRoot(Native.IRoot_Self(swigCPtr)); }

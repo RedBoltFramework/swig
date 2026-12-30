@@ -11,7 +11,7 @@ namespace Swig;
 public partial class CSHARP {
   private bool has_class_kinds;                         // The input has a csclassmodifiers typemap with the attribute kind
   private string class_kind;                            // The kind of the current class, or null
-  private List<(string name, string code)> class_methods;  // The methods of the current handle class
+  private List<(string name, string code)> class_methods;  // The methods and the properties of the current handle class
   private readonly Dictionary<Node, List<(string name, string code)>> handle_methods = new(ReferenceEqualityComparer.Instance);
   private String layout_native_code;   // One row for each value class: the size and the offsets in C++
   private String layout_managed_code;  // One check for each value class
@@ -592,6 +592,12 @@ public partial class CSHARP {
     HashSet<string> names = new();
     foreach (var (name, _) in class_methods)
       names.Add(name);
+    // A copied member and csbaseconv use the pointer of the derived class.
+    if (class_kind == "handle" && proxyBase(n) is Node first && cparse_cplusplus != 0) {
+      string derived_type = Char(SwigType_namestr(Getattr(n, "name"))), base_type = Char(SwigType_namestr(Getattr(first, "name")));
+      Append(layout_native_code, $"    (const char *)static_cast<{derived_type} *>(reinterpret_cast<{base_type} *>(0x1000)) - (const char *)0x1000,\n");
+      Append(layout_managed_code, $"    if (*native++ != 0) throw new global::System.InvalidOperationException(\"{Char(getProxyName(Getattr(n, "name")))}: the base class {Char(getProxyName(Getattr(first, "name")))} is not at offset 0.\");\n");
+    }
     for (Node c = proxyBase(n); c != null; c = proxyBase(c)) {
       if (!handle_methods.TryGetValue(c, out var base_methods)) {
         Swig_error(Getfile(n), Getline(n), "The base class %s of the handle class %s must be a handle class of this module.\n", SwigType_namestr(Getattr(c, "name")),
@@ -618,6 +624,12 @@ public partial class CSHARP {
     String text = NewStringf("%s%s", comment, code);
     Replaceall(text, "$csclazzname", Swig_name_member(getNSpace(), getClassPrefix(), ""));  // The copy still calls the function of this class.
     class_methods.Add((Char(name), Char(text)));
+  }
+
+  // The text of a property is in proxy_class_code after start.
+  private void addClassProperty(int start) {
+    if (class_kind == "handle")
+      addClassMethod(variable_name, "", Char(proxy_class_code)[start..]);
   }
 
   // The native table of all value classes, and the function of the module class that compares it with the C# structs
