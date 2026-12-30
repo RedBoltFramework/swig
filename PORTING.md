@@ -242,6 +242,54 @@ It does not run the actions.
 - The variable `SWIG_JOBS_LOG` is the name of a log file. Each run with `-jobs` appends its mode and the cause of a serial run.
 - `tools/jobs-check.sh` compares `-jobs` with the serial run. For the test suite, add `-jobs 4` to the `--port` command of `diff final`.
 
+## Local extensions
+
+These extensions are not in the reference `swig`. Each one is opt-in. Without them, the output is equal to the reference output.
+`tools/local-check.sh` compares the output of `tests/local/<name>.i` with `tests/local/expected/<name>/`, with `-jobs 1` and `-jobs 3`.
+
+| Extension | Effect | Code |
+|---|---|---|
+| `SWIG_CSHARP_NO_EXCEPTION_HELPER` | Also makes the fragment `SWIG_CSharpException` empty | `Lib/csharp/exception.swg` |
+| `#pragma SWIG macroredefine=1` | A new `#define` replaces the macro without an error. The value 0 is the default | `cpp.cs` |
+| `%(pascalcase)s` | `TEX_FORMAT_RGBA8` becomes `TexFormatRgba8`. A word with a lowercase letter changes only its first letter | `misc.cs` |
+| `%typemap(csclassmodifiers, kind="value")` or `kind="handle"` | A struct proxy, see below | `csharp_local.cs` |
+| `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
+
+Rules of `cs:constresolve`:
+
+- It has an effect only on an enum item with `%csconst(1)`. `%csconstvalue` has priority.
+- An item of the same enum gets its C# name. An item of a different enum becomes `(int)<Enum>.<name>`.
+- An item of an anonymous or simple enum becomes `<class>.<name>`, where the class contains the constant.
+- A name that is not an enum item, and an ignored item, do not change.
+- The suffix `u` goes away from a shift count. If the C# base type is `int` or smaller, it goes away from each number.
+- The parser writes `N::X` for an `X` that is also in the scope `N`. In a scoped enum with its own `X`, the text does not change.
+  The C# compiler then gives an error. Use `%csconstvalue` for that item.
+
+The attribute `kind` of the typemap `csclassmodifiers` selects the form of the proxy of a class. The code is in `src/Swig/Modules/csharp_local.cs`.
+Without the attribute, nothing changes. `%typemap(csclassmodifiers) T "..."` without `kind` removes the kind for `T`.
+A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`. Its methods do not get `virtual`, `override` or `new`.
+
+`kind="value"`: a blittable struct. It needs `-c++`.
+
+- Each public non-static member variable is a field `public <csfield> <name>;`, without accessors. The typemap `csfield` gives the C# type. If there is no typemap, it is an error.
+- A base class is the first field, `Base`. Each inherited field is a `ref` property. The base class must also be a value class. Two base classes are an error, and a bitfield is an error.
+- The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
+- The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
+- The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.
+- A private field, an ignored field and a union are not in the struct in the correct form. `VerifyLayout()` finds a wrong size or offset. For a union, ignore all members but one.
+- .NET has `InlineArray2` to `InlineArray16`. Write the larger types by hand if `csfield` uses them.
+
+`kind="handle"`: a struct with one pointer.
+
+- For each base class of the chain, the text of the typemap `csbaseconv` goes into the proxy. `$csbaseclassname` is the C# name of the base class.
+- The proxy gets a copy of each base method, unless a class nearer to it has a method with the same name. Properties are not copied.
+- Only the first base class counts. Each other base class gives warning 833, and its methods are not copied.
+- Each base class must also be a handle class of the same module.
+- A copied method gives the pointer of the derived class to the function of the base class. Thus the base class must be at offset 0.
+- With `-jobs`, one process emits a class and its base classes if the input has a `kind` attribute.
+
+The parser accepts the default arguments `T{}` and `T{}.Field` without an extension. `tests/local/bracedefault.i` keeps this behaviour.
+
 ## Test run
 
 - The build of `swig.slnx` makes `Lib/swigwarn.swg` from `src/Swig/Swig/swigwarn.h`. Change `swigwarn.h` and `swigwarn_h.cs` together.

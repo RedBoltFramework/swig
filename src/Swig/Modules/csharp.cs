@@ -1,8 +1,9 @@
 global using static Swig.csharp_cxx;
+using System.Text.RegularExpressions;
 
 namespace Swig;
 
-public class CSHARP : Language {
+public partial class CSHARP : Language {
   private static string usage = "C# Options (available with -csharp)\n     -dllimport <dl> - Override DllImport attribute name to <dl>\n     -namespace <nm> - Generate wrappers into C# namespace <nm>\n     -noproxy        - Generate the low-level functional interface instead\n                       of proxy classes\n     -oldvarnames    - Old intermediary method names for variable wrappers\n     -outfile <file> - Write all C# into a single <file> located in the output directory\n\n";
   private String empty_string;
   private String public_string;
@@ -42,6 +43,7 @@ public class CSHARP : Language {
   private String module_class_constants_code;
   private String common_begin_code;
   private String enum_code;
+  private String enum_base; // The base type of the C# enum, or null for integer constants
   private String dllimport;
   private String namespce;
   private String imclass_imports;
@@ -1154,6 +1156,7 @@ public class CSHARP : Language {
 
       String nspace = Getattr(n, "sym:nspace");  // NSpace/getNSpace() only works during Language::enumDeclaration call
       enum_code = NewString("");
+      enum_base = null;
       String symname = Getattr(n, "sym:name");
       String constants_code = (proxy_flag && is_wrapping_class()) ? proxy_class_constants_code : module_class_constants_code;
       EnumFeature enum_feature = decodeEnumFeature(n);
@@ -1202,6 +1205,8 @@ public class CSHARP : Language {
                        typemap_lookup_type,
                        pure_baseclass);
         }
+
+        enum_base = wanted_base;
 
         // Class attributes
         String csattributes = typemapLookup(n, "csattributes", typemap_lookup_type, WARN_NONE);
@@ -1353,6 +1358,8 @@ public class CSHARP : Language {
       String numval = Getattr(n, "enumnumval");
       if (numval != null)
         Setattr(n, "enumvalue", numval);
+      if (GetFlag(n, "feature:cs:const") && GetFlag(n, "feature:cs:constresolve") && Getattr(n, "enumvalue") != null)
+        Setattr(n, "enumvalue", resolveEnumValue(n, Char(Getattr(n, "enumvalue"))));
     }
 
     {
@@ -3532,6 +3539,69 @@ public class CSHARP : Language {
       }
     }
     return value;
+  }
+
+  /* -----------------------------------------------------------------------
+   * resolveEnumValue()
+   *
+   * Local extension: %feature("cs:constresolve"). Returns the C# text of the C++ value of an enum item.
+   * An enum item in the value gets its C# name. An identifier that is not an enum item does not change.
+   * The suffix 'u' goes away where C# does not accept an unsigned constant.
+   * ------------------------------------------------------------------------ */
+
+  private string resolveEnumValue(Node n, string value) {
+    value = Regex.Replace(value, @"'(?:\\.|[^'\\])*'|(?<![A-Za-z0-9_.])(?:::)?[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*", m => {
+      Node item = m.Value[0] == '\'' ? null : findEnumItem(n, m.Value);
+      return (item != null ? enumItemName(n, item) : null) ?? m.Value;
+    });
+    bool is_signed = enum_base == null || Char(enum_base) is "" or "byte" or "sbyte" or "short" or "ushort" or "int";
+    return Regex.Replace(value, (is_signed ? "" : @"(?<=(?:<<|>>) *\(? *)") + @"(?<![A-Za-z0-9_.])(0[xX][0-9A-Fa-f]+|[0-9]+)[uU](?![A-Za-z0-9_])", "$1");
+  }
+
+  // Finds the enum item that 'name' is in the value of the enum item 'n'.
+  private static Node findEnumItem(Node n, string name) {
+    Symtab symtab = Getattr(n, "sym:symtab");
+    Swig_scopename_split(name, out String prefix, out String last);
+    // The symbol table does not find an item in the scope of its enum: X in 'enum class E { X, Y = X }' and E::X
+    Node item = findItemOfEnum(prefix == null ? parentNode(n) : Swig_symbol_clookup(prefix, symtab), last);
+    if (item != null)
+      return item;
+    item = Swig_symbol_clookup(name, symtab);
+    if (item == null || !Equal(nodeType(item), "enumitem"))
+      return null;
+    // The parser adds the scope of an outer item to a name, thus N::X can also be the X of this scoped enum. The C++ text stays, which is a C# error.
+    return GetFlag(parentNode(n), "scopedenum") && findItemOfEnum(parentNode(n), last) != null ? null : item;
+  }
+
+  private static Node findItemOfEnum(Node parent, String name) {
+    if (parent != null && Equal(nodeType(parent), "enum")) {
+      for (Node c = firstChild(parent); c != null; c = nextSibling(c)) {
+        if (Equal(nodeType(c), "enumitem") && Equal(Swig_scopename_last(Getattr(c, "name")), name))
+          return c;
+      }
+    }
+    return null;
+  }
+
+  // Returns the C# constant for 'item' in the value of the enum item 'n', or null if there is no such constant.
+  private string enumItemName(Node n, Node item) {
+    Node parent = parentNode(item);
+    String symname = Getattr(item, "sym:name");
+    EnumFeature enum_feature = decodeEnumFeature(parent);
+    if (symname == null || enum_feature == EnumFeature.TypesafeEnum)
+      return null;
+    if (Getattr(parent, "name") == null || GetFlag(parent, "unnamedinstance") || enum_feature == EnumFeature.SimpleEnum) {
+      // A constant in the proxy class or in the module class
+      if (GetFlag(parent, "scopedenum"))
+        symname = Swig_name_member(null, Getattr(parent, "sym:name"), symname);
+      Node outer = parentNode(parent);
+      String proxyname = outer != null && Equal(nodeType(outer), "class") ? getProxyName(Getattr(outer, "name")) : null;
+      return parent == parentNode(n) ? Char(symname) : Char(NewStringf("%s.%s", proxyname != null ? proxyname : module_class_name, symname));
+    }
+    if (parent == parentNode(n))
+      return Char(symname);
+    String enumname = getEnumName(Getattr(parent, "name"));
+    return enumname != null ? Char(NewStringf("(int)%s.%s", enumname, symname)) : null;
   }
 
   /* -----------------------------------------------------------------------------
