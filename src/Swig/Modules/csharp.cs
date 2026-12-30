@@ -1374,6 +1374,8 @@ public partial class CSHARP : Language {
       if (constantText(cpp_value, Getattr(n, "sym:symtab"), base_type) is string number) {
         Setattr(n, "cs:cppenumvalue", cpp_value);
         Setattr(n, "enumvalue", number);
+      } else if (Getattr(n, "feature:cs:constvalue") == null) {
+        checkLong(n, cpp_value);
       }
     }
 
@@ -1596,6 +1598,8 @@ public partial class CSHARP : Language {
       if (Equal(nodeType(n), "constant") && Equal(return_type, "int") && evaluateAll(text, Getattr(n, "sym:symtab")) is { Bits: 32, Signed: false } constant && constant.Value > int.MaxValue)
         return_type = NewString("uint");
       number = constantText(text, Getattr(n, "sym:symtab"), Char(return_type));
+      if (number == null)
+        checkLong(n, text);
     }
 
     String outattributes = Getattr(n, "tmap:cstype:outattributes");

@@ -283,6 +283,12 @@ public partial class CSHARP {
     }
   }
 
+  // C# accepts the C text "sizeof(long)", but its long always has 64 bits.
+  private static void checkLong(Node n, string text) {
+    if (System.Text.RegularExpressions.Regex.IsMatch(text, @"\blong\b"))
+      Swig_error(Getfile(n), Getline(n), "The value %s of %s has no number for all targets. Write its C# value with %%csconstvalue.\n", text, Getattr(n, "name"));
+  }
+
   // The C# text of a number that has the C# type 'type', or null if the value or the type is not known. For %feature("cs:constresolve", "value").
   private static string constantText(string text, Node scope, string type) {
     if (evaluateAll(text, scope) is not Constant constant)

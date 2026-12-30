@@ -14,5 +14,5 @@ public enum Chain {
   CHAIN_B = 3,
   CHAIN_C,
   CHAIN_D = 8,
-  CHAIN_LONG = sizeof(long)
+  CHAIN_LONG = 4
 }

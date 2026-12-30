@@ -278,6 +278,7 @@ Rules of `cs:constresolve` with the value `"value"`:
 - With `%csconst(1)`, an enum item and a constant get the number of the C expression. The value `"1"` does not change.
 - The expression can have integer and character literals, the C operators, casts to scalar types, `sizeof` of a scalar or a pointer, enum items and constants.
 - The value is not known if it depends on the size of `long` or of a pointer, for example `~0UL` or `sizeof(void *)`.
+  If its text contains the word `long`, it is an error, because C# accepts `sizeof(long)`. `%csconstvalue` gives the value.
 - A number with the bits of the C# type but a different sign becomes `unchecked((int)(...))`. A number with more bits is not known.
 - A macro constant with the C type `unsigned int` and a value larger than `int.MaxValue` is `uint`, also if SWIG gives it the type `int`.
 - A constant with the C# type `CLong` or `CULong` is `static readonly`.

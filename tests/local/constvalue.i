@@ -19,6 +19,7 @@
 %typemap(cstype) const enum SWIGTYPE** "$*csclassname**"
 %typemap(csin) const enum SWIGTYPE** "$csinput"
 
+%csconstvalue("4") CHAIN_LONG;
 %inline %{
 typedef uint32_t hb_tag_t;
 #define HB_TAG(c1,c2,c3,c4) ((hb_tag_t)((((uint32_t)(c1)&0xFF)<<24)|(((uint32_t)(c2)&0xFF)<<16)|(((uint32_t)(c3)&0xFF)<<8)|((uint32_t)(c4)&0xFF)))

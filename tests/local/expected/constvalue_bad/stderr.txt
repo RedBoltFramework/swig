@@ -1,0 +1,2 @@
+constvalue_bad.i:6: Error: The value sizeof(long) of SIZE has no number for all targets. Write its C# value with %csconstvalue.
+constvalue_bad.i:7: Error: The value sizeof(unsigned long) of Holder::member has no number for all targets. Write its C# value with %csconstvalue.
