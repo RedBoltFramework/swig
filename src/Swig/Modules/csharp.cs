@@ -339,6 +339,7 @@ public partial class CSHARP : Language {
     upcasts_code = NewString("");
     layout_native_code = NewString("");
     layout_managed_code = NewString("");
+    inline_arrays = NewString("");
     has_class_kinds = hasClassKinds(n);
     dmethods_seq = NewList();
     dmethods_table = NewHash();
@@ -391,10 +392,12 @@ public partial class CSHARP : Language {
 
     /* Emit code */
     Shard.Begin(n, f_begin, f_runtime, f_init, f_header, f_wrappers, f_directors_h, f_directors, imclass_class_code, module_class_code,
-                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_native_code, layout_managed_code);
+                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_native_code, layout_managed_code, inline_arrays);
     base.top(n);
     Shard.End(swig_types_hash, filenames_list);
     emitLayout();
+    emitGenericStructs(n);
+    emitInlineArrays();
 
     if (Swig_directors_enabled()) {
       // Insert director runtime into the f_runtime file (make it occur before %header section)
@@ -1729,6 +1732,8 @@ public partial class CSHARP : Language {
         } else if (Strcmp(code, "moduleinterfaces") == 0) {
           Delete(module_interfaces);
           module_interfaces = Copy(strvalue);
+        } else if (Strcmp(code, "inlinearrays") == 0) {
+          inline_array_modifiers = Char(strvalue);
         } else {
           Swig_error(input_file, line_number, "Unrecognized pragma.\n");
         }
@@ -2060,7 +2065,7 @@ public partial class CSHARP : Language {
         if (methodmods != null)
           Printv(proxy_class_def, methodmods, NIL);
         else
-          Printv(proxy_class_def, destruct_methodmodifiers, " ", derived ? "override" : "virtual", NIL);
+          Printv(proxy_class_def, destruct_methodmodifiers, class_kind != null ? "" : derived ? " override" : " virtual", NIL);
         Printv(proxy_class_def, " void ", destruct_methodname, "(", destruct_parameters, ") ", destruct, "\n", NIL);
       }
     }
@@ -2428,6 +2433,10 @@ public partial class CSHARP : Language {
   }
 
   public void printArgumentDeclaration(Node n, Parm p, String param_type, String arg, String code) {
+    if (hasConvertedDefaults(n)) {
+      printConvertedArgument(n, p, param_type, arg, code);
+      return;
+    }
     String specifiedoverridekey = NewString("feature:cs:defaultargs:");
     Append(specifiedoverridekey, arg);
     String specifiedoverridevalue = Getattr(n, specifiedoverridekey);
@@ -2856,6 +2865,7 @@ public partial class CSHARP : Language {
     } else {
       // Normal function call
       Printf(function_code, " %s\n\n", tm != null ? tm : empty_string);
+      appendShorterOverloads(n, function_code, proxy_function_name);
       Printv(proxy_class_code, comment_code, NIL);
       Printv(proxy_class_code, function_code, NIL);
       addClassMethod(proxy_function_name, comment_code, function_code);
@@ -3087,6 +3097,7 @@ public partial class CSHARP : Language {
       }
 
       Printv(proxy_class_code, comment_code, NIL);
+      appendShorterOverloads(n, function_code, proxy_class_name);
       Printv(proxy_class_code, function_code, "\n", NIL);
 
       Delete(helper_args);
@@ -3454,6 +3465,7 @@ public partial class CSHARP : Language {
     } else {
       // Normal function call
       Printf(function_code, " %s\n\n", tm != null ? tm : empty_string);
+      appendShorterOverloads(n, function_code, func_name);
       Printv(module_class_code, function_code, NIL);
     }
 
@@ -3771,6 +3783,9 @@ public partial class CSHARP : Language {
       if (classname != null) {
         replacementname = Copy(classname);
       } else {
+        replacementname = genericName(classnametype);
+      }
+      if (replacementname == null) {
         // use $descriptor if SWIG does not know anything about this type. Note that any typedefs are resolved.
         replacementname = NewStringf("SWIGTYPE%s", SwigType_manglestr(classnametype));
 

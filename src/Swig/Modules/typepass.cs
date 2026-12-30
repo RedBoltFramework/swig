@@ -894,6 +894,10 @@ public static partial class typepass_cxx {
             Delete(qprefix);
           }
         }
+        // Local extension: 'typedef int X;' is the type of the values of 'enum X_' if %feature("enumtypedef", "_") is active.
+        String enum_suffix = Getattr(n, "feature:enumtypedef");
+        if (enum_suffix != null && Len(decl) == 0 && Swig_symbol_clookup(NewStringf("%s%s", name, enum_suffix), null) is Node enum_node && Equal(nodeType(enum_node), "enum"))
+          t = NewStringf("enum %s", Getattr(enum_node, "name"));
         SwigType_push(t, decl);
         if (CPlusPlus != 0) {
           Replaceall(t, "struct ", "");

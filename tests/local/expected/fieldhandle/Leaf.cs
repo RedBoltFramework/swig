@@ -23,7 +23,7 @@ public readonly unsafe partial struct Leaf {
   public bool Open { get => ((Layout*)swigCPtr)->Base.Open; set => ((Layout*)swigCPtr)->Base.Open = value; }
   public bool Dirty { get => ((Layout*)swigCPtr)->Base.Dirty; set => ((Layout*)swigCPtr)->Base.Dirty = value; }
 
-  internal struct Layout {
+  public struct Layout {
   public Base.Layout Base;
   public int Id;
   public Leaf Next;

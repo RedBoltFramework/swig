@@ -18,7 +18,7 @@ public readonly unsafe partial struct Base {
   public bool Open { get => ((Layout*)swigCPtr)->Open; set => ((Layout*)swigCPtr)->Open = value; }
   public bool Dirty { get => ((Layout*)swigCPtr)->Dirty; set => ((Layout*)swigCPtr)->Dirty = value; }
 
-  internal struct Layout {
+  public struct Layout {
   public int Id;
   private byte _bits0;
   public bool Open {

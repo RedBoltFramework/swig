@@ -5,6 +5,7 @@ namespace Swig;
 
 // Local extension: the attribute kind of the typemap csclassmodifiers. PORTING.md has the rules.
 // kind="value": the proxy is a blittable struct with the fields of the C++ class.
+// kind="generic": a class template becomes a generic value struct, without %template.
 // kind="handle": the proxy is a struct with one pointer. It has a copy of each base method, because a struct has no base.
 // kind="fieldhandle": a handle with a property for each field. The nested struct Layout has the fields.
 public partial class CSHARP {
@@ -14,6 +15,8 @@ public partial class CSHARP {
   private readonly Dictionary<Node, List<(string name, string code)>> handle_methods = new(ReferenceEqualityComparer.Instance);
   private String layout_native_code;   // One row for each value class: the size and the offsets in C++
   private String layout_managed_code;  // One check for each value class
+  private String inline_arrays;        // One line for each inline array: its length
+  private string inline_array_modifiers;  // The value of %pragma(csharp) inlinearrays, or null
 
   // All processes of -jobs use this before the generation. At that time a typemap lookup does not give the kind.
   public static bool hasClassKinds(Node n) {
@@ -179,7 +182,119 @@ public partial class CSHARP {
       substituteClassname(type, attribute);
       property = Char(attribute);
     }
+    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Char(tm), @"\bInlineArray(\d+)<|\bPointer<")) {
+      string entry = m.Groups[1].Success ? m.Groups[1].Value : "*";
+      if (!("\n" + Char(inline_arrays)).Contains($"\n{entry}\n"))
+        Append(inline_arrays, entry + "\n");
+    }
     return Char(tm);
+  }
+
+  // The field type of an argument of a class template, or the type of a field in it. A type parameter keeps its name.
+  private string genericFieldType(Node n, Node field, SwigType type, HashSet<string> parameters) {
+    int pointers = 0;
+    SwigType element = Copy(type);
+    for (; SwigType_ispointer(element); pointers++)
+      SwigType_del_pointer(element);
+    if (parameters.Contains(Char(element)))
+      return Char(element) + new string('*', pointers);
+    var old = generic_parameters;
+    generic_parameters = parameters;
+    Node node = NewHash();
+    Setfile(node, Getfile(field));
+    Setline(node, Getline(field));
+    Setattr(node, "name", Getattr(field, "name"));
+    Setattr(node, "sym:name", Getattr(field, "sym:name"));
+    Setattr(node, "type", type);
+    string text = fieldType(n, node, out _);
+    generic_parameters = old;
+    return text;
+  }
+
+  private HashSet<string> generic_parameters = new();
+
+  private bool isGeneric(Node n) => n != null && Equal(nodeType(n), "template") && Equal(Getattr(n, "templatetype"), "class") && classKind(n) == "generic";
+
+  // The C# name of an instance of a class template with kind="generic", for example "ImVector<int>", or null
+  private String genericName(SwigType type) {
+    SwigType instance = SwigType_base(type);
+    if (!SwigType_istemplate(instance))
+      return null;
+    Node template = Swig_symbol_clookup(SwigType_templateprefix(instance), null);
+    if (!isGeneric(template))
+      return null;
+    List<string> names = new();
+    List arguments = SwigType_parmlist(SwigType_templateargs(instance));
+    int i = 0;
+    for (Parm p = Getattr(template, "templateparms"); p != null; p = nextSibling(p), i++) {
+      if (typeParameter(p) == null)
+        continue;
+      string name = genericFieldType(template, template, Getitem(arguments, i), generic_parameters);
+      names.Add(name.EndsWith('*') ? $"Pointer<{name[..^1]}>" : name);  // C# does not accept a pointer as a type argument.
+    }
+    return NewStringf("%s<%s>", Getattr(template, "sym:name"), string.Join(", ", names));
+  }
+
+  // Returns the name of a template parameter that is a type, or null.
+  private static string typeParameter(Parm p) {
+    string text = Char(Getattr(p, "type"));
+    return text.StartsWith("typename ") || text.StartsWith("class ") ? text[(text.IndexOf(' ') + 1)..] : text is "typename" or "class" ? Char(Getattr(p, "name")) : null;
+  }
+
+  // Writes one generic struct for each class template with kind="generic".
+  private void emitGenericStructs(Node n) {
+    if (!has_class_kinds || !proxy_flag)
+      return;
+    for (Node c = firstChild(n); c != null; c = nextSibling(c)) {
+      emitGenericStructs(c);
+      if (!isGeneric(c) || GetFlag(c, "feature:ignore") || Getattr(c, "sym:name") == null)
+        continue;
+      HashSet<string> parameters = new();
+      for (Parm p = Getattr(c, "templateparms"); p != null; p = nextSibling(p)) {
+        if (typeParameter(p) is string parameter)
+          parameters.Add(parameter);
+      }
+      if (parameters.Count == 0)
+        continue;
+      class_kind = "value";
+      StringBuilder fields = new();
+      foreach (Node field in valueFields(c)) {
+        SwigType type = Copy(Getattr(field, "type"));
+        SwigType_push(type, Getattr(field, "decl"));
+        fields.Append($"  public {genericFieldType(c, field, type, parameters)} {Char(Getattr(field, "sym:name"))};\n");
+      }
+      class_kind = null;
+      string constraints = "";
+      foreach (string parameter in parameters)
+        constraints += $" where {parameter} : unmanaged";
+      string name = Char(Getattr(c, "sym:name"));
+      String code = Copy(typemapLookup(c, "cscode", Getattr(c, "name"), WARN_NONE)) ?? NewString("");
+      writeStruct(name, $"public unsafe partial struct {name}<{string.Join(", ", parameters)}>{constraints} {{\n{fields}{Char(code)}}}\n");
+    }
+  }
+
+  private void writeStruct(string name, string code) {
+    File file = getOutputFile(SWIG_output_directory(), NewString(name));
+    addOpenNamespace(null, file);
+    Printv(file, code, NIL);
+    addCloseNamespace(null, file);
+    if (file != f_single_out)
+      Delete(file);
+  }
+
+  // .NET has InlineArray2 to InlineArray16.
+  private void emitInlineArrays() {
+    if (inline_array_modifiers == null)
+      return;
+    SortedSet<int> lengths = new();
+    foreach (string line in Char(inline_arrays).Split('\n', System.StringSplitOptions.RemoveEmptyEntries)) {
+      if (line == "*")
+        writeStruct("Pointer", $"/// <summary>A pointer that can be a type argument. C# does not accept T* there.</summary>\n{inline_array_modifiers} unsafe struct Pointer<T> where T : unmanaged {{\n  public T* Value;\n}}\n");
+      else if (int.Parse(line) is < 2 or > 16)
+        lengths.Add(int.Parse(line));
+    }
+    foreach (int length in lengths)
+      writeStruct($"InlineArray{length}", $"[global::System.Runtime.CompilerServices.InlineArray({length})]\n{inline_array_modifiers} struct InlineArray{length}<T> {{\n  private T _element;\n}}\n");
   }
 
   // The position of a bitfield in the storage fields of its struct: the bytes "_bits<First>" to "_bits<First + Bytes - 1>"
@@ -273,7 +388,17 @@ public partial class CSHARP {
       if (bitfields == null)
         return;
       int storage = 0;
-      foreach (Node field in class_fields) {
+      int union_count = 0;
+      StringBuilder union = null;
+      for (int index = 0; index < class_fields.Count; index++) {
+        Node field = class_fields[index];
+        // The members of an anonymous union have a symbol table of their own. If the others are ignored, a member is a normal field.
+        Node scope = Getattr(field, "sym:symtab");
+        bool in_union = !ReferenceEquals(scope, Getattr(c, "symtab")) && class_fields.FindAll(other => ReferenceEquals(Getattr(other, "sym:symtab"), scope)).Count > 1;
+        if (in_union && union == null) {
+          union = new();
+          union_count++;
+        }
         string name = Char(Getattr(field, "sym:name"));
         bool is_bitfield = bitfields.TryGetValue(field, out BitField bits);
         for (; is_bitfield && c == n && storage < bits.First + bits.Bytes; storage++)
@@ -282,7 +407,8 @@ public partial class CSHARP {
           continue;
         string type = fieldType(n, field, out string property);
         string docs = have_docstring(field) ? Char(docstring(field, tab2)) : "";
-        string target = $"((Layout*)swigCPtr)->{path}{name}";
+        string member_path = in_union ? $"_union{union_count}.{name}" : name;
+        string target = $"((Layout*)swigCPtr)->{path}{member_path}";
         if (is_bitfield) {
           if (c == n)
             fields.Append(is_handle ? "" : docs).Append(bitFieldCode(type, name, bits));
@@ -298,8 +424,18 @@ public partial class CSHARP {
           continue;
         }
         native.Append($", offsetof({classname}, {Char(Getattr(field, "name"))})");
-        managed.Append($", (byte*)&value.{path}{name} - start");
-        if (c == n)
+        managed.Append($", (byte*)&value.{path}{member_path} - start");
+        if (in_union && c == n) {
+          union.Append($"    [global::System.Runtime.InteropServices.FieldOffset(0)] public {type} {name};\n");
+          fields.Append(is_handle ? "" : docs).Append($"  [global::System.Diagnostics.CodeAnalysis.UnscopedRef] public ref {type} {name} => ref {member_path};\n");
+          if (index + 1 == class_fields.Count || !ReferenceEquals(Getattr(class_fields[index + 1], "sym:symtab"), scope)) {
+            fields.Append($"  internal Union{union_count} _union{union_count};\n");
+            fields.Append($"  [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]\n  internal struct Union{union_count} {{\n{union}  }}\n");
+          }
+        }
+        if (in_union && (index + 1 == class_fields.Count || !ReferenceEquals(Getattr(class_fields[index + 1], "sym:symtab"), scope)))
+          union = null;
+        if (!in_union && c == n)
           fields.Append(is_handle ? "" : docs).Append($"  public {type} {name};\n");
         if (is_handle)
           refs.Append(docs).Append($"  public {property?.Replace("$name", name).Replace("$field", target) ?? $"ref {type} {name} => ref {target};"}\n");
@@ -320,7 +456,7 @@ public partial class CSHARP {
       c = @base;
     }
     if (is_handle)
-      Insert(proxy_class_code, 0, $"{refs}\n  internal struct Layout {{\n{fields}  }}\n\n");
+      Insert(proxy_class_code, 0, $"{refs}\n  public struct Layout {{\n{fields}  }}\n\n");
     else
       Insert(proxy_class_code, 0, $"{fields}{refs}\n");
 

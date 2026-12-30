@@ -252,7 +252,10 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `SWIG_CSHARP_NO_EXCEPTION_HELPER` | Also makes the fragment `SWIG_CSharpException` empty | `Lib/csharp/exception.swg` |
 | `#pragma SWIG macroredefine=1` | A new `#define` replaces the macro without an error. The value 0 is the default | `cpp.cs` |
 | `%(pascalcase)s` | `TEX_FORMAT_RGBA8` becomes `TexFormatRgba8`. A word with a lowercase letter changes only its first letter | `misc.cs` |
-| `%typemap(csclassmodifiers, kind="value")`, `kind="handle"` or `kind="fieldhandle"` | A struct proxy, see below | `csharp_local.cs` |
+| `%typemap(csclassmodifiers, kind="value")`, `kind="generic"`, `kind="handle"` or `kind="fieldhandle"` | A struct proxy, see below | `csharp_local.cs` |
+| `%feature("cs:defaultargs", "convert")` | A C++ default argument becomes a C# default argument or a shorter overload, see below | `csharp_defaults.cs` |
+| `%feature("enumtypedef", "_")` | `typedef int X;` has the type `enum X_`, if that enum exists. The value is the suffix | `typepass.cs` |
+| `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
 
 Rules of `cs:constresolve`:
@@ -264,6 +267,20 @@ Rules of `cs:constresolve`:
 - The suffix `u` goes away from a shift count. If the C# base type is `int` or smaller, it goes away from each number.
 - The parser writes `N::X` for an `X` that is also in the scope `N`. In a scoped enum with its own `X`, the text does not change.
   The C# compiler then gives an error. Use `%csconstvalue` for that item.
+
+Rules of `cs:defaultargs` with the value `convert`:
+
+- Also set `%feature("compactdefaultargs")`. The native function gets all arguments.
+- A C# default is a number, `true`, `false`, an enum item, `FLT_MAX`, a `sizeof`, or `default` for a null handle.
+- `T()` and `T(0, 0)` are `default` if `T` is not a proxy class. For a value class, the argument is omitted. A handle class has no default.
+- An argument is omitted if its value is not a C# constant, or if its C# type is a pointer or `ref`. A string literal is an example.
+- For each omitted argument there is one more overload, without it. The last omitted argument goes first.
+- A caller does not need `unsafe` for the shortest overload if all its other types are safe.
+- A default that has no C# form gives warning 832, and the parameter is then required.
+
+Rules of `enumtypedef`:
+
+- The C# enum needs the name of the typedef. Rename the enum, and ignore the typedef: `%rename("$ignore", %$istypedef) "";`.
 
 The attribute `kind` of the typemap `csclassmodifiers` selects the form of the proxy of a class. The code is in `src/Swig/Modules/csharp_local.cs`.
 Without the attribute, nothing changes. `%typemap(csclassmodifiers) T "..."` without `kind` removes the kind for `T`.
@@ -282,8 +299,17 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
 - The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
 - The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.
-- A private field, an ignored field and a union are not in the struct in the correct form. `VerifyLayout()` finds a wrong size or offset. For a union, ignore all members but one.
-- .NET has `InlineArray2` to `InlineArray16`. Write the larger types by hand if `csfield` uses them.
+- A private field and an ignored field are not in the struct. `VerifyLayout()` finds a wrong size or offset.
+- The members of an anonymous union are `ref` properties. If only one member is not ignored, it is a normal field. Their storage is the field `_union<n>` with an explicit layout.
+- .NET has `InlineArray2` to `InlineArray16`. The pragma `inlinearrays` writes the other lengths that `csfield` uses.
+
+`kind="generic"`: a class template becomes a generic value struct. It does not need `%template`.
+
+- Give the typemap to the name of the template: `%typemap(csclassmodifiers, kind="generic") Vec "public unsafe partial struct"`.
+- Each public field is a field, as for `kind="value"`. The typemap `cscode` adds text. Methods are not in the output.
+- In all typemaps, `$csclassname` of an instance is `Vec<A>`. `A` is the `csfield` type of the argument. A pointer `A*` is `Pointer<A>`.
+- An argument that is not a type is not in the C# name. The layout of the fields must not depend on it.
+- `VerifyLayout()` compares an instance only as a field of a different struct.
 
 `kind="handle"`: a struct with one pointer.
 
@@ -296,7 +322,7 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 
 `kind="fieldhandle"`: a handle with a property for each field. It needs `-c++`. The rules of `kind="handle"` also apply.
 
-- The nested struct `internal struct Layout` has the fields, with the rules of `kind="value"`. The base classes must have the same kind.
+- The nested struct `public struct Layout` has the fields, with the rules of `kind="value"`. The base classes must have the same kind.
 - `VerifyLayout()` compares `Layout` with C++. There is no `<T>_Init` function.
 - The property of a field is `public ref <csfield> <name> => ref ...;`. It refers to the C++ object in the variable `swigCPtr`, which `csbody` declares.
 - The attribute `property` of the typemap `csfield` replaces the text after `public`. `$name` is the name, and `$field` is the field as an lvalue.

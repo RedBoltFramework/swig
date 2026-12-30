@@ -16,7 +16,7 @@ public readonly unsafe partial struct Part {
 
   public ref int Value => ref ((Layout*)swigCPtr)->Value;
 
-  internal struct Layout {
+  public struct Layout {
   public int Value;
   }
 
