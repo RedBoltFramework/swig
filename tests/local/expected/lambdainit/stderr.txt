@@ -1,0 +1,2 @@
+lambdainit.i:8: Warning 328: Value assigned to first not used due to limited parsing implementation.
+lambdainit.i:11: Warning 328: Value assigned to second not used due to limited parsing implementation.

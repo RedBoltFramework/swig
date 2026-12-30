@@ -162,6 +162,7 @@ Do not compare the result with 0 or null as C does. Index 0 is a match.
 ## Parser
 
 - `src/Swig/CParse/parser.y` holds the upstream declarations and rules with C# actions. Do not change a rule or a declaration.
+  One local rule: `ignored_initializer`. A `;` in the body of a lambda does not end the initializer of a member. `tests/local/lambdainit.i` tests it.
 - `%union` keeps its C text, but nothing uses it. `YYSTYPE` in `parser_h.cs` is the C# type.
 - `Parser.g.cs` holds the tokens, the tables and the actions. Do not edit it. Commit it together with `parser.y`.
 - `ParserDriver.cs` is the port of `yyparse`. `parser.cs` holds the prologue and the epilogue of the upstream file.

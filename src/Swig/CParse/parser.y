@@ -402,7 +402,7 @@
 %type <ptype>    type_specifier primitive_type_list ;
 %type <node>     fname stringtype;
 %type <node>     featattr;
-%type            lambda_introducer lambda_body lambda_parms lambda_template lambda_tail;
+%type            ignored_initializer lambda_introducer lambda_body lambda_parms lambda_template lambda_tail;
 %type <str>      virt_specifier_seq virt_specifier_seq_opt;
 %type <str>      class_virt_specifier_opt;
 
@@ -1920,7 +1920,7 @@ c_decl  : storage_class type declarator cpp_const initializer {
               declarator_list_storage = null;
 	      Delete($storage_class);
            }
-	   | storage_class type declarator cpp_const EQUAL error SEMI {
+	   | storage_class type declarator cpp_const EQUAL ignored_initializer {
 	      String decl = qualified_declarator_type($declarator, ref $cpp_const, $storage_class);
 	      $$ = new_node("cdecl");
               use_declarator_qualifiers(ref $cpp_const, $declarator);
@@ -2547,6 +2547,13 @@ trailing_rettype : cpp_alternate_rettype
                $$ = auto_type_holder_type($auto_type_holder.qualifier, $auto_type_holder.conceptid);
                SwigType_push($$, $abstract_declarator.type);
                Delete($abstract_declarator.type);
+             }
+             ;
+
+/* Local extension: an initializer that the grammar cannot parse. A ';' in the body of a lambda does not end it. */
+ignored_initializer : error SEMI
+             | lambda_introducer {
+                  if (skip_balanced_to_semicolon() < 0) Exit(EXIT_FAILURE);
              }
              ;
 
