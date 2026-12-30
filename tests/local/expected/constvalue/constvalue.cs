@@ -24,7 +24,7 @@ public class constvalue {
   /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
   public static unsafe void VerifyLayout() {
     nint* native = (nint*)Native.constvalue_Layout();
-    { Sizes value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Sizes", sizeof(Sizes), (byte*)&value.a - start, (byte*)&value.b - start, (byte*)&value.c - start, (byte*)&value.d - start, (byte*)&value.e - start, (byte*)&value.f - start); }
+    { Sizes value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Sizes", sizeof(Sizes), (byte*)&value.a - start, (byte*)&value.b - start, (byte*)&value.c - start, (byte*)&value.d - start, (byte*)&value.e - start, (byte*)&value.f - start, (byte*)&value.g - start); }
   }
 
   private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
@@ -34,14 +34,15 @@ public class constvalue {
     }
   }
 
-  public const int ALL_BITS = unchecked((int)(4294967295));
+  public const uint ALL_BITS = 4294967295;
   public const ulong VERSION = 281479271677988;
   public const int SIX = 6;
   public const int OCTAL = 8;
   public const int NEGATIVE = -1;
   public const int CHOICE = 48;
   public static readonly global::System.Runtime.InteropServices.CLong LONG_FIVE = new(5);
-  public static readonly global::System.Runtime.InteropServices.CULong ULONG_ALL = new(unchecked((nuint)(18446744073709551615)));
+  public const global::System.Runtime.InteropServices.CULong ULONG_ALL = (~0UL);
+  public const int TOO_LARGE = 0x100000000;
   public const sbyte LETTER = 97;
   public const sbyte LINE = 10;
   public const float PI = 3.5f;

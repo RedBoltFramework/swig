@@ -1592,6 +1592,9 @@ public partial class CSHARP : Language {
     string number = null;
     if (number_only && quote != '\"') {
       string text = quote == '\'' ? $"'{Char(Getattr(n, "stringval"))}'" : Char(Getattr(n, "wrappedasconstant") != null ? Getattr(n, "staticmembervariableHandler:value") : csvalue);
+      // SWIG gives the macro value 0xFFFFFFFF the type int, but its C type is unsigned int.
+      if (Equal(nodeType(n), "constant") && Equal(return_type, "int") && evaluateAll(text, Getattr(n, "sym:symtab")) is { Bits: 32, Signed: false } constant && constant.Value > int.MaxValue)
+        return_type = NewString("uint");
       number = constantText(text, Getattr(n, "sym:symtab"), Char(return_type));
     }
 

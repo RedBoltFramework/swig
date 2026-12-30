@@ -296,11 +296,14 @@ typedef uint32_t hb_tag_t;
 #define CHOICE (1 ? SIX << 3 : 0)
 #define LONG_FIVE 5L
 #define ULONG_ALL (~0UL)
+#define TOO_LARGE 0x100000000        // an error of the C# compiler
+#define POINTER_SIZE sizeof(void *)
 #define LETTER 'a'
 #define LINE '\n'
 #define PI 3.5f
 #define TEXT "a \"text\"\n"
 enum Item { ITEM_ONE = 'a', ITEM_TWO = (uint8_t)0x102, ITEM_THREE, ITEM_TAG = HB_TAG(1, 2, 3, 4), ITEM_ALL = 0xffffffff, ITEM_SUM = ITEM_ONE | (1 << 10), ITEM_SEQUENCE };
+enum Chain { CHAIN_A, CHAIN_B = CHAIN_A + 3, CHAIN_C, CHAIN_D = CHAIN_C * 2, CHAIN_LONG = sizeof(long) };
 enum Large { LARGE_BIT = 1u << 31, LARGE_ALL = ~0u };
 const int typed = SIX << 1;
 struct Sizes {
@@ -310,6 +313,7 @@ struct Sizes {
   char d[ITEM_TWO + SIX];
   char e[sizeof(uint32_t) * 3 % 5 + !0];
   char f[typed];
+  char g[CHAIN_D];
 };
 void items(const Item **list) {}
 
@@ -344,7 +348,7 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Sizes_Init(void *jarg1) {
 
 SWIGEXPORT const void * SWIGSTDCALL CSharp_constvalue_Layout() {
   static const std::ptrdiff_t table[] = {
-    sizeof(Sizes), offsetof(Sizes, a), offsetof(Sizes, b), offsetof(Sizes, c), offsetof(Sizes, d), offsetof(Sizes, e), offsetof(Sizes, f),
+    sizeof(Sizes), offsetof(Sizes, a), offsetof(Sizes, b), offsetof(Sizes, c), offsetof(Sizes, d), offsetof(Sizes, e), offsetof(Sizes, f), offsetof(Sizes, g),
   };
   return table;
 }

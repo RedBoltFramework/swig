@@ -16,5 +16,6 @@ public unsafe partial struct Sizes {
   public Bytes<8> d;
   public Bytes<3> e;
   public Bytes<12> f;
+  public Bytes<8> g;
 
 }

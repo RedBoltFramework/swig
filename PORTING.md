@@ -277,11 +277,12 @@ Rules of `cs:constresolve` with the value `"value"`:
 
 - With `%csconst(1)`, an enum item and a constant get the number of the C expression. The value `"1"` does not change.
 - The expression can have integer and character literals, the C operators, casts to scalar types, `sizeof` of a scalar or a pointer, enum items and constants.
-- `long` and a pointer have 64 bits. This is wrong for `long` on Windows and for `wasm32`, but it has an effect only on an expression such as `~0UL`.
-- A number that does not fit the C# type becomes `unchecked((int)(...))`.
+- The value is not known if it depends on the size of `long` or of a pointer, for example `~0UL` or `sizeof(void *)`.
+- A number with the bits of the C# type but a different sign becomes `unchecked((int)(...))`. A number with more bits is not known.
+- A macro constant with the C type `unsigned int` and a value larger than `int.MaxValue` is `uint`, also if SWIG gives it the type `int`.
 - A constant with the C# type `CLong` or `CULong` is `static readonly`.
 - A string constant is `static ReadOnlySpan<byte> X => "text"u8`. The typemap `cstype` has no effect on it.
-- If the value is not known, for example a `float`, the text is that of the value `"1"`.
+- If the value is not known, for example of a `float`, the text is that of the value `"1"`.
 
 Rules of `cs:defaultargs` with the value `convert`:
 

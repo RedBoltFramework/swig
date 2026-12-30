@@ -13,6 +13,6 @@
       <_SwigWarn>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Swig/swigwarn.h').TrimEnd())</_SwigWarn>
       <_SwigWarn>$([System.Text.RegularExpressions.Regex]::Replace($(_SwigWarn), '#define WARN([^ \t]*)[ \t]*([0-9]+)', '%25define SWIGWARN$1 $2 %25enddef'))</_SwigWarn>
     </PropertyGroup>
-    <WriteLinesToFile File="../../Lib/swigwarn.swg" Lines="$([MSBuild]::Escape($(_SwigWarn)))" Overwrite="true" />
+    <WriteLinesToFile File="../../Lib/swigwarn.swg" Lines="$([MSBuild]::Escape($(_SwigWarn)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 </Project>

@@ -1,1 +1,3 @@
 arraysize_bad.i:5: Error: The array size sizeof(Unknown *)+SOME_MACRO of the field a is not known.
+arraysize_bad.i:6: Error: The array size sizeof(long) of the field a is not known.
+arraysize_bad.i:6: Error: The array size 3*sizeof(void *) of the field b is not known.

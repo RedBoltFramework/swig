@@ -94,7 +94,26 @@ public partial class CSHARP {
   }
 
   // Returns the value of a C integer expression, or null. A name can be an enum item or a constant.
-  private static long? constantValue(string text, Node scope = null) => evaluate(text, scope) is Constant value ? (long)value.Value : null;
+  private static long? constantValue(string text, Node scope = null) => evaluateAll(text, scope) is Constant value ? (long)value.Value : null;
+
+  private static int long_bits, pointer_bits;  // The data model of evaluate()
+
+  // The output has no target. Returns null if the value is different on Linux, on Windows or on wasm32.
+  private static Constant? evaluateAll(string text, Node scope) {
+    var old = (long_bits, pointer_bits);
+    Constant? result = null;
+    foreach (var model in new[] { (32, 32), (32, 64), (64, 64) }) {
+      (long_bits, pointer_bits) = model;
+      Constant? value = evaluate(text, scope);
+      if (value == null || (result != null && value?.Value != result?.Value)) {
+        result = null;
+        break;
+      }
+      result = value;
+    }
+    (long_bits, pointer_bits) = old;
+    return result;
+  }
 
   // A C integer with its type. A type with less than 32 bits becomes int in an operation.
   private readonly record struct Constant(System.Int128 Value, int Bits, bool Signed) {
@@ -108,15 +127,14 @@ public partial class CSHARP {
 
   private static readonly string[][] BINARY_OPERATORS = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<=", ">=", "<", ">"], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
 
-  // shortcut: long and a pointer have 64 bits here, change this when a constant of Windows or wasm32 depends on them
   private static (int bits, bool signed) scalarType(string text) {
     if (text.Contains('*') || text.Trim().StartsWith("p."))
-      return (64, false);
+      return (pointer_bits, false);
     SwigType type = NewString(text.Trim());
     (int bits, bool signed) = integerType(type);
     return bits != 0 ? (bits, signed) : Char(SwigType_str(SwigType_typedef_resolve_all(type), null)) switch {
-      "long" => (64, true),
-      "unsigned long" => (64, false),
+      "long" => (long_bits, true),
+      "unsigned long" => (long_bits, false),
       _ => (0, false)
     };
   }
@@ -218,7 +236,7 @@ public partial class CSHARP {
         string type = text[at..close];
         at = close + 1;
         int size = type.Trim() switch { "float" => 32, "double" => 64, _ => scalarType(type).bits };
-        return size != 0 ? new Constant(size / 8, 64, false) : null;
+        return size != 0 ? new Constant(size / 8, pointer_bits, false) : null;
       }
       return named(word);
     }
@@ -250,7 +268,7 @@ public partial class CSHARP {
         value = value * (ulong)radix + (ulong)digit;
       }
       bool unsigned = suffix.Contains('U');
-      int bits = suffix.Contains('L') || value > uint.MaxValue || (value > int.MaxValue && radix == 10 && !unsigned) ? 64 : 32;
+      int bits = suffix.Contains("LL") || (suffix.Contains('L') && long_bits == 64) || value > uint.MaxValue || (value > int.MaxValue && radix == 10 && !unsigned) ? 64 : 32;
       return new Constant(value, bits, !unsigned && value <= (bits == 64 ? (ulong)long.MaxValue : int.MaxValue));
     }
     // The text of a character is a C literal, or the character itself between quotes.
@@ -267,21 +285,19 @@ public partial class CSHARP {
 
   // The C# text of a number that has the C# type 'type', or null if the value or the type is not known. For %feature("cs:constresolve", "value").
   private static string constantText(string text, Node scope, string type) {
-    if (evaluate(text, scope) is not Constant constant)
+    if (evaluateAll(text, scope) is not Constant constant)
       return null;
     System.Int128 value = constant.Value;
     if (type.EndsWith("CULong"))
-      return value >= 0 && value <= uint.MaxValue ? $"new({value}U)" : $"new(unchecked((nuint)({value})))";
+      return value >= 0 && value <= uint.MaxValue ? $"new({value}U)" : null;
     if (type.EndsWith("CLong"))
-      return value >= int.MinValue && value <= int.MaxValue ? $"new({value})" : $"new(unchecked((nint)({value})))";
+      return value >= int.MinValue && value <= int.MaxValue ? $"new({value})" : null;
     if (type == "bool")
       return value == 0 ? "false" : value == 1 ? "true" : null;  // SWIG gives "a > b ? 8 : 0" the type bool.
-    (System.Int128 min, System.Int128 max)? range = type switch {
-      "sbyte" => (sbyte.MinValue, sbyte.MaxValue), "byte" => (0, byte.MaxValue), "short" => (short.MinValue, short.MaxValue), "ushort" => (0, ushort.MaxValue),
-      "int" => (int.MinValue, int.MaxValue), "uint" => (0, uint.MaxValue), "long" => (long.MinValue, long.MaxValue), "ulong" => (0, ulong.MaxValue),
-      _ => null
-    };
-    return range == null ? null : value >= range.Value.min && value <= range.Value.max ? value.ToString() : $"unchecked(({type})({value}))";
+    int bits = type switch { "sbyte" or "byte" => 8, "short" or "ushort" => 16, "int" or "uint" => 32, "long" or "ulong" => 64, _ => 0 };
+    if (bits == 0 || value < -(System.Int128.One << (bits - 1)) || value >= System.Int128.One << bits)
+      return null;  // The cast would remove bits. The C# compiler reports the C text.
+    return new Constant(value, 0, false).To(bits, type is "sbyte" or "short" or "int" or "long").Value == value ? value.ToString() : $"unchecked(({type})({value}))";
   }
 
   // SWIG does not find "E::X" if E is an unscoped enum.
@@ -297,17 +313,24 @@ public partial class CSHARP {
     return item;
   }
 
+  private static readonly Dictionary<Node, long?> enum_values = new(ReferenceEqualityComparer.Instance);
+
   private static long? enumItemValue(Node item) {
     if (item == null || !Equal(nodeType(item), "enumitem"))
       return null;
-    long? value = -1;
-    for (Node c = firstChild(parentNode(item)); c != null; c = nextSibling(c)) {
-      String text = Getattr(c, "cs:cppenumvalue") ?? Getattr(c, "enumvalue");
-      value = text != null ? constantValue(Char(text), Getattr(item, "sym:symtab")) : value + 1;
-      if (ReferenceEquals(c, item))
-        return value;
+    if (enum_values.TryGetValue(item, out long? value))
+      return value;
+    enum_values[item] = null;  // A name can refer to itself.
+    String text = Getattr(item, "cs:cppenumvalue") ?? Getattr(item, "enumvalue");
+    if (text != null) {
+      value = constantValue(Char(text), Getattr(item, "sym:symtab"));
+    } else {
+      Node previous = firstChild(parentNode(item));  // An enum item has no attribute previousSibling.
+      while (!ReferenceEquals(previous, item) && !ReferenceEquals(nextSibling(previous), item))
+        previous = nextSibling(previous);
+      value = ReferenceEquals(previous, item) ? 0 : enumItemValue(previous) + 1;
     }
-    return null;
+    return enum_values[item] = value;
   }
 
   // Returns the text of the typemap csfield, for example "int". property is the text of its attribute property, or null.
