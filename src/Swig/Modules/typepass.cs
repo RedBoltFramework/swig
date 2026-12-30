@@ -855,6 +855,10 @@ public static partial class typepass_cxx {
       if (inclass != null) {
         normalize_void(n);
       }
+      // Local extension: the fields of an unnamed type are not in the tree.
+      if (CPlusPlus != 0 && Getattr(n, "nested:unnamedtype") is Node unnamed)
+        emit_children(unnamed);
+
       SwigType ty = Getattr(n, "type");
       if (ty == null) {
         return SWIG_OK;

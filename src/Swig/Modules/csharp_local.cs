@@ -43,6 +43,11 @@ public partial class CSHARP {
     return kind != null ? Char(kind) : null;
   }
 
+  private const string EXPLICIT_LAYOUT = "[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]";
+  private const string UNION_FIELD = "[global::System.Runtime.InteropServices.FieldOffset(0)] ";
+
+  private static bool isUnion(Node n) => Equal(Getattr(n, "kind"), "union");
+
   // The base class that emitProxyClassDefAndCPPCasts() uses
   private Node proxyBase(Node n) {
     for (Iterator i = First(Getattr(n, "bases")); i.item != null; i = Next(i)) {
@@ -227,11 +232,15 @@ public partial class CSHARP {
 
   private HashSet<string> generic_parameters = new();
 
+  private readonly Dictionary<string, string> unnamed_types = new();  // The C# name of each unnamed type that a field uses
+
   private bool isGeneric(Node n) => n != null && Equal(nodeType(n), "template") && Equal(Getattr(n, "templatetype"), "class") && classKind(n) == "generic";
 
-  // The C# name of an instance of a class template with kind="generic", for example "ImVector<int>", or null
+  // The C# name of an instance of a class template with kind="generic", for example "ImVector<int>", or of an unnamed type, or null
   private String genericName(SwigType type) {
     SwigType instance = SwigType_base(type);
+    if (unnamed_types.TryGetValue(Char(instance), out string unnamed))
+      return NewString(unnamed);
     if (!SwigType_istemplate(instance))
       return null;
     Node template = Swig_symbol_clookup(SwigType_templateprefix(instance), null);
@@ -404,8 +413,29 @@ public partial class CSHARP {
     string classname = Char(SwigType_namestr(Getattr(n, "name")));
     string proxyname = Char(getProxyName(Getattr(n, "name")));
     bool is_handle = class_kind == "fieldhandle";
+    StringBuilder refs = new();
+    string fields = structFields(n, classname, proxyname, is_handle, refs);
+    if (fields == null)
+      return;
+    if (is_handle) {
+      Insert(proxy_class_code, 0, $"{refs}\n{(isUnion(n) ? $"  {EXPLICIT_LAYOUT}\n" : "")}  public struct Layout {{\n{fields}  }}\n\n");
+      return;
+    }
+    Insert(proxy_class_code, 0, $"{fields}{refs}\n");
+
+    String init_name = Swig_name_member(getNSpace(), getClassPrefix(), "Init");
+    String wname = Swig_name_wrapper(init_name);
+    Printv(imclass_cppcasts_code, "\n  [global::System.Runtime.InteropServices.DllImport(\"", dllimport, "\", EntryPoint=\"", wname, "\")]\n", NIL);
+    Printf(imclass_cppcasts_code, "  public static extern unsafe void %s(void* jarg1);\n", init_name);
+    Printv(upcasts_code, "SWIGEXPORT void SWIGSTDCALL ", wname, "(void *jarg1) {\n    new (jarg1) ", classname, "{};\n}\n\n", NIL);
+  }
+
+  // Returns the fields of the struct n and adds its check to VerifyLayout(), or returns null after an error. classname is a C++ type.
+  // refs gets the properties of a field handle and of the base classes.
+  private string structFields(Node n, string classname, string proxyname, bool is_handle, StringBuilder refs) {
     string layout = is_handle ? ".Layout" : "";
-    StringBuilder fields = new(), refs = new(), native = new(), managed = new();
+    string union_field = isUnion(n) ? UNION_FIELD : "";
+    StringBuilder fields = new(), native = new(), managed = new();
     StringBuilder bit_values = new();
     HashSet<string> names = new();
     string path = "";
@@ -413,7 +443,11 @@ public partial class CSHARP {
       List<Node> class_fields = valueFields(c);
       Dictionary<Node, BitField> bitfields = layoutBitFields(classname, class_fields);
       if (bitfields == null)
-        return;
+        return null;
+      if (bitfields.Count > 0 && isUnion(c)) {
+        Swig_error(Getfile(c), Getline(c), "The %s union %s cannot have a bitfield.\n", class_kind, classname);
+        return null;
+      }
       int storage = 0;
       int union_count = 0;
       StringBuilder union = null;
@@ -432,6 +466,19 @@ public partial class CSHARP {
           fields.Append($"  private byte _bits{storage};\n");
         if (!names.Add(name))  // A field of a derived class hides it.
           continue;
+        if (Getattr(field, "nested:unnamedtype") is Node unnamed) {
+          string unnamed_name = name + Char(Getattr(unnamed, "feature:unnamedtype"));  // Two declarators can share the type. The first one gives the name.
+          string unnamed_proxy = $"{Char(c == n ? NewString(proxyname) : getProxyName(Getattr(c, "name")))}{layout}.{unnamed_name}";
+          if (unnamed_types.TryAdd(Char(Getattr(unnamed, "name")), unnamed_proxy) && c == n) {
+            string unnamed_class = $"decltype({classname}::{Char(Getattr(field, "name"))})";
+            if (Len(Getattr(field, "decl")) != 0)
+              unnamed_class = $"std::remove_pointer_t<std::remove_all_extents_t<{unnamed_class}>>";
+            string unnamed_fields = structFields(unnamed, unnamed_class, unnamed_proxy, false, new());
+            if (unnamed_fields == null)
+              return null;
+            fields.Append($"{(isUnion(unnamed) ? $"  {EXPLICIT_LAYOUT}\n" : "")}  public unsafe struct {unnamed_name} {{\n  {unnamed_fields.TrimEnd('\n').Replace("\n", "\n  ")}\n  }}\n");
+          }
+        }
         string type = fieldType(n, field, out string property);
         string docs = have_docstring(field) ? Char(docstring(field, tab2)) : "";
         string member_path = in_union ? $"_union{union_count}.{name}" : name;
@@ -453,17 +500,17 @@ public partial class CSHARP {
         native.Append($", offsetof({classname}, {Char(Getattr(field, "name"))})");
         managed.Append($", (byte*)&value.{path}{member_path} - start");
         if (in_union && c == n) {
-          union.Append($"    [global::System.Runtime.InteropServices.FieldOffset(0)] public {type} {name};\n");
+          union.Append($"    {UNION_FIELD}public {type} {name};\n");
           fields.Append(is_handle ? "" : docs).Append($"  [global::System.Diagnostics.CodeAnalysis.UnscopedRef] public ref {type} {name} => ref {member_path};\n");
           if (index + 1 == class_fields.Count || !ReferenceEquals(Getattr(class_fields[index + 1], "sym:symtab"), scope)) {
-            fields.Append($"  internal Union{union_count} _union{union_count};\n");
-            fields.Append($"  [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Explicit)]\n  internal struct Union{union_count} {{\n{union}  }}\n");
+            fields.Append($"  {union_field}internal Union{union_count} _union{union_count};\n");
+            fields.Append($"  {EXPLICIT_LAYOUT}\n  internal struct Union{union_count} {{\n{union}  }}\n");
           }
         }
         if (in_union && (index + 1 == class_fields.Count || !ReferenceEquals(Getattr(class_fields[index + 1], "sym:symtab"), scope)))
           union = null;
         if (!in_union && c == n)
-          fields.Append(is_handle ? "" : docs).Append($"  public {type} {name};\n");
+          fields.Append(is_handle ? "" : docs).Append($"  {union_field}public {type} {name};\n");
         if (is_handle)
           refs.Append(docs).Append($"  public {property?.Replace("$name", name).Replace("$field", target) ?? $"ref {type} {name} => ref {target};"}\n");
         else if (c != n)
@@ -482,22 +529,10 @@ public partial class CSHARP {
         fields.Insert(0, $"  public {Char(getProxyName(Getattr(@base, "name")))}{layout} Base;\n");
       c = @base;
     }
-    if (is_handle)
-      Insert(proxy_class_code, 0, $"{refs}\n  public struct Layout {{\n{fields}  }}\n\n");
-    else
-      Insert(proxy_class_code, 0, $"{fields}{refs}\n");
-
     // shortcut: a class name with a comma is not a valid argument of the macro offsetof, use a typedef when a template needs it
     Append(layout_native_code, $"    sizeof({classname}){native},\n");
     Append(layout_managed_code, $"    {{ {bit_values}{proxyname}{layout} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}{layout}){managed}); }}\n");
-    if (is_handle)
-      return;
-
-    String init_name = Swig_name_member(getNSpace(), getClassPrefix(), "Init");
-    String wname = Swig_name_wrapper(init_name);
-    Printv(imclass_cppcasts_code, "\n  [global::System.Runtime.InteropServices.DllImport(\"", dllimport, "\", EntryPoint=\"", wname, "\")]\n", NIL);
-    Printf(imclass_cppcasts_code, "  public static extern unsafe void %s(void* jarg1);\n", init_name);
-    Printv(upcasts_code, "SWIGEXPORT void SWIGSTDCALL ", wname, "(void *jarg1) {\n    new (jarg1) ", classname, "{};\n}\n\n", NIL);
+    return fields.ToString();
   }
 
   private void emitHandleClass(Node n) {
@@ -540,6 +575,8 @@ public partial class CSHARP {
     String name = NewStringf("%s_Layout", module_class_name);
     String wname = Swig_name_wrapper(name);
     Printf(f_header, "#include <cstddef>\n#include <new>\n");
+    if (Char(layout_native_code).Contains("std::remove_pointer_t"))
+      Append(f_header, "#include <type_traits>\n");
     bool has_bitfields = Char(layout_native_code).Contains("SWIG_FirstBit");
     if (has_bitfields)
       Append(f_header, """

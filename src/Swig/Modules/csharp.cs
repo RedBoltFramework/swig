@@ -1986,6 +1986,8 @@ public partial class CSHARP : Language {
     String csattributes = typemapLookup(n, "csattributes", typemap_lookup_type, WARN_NONE);
     if (csattributes != null && At(csattributes, 0) != '\0')
       Printf(proxy_class_def, "%s\n", csattributes);
+    if (class_kind == "value" && isUnion(n))
+      Printf(proxy_class_def, "%s\n", EXPLICIT_LAYOUT);
 
     Printv(proxy_class_def,
            typemapLookup(n, "csclassmodifiers", typemap_lookup_type, WARN_CSHARP_TYPEMAP_CLASSMOD_UNDEF),  // Class modifiers
@@ -3142,7 +3144,7 @@ public partial class CSHARP : Language {
    * ---------------------------------------------------------------------- */
 
   public override int membervariableHandler(Node n) {
-    if (isValueField(n))
+    if (isValueField(n) || Getattr(n, "nested:unnamedtype") != null)
       return SWIG_OK;
 
     generate_property_declaration_flag = true;

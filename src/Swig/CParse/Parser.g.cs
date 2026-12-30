@@ -6446,7 +6446,7 @@ public static partial class parser_y {
 		   add_symbols(n);
 		   Delattr(yyval.node, "class_rename");
 		 } else if (cparse_cplusplus != 0)
-		   yyval.node = null; /* ignore unnamed structs for C++ */
+		   yyval.node = unnamed_type_fields(yyval.node, n, yyvs[yyvsp + (-7)].str); /* ignore unnamed structs for C++ */
 		   Delete(unnamed);
 	       } else { /* unnamed struct without declarator*/
 		 Swig_symbol_popscope();

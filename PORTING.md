@@ -255,6 +255,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `%typemap(csclassmodifiers, kind="value")`, `kind="generic"`, `kind="handle"` or `kind="fieldhandle"` | A struct proxy, see below | `csharp_local.cs` |
 | `%feature("cs:defaultargs", "convert")` | A C++ default argument becomes a C# default argument or a shorter overload, see below | `csharp_defaults.cs` |
 | `%feature("enumtypedef", "_")` | `typedef int X;` has the type `enum X_`, if that enum exists. The value is the suffix | `typepass.cs` |
+| `%feature("unnamedtype", "Type")` | Keeps a field with an unnamed struct or union type in a value or field handle struct. The value is the suffix of the C# type name, see below | `unnamed_type_fields` in `parser.cs`, `structFields` in `csharp_local.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
@@ -302,6 +303,12 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.
 - A private field and an ignored field are not in the struct. `VerifyLayout()` finds a wrong size or offset.
 - The members of an anonymous union are `ref` properties. If only one member is not ignored, it is a normal field. Their storage is the field `_union<n>` with an explicit layout.
+- A union with a name has an explicit layout, with all fields at offset 0. It cannot have a bitfield.
+- `union { ... } info;` needs `%feature("unnamedtype", "Type")`. Without the feature, the field is not in the output.
+  The type is the nested struct `infoType`: the C# name of the first field, and the value of the feature. The type can contain more unnamed types.
+  An array of an unnamed type and a pointer to one use the usual `csfield` typemaps.
+  The nested struct has only fields. A class template, and a named type in an unnamed type, are not supported.
+  A class without `kind` still ignores the field.
 - .NET has `InlineArray2` to `InlineArray16`. The pragma `inlinearrays` writes the other lengths that `csfield` uses.
 
 `kind="generic"`: a class template becomes a generic value struct. It does not need `%template`.

@@ -1,0 +1,2 @@
+valueunion_bad.i:6: Error: The value union Bits cannot have a bitfield.
+valueunion_bad.i:7: Error: The value union decltype(Outer::bits) cannot have a bitfield.

@@ -3001,6 +3001,22 @@ private static void check_explicit_object_parameter(Node n, String storage, Stri
     return name;
   }
 
+  // Local extension: %feature("unnamedtype", "Type") keeps the fields of an unnamed nested type. The type stays out of the tree,
+  // in the attribute nested:unnamedtype of each field. Returns null without the feature.
+  private static Node unnamed_type_fields(Node type, Node fields, String storage) {
+    if (currentOuterClass == null || storage != null || Getattr(type, "feature:unnamedtype") == null)
+      return null;
+    set_nextSibling(type, null);
+    set_previousSibling(fields, null);
+    Setattr(type, "name", Copy(Getattr(type, "unnamed")));
+    for (Node n = fields; n != null; n = nextSibling(n))
+      Setattr(n, "type", Copy(Getattr(type, "name")));
+    Delete(Namespaceprefix);
+    Namespaceprefix = Swig_symbol_qualifiedscopename(null);
+    add_symbols(fields);
+    return fields;
+  }
+
   /* traverse copied tree segment, and update outer class links*/
   private static void update_nested_classes(Node n) {
     Node c = firstChild(n);
