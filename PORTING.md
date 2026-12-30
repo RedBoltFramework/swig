@@ -256,6 +256,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `%feature("cs:defaultargs", "convert")` | A C++ default argument becomes a C# default argument or a shorter overload, see below | `csharp_defaults.cs` |
 | `%feature("enumtypedef", "_")` | `typedef int X;` has the type `enum X_`, if that enum exists. The value is the suffix | `typepass.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
+| `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
 
 Rules of `cs:constresolve`:
@@ -292,10 +293,10 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - A base class is the first field, `Base`. Each inherited field is a `ref` property. The base class must also be a value class. Two base classes are an error.
 - A method pins the struct in the variable `swigCPtr` during the call. Do not declare `swigCPtr` in `csbody`.
 - A bitfield is a property. Its storage is in private byte fields `_bits<n>`. The layout is that of the Itanium C++ ABI.
-  MSVC starts a new unit for each bitfield type of a different size, so some structs have a different layout there.
+  MSVC and MinGW start a new unit for each bitfield type of a different size. `%pragma(csharp) bitfields="microsoft"` selects that layout.
   A struct where only a bitfield has the largest alignment has a wrong size. `VerifyLayout()` compares the position of each bitfield and finds these cases.
   An enum bitfield is unsigned.
-- The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression with enum items.
+- The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression with enum items. `E::X` is also correct for an unscoped enum `E`.
 - The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
 - The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
 - The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.

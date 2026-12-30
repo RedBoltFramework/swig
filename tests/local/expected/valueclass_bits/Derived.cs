@@ -40,5 +40,6 @@ public unsafe partial struct Derived {
   [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref bool Alone => ref Base.Alone;
   public int Packed { readonly get => Base.Packed; set => Base.Packed = value; }
   [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref bool End => ref Base.End;
+  [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref ulong Aligned => ref Base.Aligned;
 
 }

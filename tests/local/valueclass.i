@@ -45,6 +45,7 @@ namespace N {
     int Id = 6;          // hides Base::Id
     int Values[3] = {1, 2, 3};
     int Counted[Count - 0x4 + 1];   // the size is an expression: 6
+    int Named[Color::Count];        // the enum is unscoped: 9
     Leaf *Next = nullptr;
     Base Nested;
   };

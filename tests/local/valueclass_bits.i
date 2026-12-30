@@ -35,6 +35,7 @@ struct Bits {
   bool Alone;
   int Packed : 16;            // at the byte after Alone, not aligned
   bool End;
+  unsigned long long Aligned; // C# gives the struct the alignment of this field, not that of Wide
 };
 struct Derived : public Bits {
   unsigned int Extra : 31;

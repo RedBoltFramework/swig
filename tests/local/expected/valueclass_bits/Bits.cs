@@ -73,5 +73,6 @@ public unsafe partial struct Bits {
     set { uint bits = ((uint)value & 0xffffU) << 0; _bits12 = (byte)(_bits12 & 0x0 | (byte)(bits)); _bits13 = (byte)(_bits13 & 0x0 | (byte)(bits >> 8)); }
   }
   public bool End;
+  public ulong Aligned;
 
 }

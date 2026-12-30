@@ -17,6 +17,7 @@ public partial class CSHARP {
   private String layout_managed_code;  // One check for each value class
   private String inline_arrays;        // One line for each inline array: its length
   private string inline_array_modifiers;  // The value of %pragma(csharp) inlinearrays, or null
+  private bool microsoft_bitfields;       // %pragma(csharp) bitfields="microsoft"
 
   // All processes of -jobs use this before the generation. At that time a typemap lookup does not give the kind.
   public static bool hasClassKinds(Node n) {
@@ -140,11 +141,24 @@ public partial class CSHARP {
       if (word.Length == 0)
         return null;
       if (!char.IsDigit(word[0]))
-        return enumItemValue(Swig_symbol_clookup(NewString(word), scope));
+        return enumItemValue(enumItem(word, scope));
       word = word.TrimEnd('u', 'U', 'l', 'L');
       bool hex = word.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase);
       return long.TryParse(hex ? word[2..] : word, hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.None, null, out long number) ? number : null;
     }
+  }
+
+  // SWIG does not find "E::X" if E is an unscoped enum.
+  private static Node enumItem(string name, Node scope) {
+    Node item = Swig_symbol_clookup(NewString(name), scope);
+    int at = name.LastIndexOf("::");
+    if (item != null || at < 0)
+      return item;
+    Node owner = Swig_symbol_clookup(NewString(name[..at]), scope);
+    if (owner == null || !Equal(nodeType(owner), "enum"))
+      return null;
+    for (item = firstChild(owner); item != null && !Equal(Getattr(item, "name"), name[(at + 2)..]); item = nextSibling(item)) { }
+    return item;
   }
 
   private static long? enumItemValue(Node item) {
@@ -167,7 +181,7 @@ public partial class CSHARP {
     SwigType_push(type, Getattr(field, "decl"));
     for (int i = 0; i < SwigType_array_ndim(type); i++) {
       // "InlineArray$1_dim0" needs a number.
-      if (constantValue(Char(SwigType_array_getdim(type, i))) is long dimension)
+      if (constantValue(Char(SwigType_array_getdim(type, i)), Getattr(field, "sym:symtab")) is long dimension)
         SwigType_array_setdim(type, i, NewStringf("%d", (int)dimension));
     }
     Parm parm = NewParm(type, Getattr(field, "name"), field);
@@ -287,7 +301,7 @@ public partial class CSHARP {
     if (inline_array_modifiers == null)
       return;
     SortedSet<int> lengths = new();
-    foreach (string line in Char(inline_arrays).Split('\n', System.StringSplitOptions.RemoveEmptyEntries)) {
+    foreach (string line in new HashSet<string>(Char(inline_arrays).Split('\n', System.StringSplitOptions.RemoveEmptyEntries))) {
       if (line == "*")
         writeStruct("Pointer", $"/// <summary>A pointer that can be a type argument. C# does not accept T* there.</summary>\n{inline_array_modifiers} unsafe struct Pointer<T> where T : unmanaged {{\n  public T* Value;\n}}\n");
       else if (int.Parse(line) is < 2 or > 16)
@@ -297,8 +311,9 @@ public partial class CSHARP {
       writeStruct($"InlineArray{length}", $"[global::System.Runtime.CompilerServices.InlineArray({length})]\n{inline_array_modifiers} struct InlineArray{length}<T> {{\n  private T _element;\n}}\n");
   }
 
-  // The position of a bitfield in the storage fields of its struct: the bytes "_bits<First>" to "_bits<First + Bytes - 1>"
-  private readonly record struct BitField(int First, int Bytes, int Shift, int Width, bool Signed);
+  // The position of a bitfield in the storage fields of its struct: the bytes "_bits<First>" to "_bits<First + Bytes - 1>".
+  // End is the number of storage bytes after this bitfield: Microsoft also reserves the bits of the unit that no bitfield uses.
+  private readonly record struct BitField(int First, int Bytes, int Shift, int Width, bool Signed, int End);
 
   // Returns the size of an integer type in bits, or 0. An enum has the size of int here. VerifyLayout() finds a different one.
   private static (int size, bool signed) integerType(SwigType declared) {
@@ -316,15 +331,20 @@ public partial class CSHARP {
 
   // Returns the position of each bitfield in fields, or null after an error. The layout is that of the Itanium C++ ABI: a bitfield is at the next bit, also in
   // the unit of the field before it, unless it then crosses a unit of its type.
+  // In the Microsoft layout, a run of bitfields with the same size shares units. A different size starts a new unit.
   private Dictionary<Node, BitField> layoutBitFields(string classname, List<Node> fields) {
     Dictionary<Node, BitField> result = new(ReferenceEqualityComparer.Instance);
     long position = 0;  // The offset in the struct in bits, modulo 64
     int bytes = 0;      // The number of storage bytes
+    long unit_end = 0;  // Microsoft: the end of the current unit in bits
+    int unit_size = 0;  // Microsoft: the size of the current unit in bits
     bool in_run = false;
     foreach (Node field in fields) {
       SwigType type = Copy(Getattr(field, "type"));
       (int size, bool signed) = integerType(type);
       if (Getattr(field, "bitfield") == null) {
+        if (in_run && microsoft_bitfields)
+          position = unit_end;
         in_run = false;
         SwigType_push(type, Getattr(field, "decl"));
         long count = 1;
@@ -340,17 +360,24 @@ public partial class CSHARP {
         Swig_error(Getfile(field), Getline(field), "The %s class %s cannot have the bitfield %s: its type or its width is not known.\n", class_kind, classname, Getattr(field, "sym:name"));
         return null;
       }
-      long end_byte = (position + 7) / 8;  // The first byte that is not in the storage
+      long end = in_run && microsoft_bitfields ? unit_end : (position + 7) / 8 * 8;  // The first bit that is not in the storage
       if (!in_run)
-        position = end_byte * 8;
-      in_run = true;
-      if (position / size != (position + width - 1) / size)
+        position = end;
+      if (microsoft_bitfields) {
+        if (!in_run || unit_size != size || position + width > unit_end)
+          position = (end + size - 1) / size * size;
+        unit_size = size;
+        unit_end = (position + width + size - 1) / size * size;
+      } else if (position / size != (position + width - 1) / size) {
         position = (position + size - 1) / size * size;
-      int first = bytes + (int)(position / 8 - end_byte);
+      }
+      in_run = true;
+      int first = bytes + (int)(position / 8 - end / 8);
       int shift = (int)(position % 8);
-      result[field] = new BitField(first, (shift + width + 7) / 8, shift, width, signed);
+      int used = (shift + width + 7) / 8;
+      bytes = microsoft_bitfields ? bytes + (int)(unit_end - end) / 8 : first + used;
+      result[field] = new BitField(first, used, shift, width, signed, bytes);
       position += width;
-      bytes = first + (shift + width + 7) / 8;
     }
     return result;
   }
@@ -401,7 +428,7 @@ public partial class CSHARP {
         }
         string name = Char(Getattr(field, "sym:name"));
         bool is_bitfield = bitfields.TryGetValue(field, out BitField bits);
-        for (; is_bitfield && c == n && storage < bits.First + bits.Bytes; storage++)
+        for (; is_bitfield && c == n && storage < bits.End; storage++)
           fields.Append($"  private byte _bits{storage};\n");
         if (!names.Add(name))  // A field of a derived class hides it.
           continue;

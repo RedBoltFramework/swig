@@ -15,7 +15,7 @@ public class valueclass {
     nint* native = (nint*)Native.valueclass_Layout();
     { Base value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Base", sizeof(Base), (byte*)&value.Id - start, (byte*)&value.Flag - start); }
     { Middle value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Middle", sizeof(Middle), (byte*)&value.Weight - start, (byte*)&value.Special - start, (byte*)&value.Base.Id - start, (byte*)&value.Base.Flag - start); }
-    { Leaf value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Leaf", sizeof(Leaf), (byte*)&value.Tint - start, (byte*)&value.Id - start, (byte*)&value.Values - start, (byte*)&value.Counted - start, (byte*)&value.Next - start, (byte*)&value.Nested - start, (byte*)&value.Base.Weight - start, (byte*)&value.Base.Special - start, (byte*)&value.Base.Base.Flag - start); }
+    { Leaf value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Leaf", sizeof(Leaf), (byte*)&value.Tint - start, (byte*)&value.Id - start, (byte*)&value.Values - start, (byte*)&value.Counted - start, (byte*)&value.Named - start, (byte*)&value.Next - start, (byte*)&value.Nested - start, (byte*)&value.Base.Weight - start, (byte*)&value.Base.Special - start, (byte*)&value.Base.Base.Flag - start); }
   }
 
   private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
