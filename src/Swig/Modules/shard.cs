@@ -270,12 +270,12 @@ public static class Shard {
         Link(u, node);
         for (Iterator i = First(Getattr(node, "allocate:smartpointer")); i.item != null; i = Next(i))
           Link(u, i.item);
-        // A director class changes the parameters of the methods of its base classes.
-        bool director = Swig_directors_enabled() && GetFlag(node, "feature:director");
+        // A director class changes the parameters of the methods of its base classes. A handle class copies the text of its base methods.
+        bool with_bases = class_kinds || Swig_directors_enabled() && GetFlag(node, "feature:director");
         foreach (string name in new[] { "bases", "allbases", "interface:bases" }) {
           for (Iterator i = First(Getattr(node, name)); i.item != null; i = Next(i)) {
             // SkipClass does not give a nested class its attributes.
-            if (director || Getattr(i.item, "nested:outer") != null)
+            if (with_bases || Getattr(i.item, "nested:outer") != null)
               Link(u, i.item);
           }
         }
@@ -298,7 +298,10 @@ public static class Shard {
 
   private static int visited;
 
+  private static bool class_kinds;
+
   private static void MakePlan(Node top) {
+    class_kinds = CSHARP.hasClassKinds(top);
     List<(Node node, int unit, int weight)> found = new();
     Plan(top, -1, false, found);
     long[] load = new long[n];

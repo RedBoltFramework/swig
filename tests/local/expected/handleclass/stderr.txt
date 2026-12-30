@@ -1,0 +1,1 @@
+handleclass.i:39: Warning 833: Warning for ITwo, base IOther ignored. Multiple inheritance is not supported in C#.

@@ -335,6 +335,9 @@ public class CSHARP : Language {
     imclass_cppcasts_code = NewString("");
     director_connect_parms = NewString("");
     upcasts_code = NewString("");
+    layout_native_code = NewString("");
+    layout_managed_code = NewString("");
+    has_class_kinds = hasClassKinds(n);
     dmethods_seq = NewList();
     dmethods_table = NewHash();
     n_dmethods = 0;
@@ -386,9 +389,10 @@ public class CSHARP : Language {
 
     /* Emit code */
     Shard.Begin(n, f_begin, f_runtime, f_init, f_header, f_wrappers, f_directors_h, f_directors, imclass_class_code, module_class_code,
-                module_class_constants_code, imclass_cppcasts_code, upcasts_code);
+                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_native_code, layout_managed_code);
     base.top(n);
     Shard.End(swig_types_hash, filenames_list);
+    emitLayout();
 
     if (Swig_directors_enabled()) {
       // Insert director runtime into the f_runtime file (make it occur before %header section)
@@ -1915,6 +1919,8 @@ public class CSHARP : Language {
         }
       }
     }
+    if (class_kind != null)
+      baseclass = null;  // A struct has no base class.
     List interface_bases = Getattr(n, "interface:bases");
     if (interface_bases != null)
       addInterfaceNameAndUpcasts(smart, interface_list, interface_upcasts, interface_bases, c_classname);
@@ -2243,6 +2249,7 @@ public class CSHARP : Language {
     String old_proxy_class_code = proxy_class_code;
     bool has_outerclass = Getattr(n, "nested:outer") != null && !GetFlag(n, "feature:flatnested");
     String old_interface_class_code = interface_class_code;
+    var old_local_class = (class_kind, class_methods);
     interface_class_code = null;
 
     if (proxy_flag) {
@@ -2312,9 +2319,13 @@ public class CSHARP : Language {
       }
     }
 
+    if (proxy_flag)
+      beginLocalClass(n);
+
     base.classHandler(n);
 
     if (proxy_flag) {
+      endLocalClass(n);
 
       emitProxyClassDefAndCPPCasts(n);
 
@@ -2402,6 +2413,7 @@ public class CSHARP : Language {
       proxy_class_def = old_proxy_class_def;
       Delete(proxy_class_code);
       proxy_class_code = old_proxy_class_code;
+      (class_kind, class_methods) = old_local_class;
     }
     return SWIG_OK;
   }
@@ -2581,7 +2593,7 @@ public class CSHARP : Language {
     } else {
       methodmods = (is_public(n) ? public_string : protected_string);
       Printf(function_code, "  %s ", methodmods);
-      if (is_smart_pointer() == 0) {
+      if (is_smart_pointer() == 0 && class_kind == null) {
         // Smart pointer classes do not mirror the inheritance hierarchy of the underlying pointer type, so no virtual/override/new required.
         if (Getattr(n, "override") != null)
           Printf(function_code, "override ");
@@ -2835,6 +2847,7 @@ public class CSHARP : Language {
       Printf(function_code, " %s\n\n", tm != null ? tm : empty_string);
       Printv(proxy_class_code, comment_code, NIL);
       Printv(proxy_class_code, function_code, NIL);
+      addClassMethod(proxy_function_name, comment_code, function_code);
     }
 
     Delete(pre_code);
@@ -3103,6 +3116,8 @@ public class CSHARP : Language {
    * ---------------------------------------------------------------------- */
 
   public override int membervariableHandler(Node n) {
+    if (isValueField(n))
+      return SWIG_OK;
 
     generate_property_declaration_flag = true;
     variable_name = Getattr(n, "sym:name");
