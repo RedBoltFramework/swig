@@ -1,0 +1,2 @@
+emptydefault.i:25: Warning 832: No C# default for '{}' of the parameter h.
+emptydefault.i:25: Warning 832: No C# default for '{}' of the parameter h.

@@ -66,7 +66,8 @@ public partial class CSHARP {
     String cstype = Copy(Getattr(p, "tmap:cstype"));
     substituteClassname(Getattr(p, "type"), cstype);
     string type = Char(cstype);
-    bool is_null = value is "NULL" or "nullptr" or "0";
+    bool is_empty = Regex.IsMatch(value, @"^\{\s*\}$");
+    bool is_null = is_empty || value is "NULL" or "nullptr" or "0";
     bool is_pointer = type.EndsWith('*');
     if (type.StartsWith("ref ")) {
       omitted = true;
@@ -84,9 +85,20 @@ public partial class CSHARP {
     }
     SwigType resolved = SwigType_strip_qualifiers(SwigType_typedef_resolve_all(Getattr(p, "type")));
     if (SwigType_isenum(resolved))
-      return value == "0" ? "0" : constantText(n, value) is string number ? $"({type})({number})" : unknownDefault(p, value);
+      return is_null ? "0" : constantText(n, value) is string number ? $"({type})({number})" : unknownDefault(p, value);
     if (value is "NULL" or "nullptr")
       return "default";
+    if (is_empty) {
+      if (Getattr(p, "tmap:csin:empty") is String empty)
+        return Char(empty);
+      SwigType target = SwigType_isreference(resolved) ? SwigType_strip_qualifiers(SwigType_del_reference(Copy(resolved))) : resolved;
+      if (!Equal(getProxyName(target), type))
+        return "default";
+      if (classKind(classLookup(target)) is "handle" or "fieldhandle")
+        return unknownDefault(p, value);  // The object needs an owner.
+      omitted = true;  // The constructor can set other values than 0.
+      return $"new {type}()";
+    }
     Match construction = Regex.Match(value, @"^([A-Za-z_][\w:]*) *\((.*)\)$");
     if (construction.Success && SwigType_typedef_resolve_all(NewString(construction.Groups[1].Value)) is SwigType constructed &&
         Equal(constructed, SwigType_isreference(resolved) ? SwigType_strip_qualifiers(SwigType_del_reference(Copy(resolved))) : resolved)) {

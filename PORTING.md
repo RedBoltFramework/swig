@@ -287,6 +287,7 @@ Rules of `cs:defaultargs` with the value `convert`:
 - Also set `%feature("compactdefaultargs")`. The native function gets all arguments.
 - A C# default is a number, `true`, `false`, an enum item, `FLT_MAX`, a `sizeof`, or `default` for a null handle.
 - `T()` and `T(0, 0)` are `default` if `T` is not a proxy class. For a value class, the argument is omitted. A handle class has no default.
+- `{}` has the rules of `T()`. The attribute `empty` of the typemap `csin` gives a different C# default: `%typemap(csin, empty="default") const T& "..."`.
 - An argument is omitted if its value is not a C# constant, or if its C# type is a pointer or `ref`. A string literal is an example.
 - For each omitted argument there is one more overload, without it. The last omitted argument goes first.
 - A caller does not need `unsafe` for the shortest overload if all its other types are safe.
