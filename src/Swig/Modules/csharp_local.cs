@@ -232,6 +232,58 @@ public partial class CSHARP {
 
   private HashSet<string> generic_parameters = new();
 
+  private bool substituteFunctionPointer(SwigType type, String tm) {
+    if (Strstr(tm, "$csfunctionpointer") < 0)
+      return false;
+    Replaceall(tm, "$csfunctionpointer", functionPointer(type) ?? "void*");
+    return true;
+  }
+
+  // The value of $csfunctionpointer: "delegate* unmanaged<int, void>" for void (*)(int). A pointer to it gives the same text.
+  // Returns "void*" if the function has variable arguments, or null if the type is not a function pointer.
+  private string functionPointer(SwigType declared) {
+    SwigType type = Copy(declared);
+    while (!SwigType_isfunction(type)) {
+      if (SwigType_ispointer(type) || SwigType_isarray(type) || SwigType_isqualifier(type) || SwigType_isreference(type)) {
+        Delete(SwigType_pop(type));
+      } else {
+        type = SwigType_typedef_resolve(type);
+        if (type == null)
+          return null;
+      }
+    }
+    SwigType function = SwigType_pop_function(type);
+    StringBuilder arguments = new();
+    for (Parm p = SwigType_function_parms(function, null); p != null; p = nextSibling(p)) {
+      SwigType argument = Getattr(p, "type");
+      if (SwigType_isvarargs(argument) || Equal(argument, "va_list"))
+        return "void*";
+      if (!Equal(argument, "void"))
+        arguments.Append(functionPointerArgument(argument)).Append(", ");
+    }
+    return $"delegate* unmanaged<{arguments}{(Equal(type, "void") ? "void" : functionPointerArgument(type))}>";
+  }
+
+  // The C# type of an argument or a result of a function pointer: the typemap csfield, or else cstype. An array and a reference are a pointer.
+  private string functionPointerArgument(SwigType declared) {
+    static bool isAddress(SwigType t) => SwigType_isarray(t) || SwigType_isreference(t) || SwigType_isrvalue_reference(t);
+    SwigType type = Copy(declared);
+    SwigType resolved = SwigType_strip_qualifiers(SwigType_typedef_resolve_all(type));
+    if (isAddress(resolved)) {
+      if (!isAddress(type))
+        type = resolved;  // A typedef of an array
+      Delete(SwigType_pop(type));
+      SwigType_add_pointer(type);
+      resolved = SwigType_strip_qualifiers(SwigType_typedef_resolve_all(type));
+    }
+    if (SwigType_isfunction(resolved) || SwigType_isfunctionpointer(resolved))
+      return functionPointer(type);
+    Parm parm = NewParm(type, null, null);
+    String tm = Swig_typemap_lookup("csfield", parm, "", null) ?? Swig_typemap_lookup("cstype", parm, "", null) ?? NewString("$csclassname");
+    substituteClassname(type, tm);
+    return Char(tm);
+  }
+
   private readonly Dictionary<string, string> unnamed_types = new();  // The C# name of each unnamed type that a field uses
 
   private bool isGeneric(Node n) => n != null && Equal(nodeType(n), "template") && Equal(Getattr(n, "templatetype"), "class") && classKind(n) == "generic";

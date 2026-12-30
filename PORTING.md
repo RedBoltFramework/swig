@@ -256,6 +256,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `%feature("cs:defaultargs", "convert")` | A C++ default argument becomes a C# default argument or a shorter overload, see below | `csharp_defaults.cs` |
 | `%feature("enumtypedef", "_")` | `typedef int X;` has the type `enum X_`, if that enum exists. The value is the suffix | `typepass.cs` |
 | `%feature("unnamedtype", "Type")` | Keeps a field with an unnamed struct or union type in a value or field handle struct. The value is the suffix of the C# type name, see below | `unnamed_type_fields` in `parser.cs`, `structFields` in `csharp_local.cs` |
+| `$csfunctionpointer` in a C# typemap | The type `delegate* unmanaged<A, B, R>` of a function pointer, see below | `functionPointer` in `csharp_local.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
@@ -279,6 +280,16 @@ Rules of `cs:defaultargs` with the value `convert`:
 - For each omitted argument there is one more overload, without it. The last omitted argument goes first.
 - A caller does not need `unsafe` for the shortest overload if all its other types are safe.
 - A default that has no C# form gives warning 832, and the parameter is then required.
+
+Rules of `$csfunctionpointer`:
+
+- Write it in `%typemap(cstype) SWIGTYPE (*)(ANY) "$csfunctionpointer"`, and also in the other C# typemaps of the type.
+- The type of each argument and of the result is the typemap `csfield`, or else `cstype`. An array and a reference are a pointer.
+- A function pointer in the arguments is a nested `delegate* unmanaged<...>`. A function with `...` or `va_list` gives `void*`.
+- The typemap `csfield SWIGTYPE` also matches a scalar. Thus each scalar in a function pointer needs its own `csfield`, as in a struct.
+- The variable is not available in the `imtype` of a director method.
+- The type can be a typedef of the pointer or of the function.
+- A pointer to a function pointer gives the text of the function pointer. Write `$csfunctionpointer*` for `SWIGTYPE (**)(ANY)`.
 
 Rules of `enumtypedef`:
 

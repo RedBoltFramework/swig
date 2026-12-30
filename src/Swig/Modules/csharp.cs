@@ -774,6 +774,7 @@ public partial class CSHARP : Language {
       String imtypeout = Getattr(n, "tmap:imtype:out");  // the type in the imtype typemap's out attribute overrides the type in the typemap
       if (imtypeout != null)
         tm = imtypeout;
+      substituteFunctionPointer(Getattr(n, "type"), tm);
       Printf(im_return_type, "%s", tm);
       im_outattributes = Getattr(n, "tmap:imtype:outattributes");
     } else {
@@ -840,6 +841,7 @@ public partial class CSHARP : Language {
       /* Get the intermediary class parameter types of the parameter */
       if ((tm = Getattr(p, "tmap:imtype")) != null) {
         String inattributes = Getattr(p, "tmap:imtype:inattributes");
+        substituteFunctionPointer(pt, tm);
         Printf(im_param_type, "%s%s", inattributes != null ? inattributes : empty_string, tm);
       } else {
         Swig_warning(WARN_CSHARP_TYPEMAP_CSTYPE_UNDEF, input_file, line_number, "No imtype typemap defined for %s\n", SwigType_str(pt, null));
@@ -3690,6 +3692,8 @@ public partial class CSHARP : Language {
     SwigType type = Copy(SwigType_typedef_resolve_all(pt));
     SwigType strippedtype = SwigType_strip_qualifiers_except_member_function(type);
 
+    if (substituteFunctionPointer(pt, tm))
+      substitution_performed = true;
     if (Strstr(tm, "$csclassname") >= 0) {
       SwigType classnametype = Copy(strippedtype);
       substituteClassnameSpecialVariable(classnametype, tm, "$csclassname");
