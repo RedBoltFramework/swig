@@ -19,14 +19,14 @@ public partial class CSHARP {
         only_optional = false;
     }
     string value = convertDefault(n, p, out bool omitted);
-    default_params.Add((Char(param_type), Char(arg), value, omitted));
+    if (!ReferenceEquals(code, interface_class_code))  // The interface repeats the parameters of the class.
+      default_params.Add((Char(param_type), Char(arg), value, omitted));
     Printf(code, only_optional && value != null && !omitted ? "%s %s = %s" : "%s %s", param_type, arg, value);
   }
 
   // Adds one overload for each omitted parameter. Each overload has one less of them, and it calls the function with all parameters.
   private void appendShorterOverloads(Node n, String function_code, String name) {
     var parms = default_params.ToArray();
-    default_params.Clear();
     int omitted = 0;
     foreach (var parm in parms)
       omitted += parm.Omitted ? 1 : 0;

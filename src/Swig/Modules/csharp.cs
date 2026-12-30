@@ -2512,6 +2512,7 @@ public partial class CSHARP : Language {
    * ----------------------------------------------------------------------------- */
 
   public void proxyClassFunctionHandler(Node n) {
+    default_params.Clear();
     SwigType t = Getattr(n, "type");
     ParmList l = Getattr(n, "parms");
     String intermediary_function_name = Getattr(n, "imfuncname");
@@ -2887,6 +2888,7 @@ public partial class CSHARP : Language {
    * ---------------------------------------------------------------------- */
 
   public override int constructorHandler(Node n) {
+    default_params.Clear();
 
     ParmList l = Getattr(n, "parms");
     String tm;
@@ -3216,6 +3218,7 @@ public partial class CSHARP : Language {
    * ----------------------------------------------------------------------------- */
 
   public void moduleClassFunctionHandler(Node n) {
+    default_params.Clear();
     SwigType t = Getattr(n, "type");
     ParmList l = Getattr(n, "parms");
     String tm;
