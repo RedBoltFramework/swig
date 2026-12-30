@@ -969,6 +969,26 @@ private static String Swig_string_ccase(String s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * Swig_string_pascalcase()
+ *
+ * Local extension. As Swig_string_ccase(), but a word without a lowercase letter
+ * is also lowercased after its first letter.
+ *
+ *      TEX_FORMAT_RGBA8 -> TexFormatRgba8
+ *      camelCase        -> CamelCase
+ * ----------------------------------------------------------------------------- */
+
+private static String Swig_string_pascalcase(String s) {
+  String ns = NewStringEmpty();
+  foreach (string word in Char(s).Split('_')) {
+    bool upper = !System.Linq.Enumerable.Any(word, char.IsAsciiLetterLower);
+    for (int i = 0; i < word.Length; i++)
+      Putc(i == 0 ? toupper(word[i]) : upper ? tolower(word[i]) : word[i], ns);
+  }
+  return ns;
+}
+
+/* -----------------------------------------------------------------------------
  * Swig_string_lccase()
  *
  * Takes a string object and returns a copy with the character after
@@ -1809,6 +1829,7 @@ public static void Swig_init() {
   DohEncoding("title", Swig_string_title);
   DohEncoding("ctitle", Swig_string_ccase);
   DohEncoding("lctitle", Swig_string_lccase);
+  DohEncoding("pascalcase", Swig_string_pascalcase);
   DohEncoding("utitle", Swig_string_ucase);
   DohEncoding("mangle", string_mangle);
   DohEncoding("command", Swig_string_command);
