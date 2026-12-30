@@ -141,7 +141,7 @@ public static class Shard {
     from.CopyTo(to);
   }
 
-  // For the end of the program: true if the serial run must replace this run.
+  // Call this before the program ends early. In the generation, the serial run replaces this run.
   public static void AtExit() {
     if (emitting)
       Fail("exit in the generation");
