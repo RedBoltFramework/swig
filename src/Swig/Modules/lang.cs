@@ -430,6 +430,7 @@ public partial class Language : Dispatcher {
         Shard.Leave();
     } else {
       SkipClass(n);
+      line_number = Shard.SKIPPED;
       ret = SWIG_OK;
     }
     /*
@@ -448,6 +449,18 @@ public partial class Language : Dispatcher {
       return;
     Setattr(n, "classtypeobj", Copy(name));
     Setattr(n, "classtype", SwigType_namestr(name));
+    SkipMembers(n);
+  }
+
+  // The typemap directives have an effect on the code after the class.
+  private void SkipMembers(Node n) {
+    for (Node c = firstChild(n); c != null; c = nextSibling(c)) {
+      string type = Char(nodeType(c));
+      if (Shard.IsTypemapDirective(type))
+        emit_one(c);
+      else if (type == "extend" && !GetFlag(c, "feature:ignore"))
+        SkipMembers(c);
+    }
   }
 
   /* -----------------------------------------------------------------------------
@@ -3168,6 +3181,7 @@ public partial class Language {
         else
           Swig_error(input_file, line_number, "'%s' is multiply defined in the generated target language module.\n", s);
         Swig_error(Getfile(c), Getline(c), "Previous declaration of '%s'\n", s);
+        Shard.Unsafe("a name clash");  // The class emits no members, thus SkipClass is not correct.
         return false;
       }
     }

@@ -13,7 +13,7 @@ namespace Swig;
 public static class Shard {
   private const string ENV = "SWIG_SHARD";  // "k/N" in a child, "serial" in a serial rerun
   private const int COMMON = 0;             // The group of the units that all processes emit
-  private const int SKIPPED = -1;           // The value of line_number after a unit of a different process
+  public const int SKIPPED = -1;            // The value of line_number after a unit of a different process
 
   // `key` is not null for a text that the serial run emits only one time, for example a fragment.
   private record struct Piece(int sink, string key, string text, int warnings, int errors);
@@ -185,11 +185,17 @@ public static class Shard {
       group_of[@object] = unit;
   }
 
-  private static void Plan(Node parent, int unit, List<(Node node, int unit, int weight)> found) {
+  // SkipClass runs these directives.
+  public static bool IsTypemapDirective(string type) => type is "typemap" or "typemapcopy" or "apply" or "clear";
+
+  // `direct` is true for the members of a unit that SkipClass visits.
+  private static void Plan(Node parent, int unit, bool direct, List<(Node node, int unit, int weight)> found) {
     for (Node node = firstChild(parent); node != null; node = nextSibling(node)) {
       if (GetFlag(node, "feature:ignore") && Getattr(node, "feature:onlychildren") == null)
         continue;
       string type = Char(nodeType(node));
+      if (type == "template")  // Only the instances have an emission.
+        continue;
       int u = unit;
       int start = visited++;
       bool top = unit == -1 && (type is "class" or "cdecl" or "enum" or "constant");
@@ -223,12 +229,14 @@ public static class Shard {
         if (Getattr(node, "feature:onlychildren") != null)
           Union(u, COMMON);
       }
-      // A directive in a class, for example %typemap, has an effect on the code after the class.
-      if (u != -1 && !top && type is not ("cdecl" or "constructor" or "destructor" or "access" or "using" or "enum" or "enumitem" or
-          "constant" or "class" or "template" or "extend" or "classforward" or "enumforward" or "friend" or "insert" or "")) {
+      // A different directive in a class can have an effect on the code after the class.
+      if (u != -1 && !top && !(direct && IsTypemapDirective(type)) && type is not ("cdecl" or "constructor" or "destructor" or "access" or "using" or "enum" or "enumitem" or
+          "constant" or "class" or "extend" or "classforward" or "enumforward" or "friend" or "insert" or "")) {
         Union(u, COMMON);
       }
-      Plan(node, u, found);
+      if (IsTypemapDirective(type))
+        continue;
+      Plan(node, u, top && type == "class" || direct && type == "extend", found);
       if (top)
         found.Add((node, u, visited - start));
     }
@@ -238,7 +246,7 @@ public static class Shard {
 
   private static void MakePlan(Node top) {
     List<(Node node, int unit, int weight)> found = new();
-    Plan(top, -1, found);
+    Plan(top, -1, false, found);
     long[] load = new long[n];
     var groups = found.GroupBy(f => Root(f.unit)).Where(g => g.Key != COMMON);
     foreach (var g in groups.OrderByDescending(g => g.Sum(f => f.weight)).ThenBy(g => g.Key)) {
@@ -277,10 +285,8 @@ public static class Shard {
       return true;
     gaps.Add(Cut());
     unit_count++;
-    if (process != k) {
-      line_number = SKIPPED;
+    if (process != k)
       return false;
-    }
     return in_unit = unit = true;
   }
 

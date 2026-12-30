@@ -216,6 +216,28 @@ It does not run the actions.
 - The reference `swig` has no asserts (`NDEBUG`). Do not port an `assert` that can fail in normal use.
 - `Swig -selfcheck` tests the reference equality of `Doh`.
 
+## Parallel generation
+
+- `-jobs N` uses N processes, and `-jobs auto` uses one for each processor, up to 8. The default is one process. The reference `swig` does not have this option, thus `-help` does not show it.
+- The files, `stdout`, `stderr` and the exit code are equal to those of the serial run. The code is in `src/Swig/Modules/shard.cs`.
+- Each process runs the full front end. It emits only its own units. A unit is a class, function, enum or constant outside a class.
+- All processes emit the other nodes. The parent merges the text of the units in the serial order and writes the files.
+- One process emits all units that read the results of each other: an overload family, a smart pointer class and its target, and a director class and its bases.
+- For a class of a different process, `SkipClass` sets the attributes that a derived class reads. It also runs the typemap directives in the class.
+- A class that contains a different directive, for example `%fragment`, is a unit of all processes.
+- New code in the generation must not read a value that a different unit writes. If it does, add a `Link` in `Shard.Plan`.
+- Use `Shard.Here` and `Shard.Once` for a text that the serial run emits only at the first use.
+- Add each new shared text buffer to `Shard.Begin`.
+- If the result cannot be safe, the parent runs the serial generation as a new process. The causes are:
+  - Two processes use the same target language symbol, or one unit reports a name clash.
+  - The text of the common nodes is different in two processes.
+  - A process calls `Exit` in the generation, or it stops with an exception.
+  - A fragment has no section or an unknown section.
+  - The parent cannot open an output file.
+- `-outfile`, `-v`, `-E`, `-M`, `-MM`, `-co`, `-external-runtime` and `-debug-*` always use the serial generation.
+- The variable `SWIG_JOBS_LOG` is the name of a log file. Each run with `-jobs` appends its mode and the cause of a serial run.
+- `tools/jobs-check.sh` compares `-jobs` with the serial run. For the test suite, add `-jobs 4` to the `--port` command of `diff final`.
+
 ## Test run
 
 - The build of `swig.slnx` makes `Lib/swigwarn.swg` from `src/Swig/Swig/swigwarn.h`. Change `swigwarn.h` and `swigwarn_h.cs` together.
