@@ -252,7 +252,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `SWIG_CSHARP_NO_EXCEPTION_HELPER` | Also makes the fragment `SWIG_CSharpException` empty | `Lib/csharp/exception.swg` |
 | `#pragma SWIG macroredefine=1` | A new `#define` replaces the macro without an error. The value 0 is the default | `cpp.cs` |
 | `%(pascalcase)s` | `TEX_FORMAT_RGBA8` becomes `TexFormatRgba8`. A word with a lowercase letter changes only its first letter | `misc.cs` |
-| `%typemap(csclassmodifiers, kind="value")` or `kind="handle"` | A struct proxy, see below | `csharp_local.cs` |
+| `%typemap(csclassmodifiers, kind="value")`, `kind="handle"` or `kind="fieldhandle"` | A struct proxy, see below | `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
 
 Rules of `cs:constresolve`:
@@ -293,6 +293,16 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - Each base class must also be a handle class of the same module.
 - A copied method gives the pointer of the derived class to the function of the base class. Thus the base class must be at offset 0.
 - With `-jobs`, one process emits a class and its base classes if the input has a `kind` attribute.
+
+`kind="fieldhandle"`: a handle with a property for each field. It needs `-c++`. The rules of `kind="handle"` also apply.
+
+- The nested struct `internal struct Layout` has the fields, with the rules of `kind="value"`. The base classes must have the same kind.
+- `VerifyLayout()` compares `Layout` with C++. There is no `<T>_Init` function.
+- The property of a field is `public ref <csfield> <name> => ref ...;`. It refers to the C++ object in the variable `swigCPtr`, which `csbody` declares.
+- The attribute `property` of the typemap `csfield` replaces the text after `public`. `$name` is the name, and `$field` is the field as an lvalue.
+  Use it for a field that contains a different `fieldhandle` class. Its storage type is `$csclassname.Layout`:
+  `%typemap(csfield, property="$csclassname $name => new(&$field);") SWIGTYPE "$csclassname.Layout"`.
+- A bitfield has a `get` and a `set`, and no `ref`.
 
 The parser accepts the default arguments `T{}` and `T{}.Field` without an extension. `tests/local/bracedefault.i` keeps this behaviour.
 

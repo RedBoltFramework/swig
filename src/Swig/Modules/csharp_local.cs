@@ -6,6 +6,7 @@ namespace Swig;
 // Local extension: the attribute kind of the typemap csclassmodifiers. PORTING.md has the rules.
 // kind="value": the proxy is a blittable struct with the fields of the C++ class.
 // kind="handle": the proxy is a struct with one pointer. It has a copy of each base method, because a struct has no base.
+// kind="fieldhandle": a handle with a property for each field. The nested struct Layout has the fields.
 public partial class CSHARP {
   private bool has_class_kinds;                         // The input has a csclassmodifiers typemap with the attribute kind
   private string class_kind;                            // The kind of the current class, or null
@@ -50,24 +51,24 @@ public partial class CSHARP {
   private void beginLocalClass(Node n) {
     class_kind = classKind(n);
     class_methods = null;
-    if (class_kind == "handle")
+    if (class_kind is "handle" or "fieldhandle")
       handle_methods[n] = class_methods = new();
     else if (class_kind != null && class_kind != "value")
       Swig_error(Getfile(n), Getline(n), "Unknown kind '%s' in the csclassmodifiers typemap for %s.\n", class_kind, SwigType_namestr(Getattr(n, "name")));
-    else if (class_kind == "value" && cparse_cplusplus == 0)
-      Swig_error(Getfile(n), Getline(n), "The value class %s needs the option -c++.\n", proxy_class_name);
+    if (class_kind is "value" or "fieldhandle" && cparse_cplusplus == 0)
+      Swig_error(Getfile(n), Getline(n), "The %s class %s needs the option -c++.\n", class_kind, proxy_class_name);
   }
 
   private void endLocalClass(Node n) {
-    if (class_kind == "value")
-      emitValueClass(n);
-    else if (class_kind == "handle")
+    if (class_kind is "value" or "fieldhandle")
+      emitFields(n);
+    if (class_kind is "handle" or "fieldhandle")
       emitHandleClass(n);
   }
 
-  // A value class has no accessor for a field. A variable from %extend is not a field.
+  // A value class and a fieldhandle class have no native accessor for a field. A variable from %extend is not a field.
   private bool isValueField(Node n) {
-    return class_kind == "value" && Extend == 0 && SmartPointer == 0;
+    return class_kind is "value" or "fieldhandle" && Extend == 0 && SmartPointer == 0;
   }
 
   private static List<Node> valueFields(Node n) {
@@ -156,8 +157,9 @@ public partial class CSHARP {
     return null;
   }
 
-  // Returns the text of the typemap csfield, for example "int".
-  private string fieldType(Node n, Node field) {
+  // Returns the text of the typemap csfield, for example "int". property is the text of its attribute property, or null.
+  private string fieldType(Node n, Node field, out string property) {
+    property = null;
     SwigType type = Copy(Getattr(field, "type"));
     SwigType_push(type, Getattr(field, "decl"));
     for (int i = 0; i < SwigType_array_ndim(type); i++) {
@@ -168,10 +170,15 @@ public partial class CSHARP {
     Parm parm = NewParm(type, Getattr(field, "name"), field);
     String tm = Swig_typemap_lookup("csfield", parm, "", null);
     if (tm == null) {
-      Swig_error(Getfile(field), Getline(field), "No csfield typemap defined for %s in the value class %s.\n", SwigType_str(type, Getattr(field, "name")), SwigType_namestr(Getattr(n, "name")));
+      Swig_error(Getfile(field), Getline(field), "No csfield typemap defined for %s in the %s class %s.\n", SwigType_str(type, Getattr(field, "name")), class_kind, SwigType_namestr(Getattr(n, "name")));
       return "";
     }
     substituteClassname(type, tm);
+    String attribute = Getattr(parm, "tmap:csfield:property");
+    if (attribute != null) {
+      substituteClassname(type, attribute);
+      property = Char(attribute);
+    }
     return Char(tm);
   }
 
@@ -194,7 +201,7 @@ public partial class CSHARP {
 
   // Returns the position of each bitfield in fields, or null after an error. The layout is that of the Itanium C++ ABI: a bitfield is at the next bit, also in
   // the unit of the field before it, unless it then crosses a unit of its type.
-  private static Dictionary<Node, BitField> layoutBitFields(string classname, List<Node> fields) {
+  private Dictionary<Node, BitField> layoutBitFields(string classname, List<Node> fields) {
     Dictionary<Node, BitField> result = new(ReferenceEqualityComparer.Instance);
     long position = 0;  // The offset in the struct in bits, modulo 64
     int bytes = 0;      // The number of storage bytes
@@ -215,7 +222,7 @@ public partial class CSHARP {
         continue;
       }
       if (!int.TryParse(Char(Getattr(field, "bitfield")), out int width) || width < 1 || width > size) {
-        Swig_error(Getfile(field), Getline(field), "The value class %s cannot have the bitfield %s: its type or its width is not known.\n", classname, Getattr(field, "sym:name"));
+        Swig_error(Getfile(field), Getline(field), "The %s class %s cannot have the bitfield %s: its type or its width is not known.\n", class_kind, classname, Getattr(field, "sym:name"));
         return null;
       }
       long end_byte = (position + 7) / 8;  // The first byte that is not in the storage
@@ -251,9 +258,11 @@ public partial class CSHARP {
     return $"  public {type} {name} {{\n    readonly get => {getter};\n    set {{ {unsigned} bits = {number} << {bits.Shift};{stores} }}\n  }}\n";
   }
 
-  private void emitValueClass(Node n) {
+  private void emitFields(Node n) {
     string classname = Char(SwigType_namestr(Getattr(n, "name")));
     string proxyname = Char(getProxyName(Getattr(n, "name")));
+    bool is_handle = class_kind == "fieldhandle";
+    string layout = is_handle ? ".Layout" : "";
     StringBuilder fields = new(), refs = new(), native = new(), managed = new();
     StringBuilder bit_values = new();
     HashSet<string> names = new();
@@ -271,50 +280,61 @@ public partial class CSHARP {
           fields.Append($"  private byte _bits{storage};\n");
         if (!names.Add(name))  // A field of a derived class hides it.
           continue;
+        string type = fieldType(n, field, out string property);
+        string docs = have_docstring(field) ? Char(docstring(field, tab2)) : "";
+        string target = $"((Layout*)swigCPtr)->{path}{name}";
         if (is_bitfield) {
-          string type = fieldType(n, field);
           if (c == n)
-            fields.Append(have_docstring(field) ? Char(docstring(field, tab2)) : "").Append(bitFieldCode(type, name, bits));
-          else
+            fields.Append(is_handle ? "" : docs).Append(bitFieldCode(type, name, bits));
+          if (is_handle)
+            refs.Append(docs).Append($"  public {type} {name} {{ get => {target}; set => {target} = value; }}\n");
+          else if (c != n)
             refs.Append($"  public {type} {name} {{ readonly get => Base.{name}; set => Base.{name} = value; }}\n");
           // offsetof() does not accept a bitfield. Compare the position of its first bit.
           string member = Char(Getattr(field, "name"));
           native.Append($", SWIG_FirstBit<{classname}>([]({classname} &value) {{ value.{member} = (decltype(value.{member}))1; }})");
-          managed.Append($", FirstBit((byte*)&{name}_, sizeof({proxyname}))");
-          bit_values.Append($"{proxyname} {name}_ = default; {name}_.{name} = {(type == "bool" ? "true" : $"({type})1")}; ");
+          managed.Append($", FirstBit((byte*)&{name}_, sizeof({proxyname}{layout}))");
+          bit_values.Append($"{proxyname}{layout} {name}_ = default; {name}_.{path}{name} = {(type == "bool" ? "true" : $"({type})1")}; ");
           continue;
         }
         native.Append($", offsetof({classname}, {Char(Getattr(field, "name"))})");
         managed.Append($", (byte*)&value.{path}{name} - start");
         if (c == n)
-          fields.Append(have_docstring(field) ? Char(docstring(field, tab2)) : "").Append($"  public {fieldType(n, field)} {name};\n");
-        else
-          refs.Append($"  [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref {fieldType(n, field)} {name} => ref Base.{name};\n");
+          fields.Append(is_handle ? "" : docs).Append($"  public {type} {name};\n");
+        if (is_handle)
+          refs.Append(docs).Append($"  public {property?.Replace("$name", name).Replace("$field", target) ?? $"ref {type} {name} => ref {target};"}\n");
+        else if (c != n)
+          refs.Append($"  [System.Diagnostics.CodeAnalysis.UnscopedRef] public ref {type} {name} => ref Base.{name};\n");
       }
       List bases = Getattr(c, "bases");
       if (Len(bases) == 0)
         break;
       Node @base = proxyBase(c);
-      if (Len(bases) > 1 || @base == null || classKind(@base) != "value") {
+      if (Len(bases) > 1 || @base == null || classKind(@base) != class_kind) {
         if (c == n)
-          Swig_error(Getfile(n), Getline(n), "The value class %s must have only one base class, which must be a value class.\n", classname);
+          Swig_error(Getfile(n), Getline(n), "The %s class %s must have only one base class, which must be a %s class.\n", class_kind, classname, class_kind);
         break;
       }
       if (c == n)
-        fields.Insert(0, $"  public {Char(getProxyName(Getattr(@base, "name")))} Base;\n");
+        fields.Insert(0, $"  public {Char(getProxyName(Getattr(@base, "name")))}{layout} Base;\n");
       c = @base;
     }
-    Insert(proxy_class_code, 0, $"{fields}{refs}\n");
+    if (is_handle)
+      Insert(proxy_class_code, 0, $"{refs}\n  internal struct Layout {{\n{fields}  }}\n\n");
+    else
+      Insert(proxy_class_code, 0, $"{fields}{refs}\n");
+
+    // shortcut: a class name with a comma is not a valid argument of the macro offsetof, use a typedef when a template needs it
+    Append(layout_native_code, $"    sizeof({classname}){native},\n");
+    Append(layout_managed_code, $"    {{ {bit_values}{proxyname}{layout} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}{layout}){managed}); }}\n");
+    if (is_handle)
+      return;
 
     String init_name = Swig_name_member(getNSpace(), getClassPrefix(), "Init");
     String wname = Swig_name_wrapper(init_name);
     Printv(imclass_cppcasts_code, "\n  [global::System.Runtime.InteropServices.DllImport(\"", dllimport, "\", EntryPoint=\"", wname, "\")]\n", NIL);
     Printf(imclass_cppcasts_code, "  public static extern unsafe void %s(void* jarg1);\n", init_name);
     Printv(upcasts_code, "SWIGEXPORT void SWIGSTDCALL ", wname, "(void *jarg1) {\n    new (jarg1) ", classname, "{};\n}\n\n", NIL);
-
-    // shortcut: a class name with a comma is not a valid argument of the macro offsetof, use a typedef when a template needs it
-    Append(layout_native_code, $"    sizeof({classname}){native},\n");
-    Append(layout_managed_code, $"    {{ {bit_values}{proxyname} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}){managed}); }}\n");
   }
 
   private void emitHandleClass(Node n) {
