@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -29,10 +30,12 @@ public static class Shard {
     public int line;
   }
 
-  private static string[] args;
+  private static string[] args;     // For a child: all options, without the program name
+  private static string input = "";  // The hash of the options and of the preprocessed text
   private static string state;
   private static int k, n = 1;
   private static Process[] children = [];
+  private static PosixSignalRegistration[] signals;  // The garbage collector must not remove them.
   private static bool child, emitting, in_unit;
 
   private static Doh[] sinks;
@@ -47,6 +50,9 @@ public static class Shard {
   private static int unit_count, warnings, errors, first_warnings, first_errors;
 
   public static bool Active => n > 1;
+
+  // True if the options of this process already contain SWIG_FEATURES and the options files.
+  public static bool Expanded => state != null;
 
   // Call this before all other code: a child must not write to its stdout, which is the pipe to the parent.
   public static void Init(string[] program_args) {
@@ -64,6 +70,11 @@ public static class Shard {
   public static void Start(int jobs, string[] argv) {
     if (state != null || jobs < 2)
       return;
+    args = argv.Skip(1).TakeWhile(a => a != null).Select(to_os).ToArray();
+    if (!args.Select(from_os).SequenceEqual(argv.Skip(1).Take(args.Length))) {
+      Log("serial: an option is not valid UTF-8");
+      return;
+    }
     // These options print internal data, stop before the generation, or put all classes into one file.
     if (argv.FirstOrDefault(a => a != null && (a.StartsWith("-debug-", StringComparison.Ordinal) ||
         a is "-v" or "-verbose" or "-E" or "-M" or "-MM" or "-co" or "-external-runtime" or "-outfile")) is string option) {
@@ -72,6 +83,8 @@ public static class Shard {
     }
     n = jobs;
     AppDomain.CurrentDomain.ProcessExit += (_, _) => Kill();
+    // .NET does not raise ProcessExit for a signal. After the handler, the signal ends this process as before.
+    signals = [.. new[] { PosixSignal.SIGTERM, PosixSignal.SIGINT, PosixSignal.SIGHUP }.Select(s => PosixSignalRegistration.Create(s, _ => Kill()))];
     children = new Process[n - 1];
     try {
       for (int i = 1; i < n; i++) {
@@ -94,6 +107,7 @@ public static class Shard {
     foreach (string arg in args)
       info.ArgumentList.Add(arg);
     info.Environment[ENV] = value;
+    info.Environment.Remove("SWIG_FEATURES");  // The options contain it.
     return info;
   }
 
@@ -103,10 +117,49 @@ public static class Shard {
     }
   }
 
+  // Each process reads the input files again, and a file can change between two reads.
+  public static void Input(string[] argv, Doh text) {
+    if (Active)
+      input = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', argv.Skip(1)) + "\0" + Char(text))));
+  }
+
+  // Only one process can read a pipe, thus a child must not open it. The size of a pipe is 0 or not known.
+  // A child gets no data. If the file is not empty, the parent stops the child or finds a different `input`.
+  internal static Stream OpenInput(string path) {
+    if (!Active || !System.IO.File.Exists(path))
+      return null;
+    FileInfo file = new(path);
+    file = (FileInfo)file.ResolveLinkTarget(true) ?? file;
+    if (file.Exists && file.Length > 0)
+      return null;
+    if (emitting)
+      Fail("a special input file in the generation");
+    return child ? Stream.Null : null;
+  }
+
+  // The parent continues as a serial run if it opens a pipe in the front end.
+  internal static void OpenedInput(Stream file) {
+    if (!Active || child || file.CanSeek)
+      return;
+    Log("serial: an input file is a pipe");
+    Kill();
+    n = 1;
+  }
+
   // Appends the result to the file in SWIG_JOBS_LOG. The tests use it to find each fallback.
   private static void Log(string text) {
-    if (Environment.GetEnvironmentVariable("SWIG_JOBS_LOG") is string log)
-      System.IO.File.AppendAllText(log, text + "\t" + args.LastOrDefault() + "\n");
+    if (Environment.GetEnvironmentVariable("SWIG_JOBS_LOG") is not string log)
+      return;
+    for (int i = 0; i < 1000; i++) {
+      try {
+        // Different runs can write to the same file, thus lock it.
+        using FileStream f = new(log, FileMode.Append, FileAccess.Write, FileShare.None);
+        f.Write(Encoding.UTF8.GetBytes(text + "\t" + args.LastOrDefault() + "\n"));
+        return;
+      } catch (IOException) {
+        System.Threading.Thread.Sleep(5);
+      }
+    }
   }
 
   // Ends the parallel run. The parent runs the program again without parallel generation. It does not return.
@@ -123,6 +176,7 @@ public static class Shard {
     CloseAllOpenFiles();
     // The user has the messages of the front end already. The rerun prints them again, thus skip them.
     using Process p = Process.Start(Command("serial"));
+    children = [p];  // Kill stops it if a signal ends this process.
     var err = System.Threading.Tasks.Task.Run(() => CopyFrom(p.StandardError.BaseStream, ((DohFile)stderr).filep, err_written));
     CopyFrom(p.StandardOutput.BaseStream, ((DohFile)stdout).filep, out_written);
     err.Wait();
@@ -373,6 +427,7 @@ public static class Shard {
     if (child) {
       emitting = false;
       using (BinaryWriter w = new(Console.OpenStandardOutput())) {
+        w.Write(input);
         w.Write(check);
         w.Write(units.Count);
         foreach ((int index, Segment s) in units) {
@@ -388,6 +443,8 @@ public static class Shard {
       int[] added = null;
       try {
         using BinaryReader r = new(new BufferedStream(children[i - 1].StandardOutput.BaseStream, 65536));
+        if (r.ReadString() != input)
+          Fail("the input is different in process " + i);
         if (r.ReadString() != check)
           Fail("the common code is different in process " + i);
         added = new int[r.ReadInt32()];

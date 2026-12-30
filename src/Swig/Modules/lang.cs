@@ -445,10 +445,12 @@ public partial class Language : Dispatcher {
   // For a class that a different process emits. A derived class reads these attributes, see classDeclaration.
   private void SkipClass(Node n) {
     String name = Getattr(n, "name");
-    if (Strcmp(nodeType(n), "class") != 0 || CPlusPlus == 0 || name == null || !validIdentifier(Getattr(n, "sym:name")))
+    if (Strcmp(nodeType(n), "class") != 0 || name == null || !validIdentifier(Getattr(n, "sym:name")))
       return;
-    Setattr(n, "classtypeobj", Copy(name));
-    Setattr(n, "classtype", SwigType_namestr(name));
+    if (CPlusPlus != 0) {
+      Setattr(n, "classtypeobj", Copy(name));
+      Setattr(n, "classtype", SwigType_namestr(name));
+    }
     SkipMembers(n);
   }
 
@@ -3210,6 +3212,7 @@ public partial class Language {
                    proxy_class_name,
                    scope);
         Swig_error(Getfile(existing_symbol), Getline(existing_symbol), "Previous declaration of '%s'\n", interface_name);
+        Shard.Unsafe("a name clash");
         return false;
       }
       if (!addSymbol(interface_name, n, scope))

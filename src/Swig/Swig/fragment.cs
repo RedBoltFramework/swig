@@ -180,6 +180,7 @@ public static void Swig_fragment_emit(Node n) {
     }
 
     if (code == null) {
+      Shard.Unsafe("a fragment is not found");  // The serial run emits a dependency, and this warning, one time.
       Swig_warning(WARN_FRAGMENT_NOT_FOUND, Getfile(n), Getline(n), "Fragment '%s' not found.\n", fname);
     }
     rest = pc >= 0 ? rest.Substring(pc + 1) : null;

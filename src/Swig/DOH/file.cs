@@ -141,6 +141,7 @@ public static partial class file_c {
       file = mode[0] switch {
         // In C, fopen of a directory for input succeeds, and each read gives no data.
         'r' when !update && Directory.Exists(path) => Stream.Null,
+        'r' when Shard.OpenInput(path) is Stream empty => empty,
         'r' => open(path, FileMode.Open, update ? FileAccess.ReadWrite : FileAccess.Read),
         'w' => open(path, FileMode.Create, update ? FileAccess.ReadWrite : FileAccess.Write),
         // shortcut: "a+" cannot read. SWIG does not use this mode.
@@ -151,6 +152,8 @@ public static partial class file_c {
       errno = Directory.Exists(path) ? EISDIR : System.IO.File.Exists(Path.GetDirectoryName(path)) && e is DirectoryNotFoundException ? ENOTDIR : errno_of(e);
       return null;
     }
+    if (mode[0] == 'r')
+      Shard.OpenedInput(file);
     if (outfiles != null)
       Append(outfiles, filename);
     DohFile f = new DohFile { filep = file, closeondel = true };

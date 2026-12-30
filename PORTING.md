@@ -232,9 +232,13 @@ It does not run the actions.
   - Two processes use the same target language symbol, or one unit reports a name clash.
   - The text of the common nodes is different in two processes.
   - A process calls `Exit` in the generation, or it stops with an exception.
-  - A fragment has no section or an unknown section.
+  - A fragment has no section or an unknown section, or it is not found.
+  - The options or the preprocessed text are different in two processes, because a file changed.
+  - The generation opens an empty file or a pipe for input.
   - The parent cannot open an output file.
 - `-outfile`, `-v`, `-E`, `-M`, `-MM`, `-co`, `-external-runtime` and `-debug-*` always use the serial generation.
+- An input file that is a pipe also gives a serial run, because only one process can read it.
+- The children and the serial rerun get the options after the expansion of `SWIG_FEATURES` and of the options files.
 - The variable `SWIG_JOBS_LOG` is the name of a log file. Each run with `-jobs` appends its mode and the cause of a serial run.
 - `tools/jobs-check.sh` compares `-jobs` with the serial run. For the test suite, add `-jobs 4` to the `--port` command of `diff final`.
 

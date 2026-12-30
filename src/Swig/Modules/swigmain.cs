@@ -109,7 +109,8 @@ public static partial class swigmain_cxx {
     /* Check for SWIG_FEATURES environment variable */
 
     SWIG_merge_envopt(getenv("SWIG_FEATURES"), margc, margv, out argc, out argv);
-    merge_options_files(ref argc, ref argv);
+    if (!Shard.Expanded)
+      merge_options_files(ref argc, ref argv);
 
     Swig_init_args(argc, argv);
 

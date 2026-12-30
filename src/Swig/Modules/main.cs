@@ -1160,6 +1160,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
         cpps = Swig_read_file(df);
         Delete(df);
       }
+      Shard.Input(argv, cpps);
       if (Swig_error_count() != 0) {
         Exit(EXIT_FAILURE);
       }
