@@ -93,64 +93,195 @@ public partial class CSHARP {
     return fields;
   }
 
-  // Returns the value of an integer expression with the operators of an array size, or null. A name can be an enum item.
-  private static long? constantValue(string text, Node scope = null) {
-    int at = 0;
-    long? value = sum();
-    accept('\0');  // Skip the last spaces.
-    return at == text.Length ? value : null;
+  // Returns the value of a C integer expression, or null. A name can be an enum item or a constant.
+  private static long? constantValue(string text, Node scope = null) => evaluate(text, scope) is Constant value ? (long)value.Value : null;
 
-    bool accept(char c) {
-      while (at < text.Length && text[at] == ' ')
+  // A C integer with its type. A type with less than 32 bits becomes int in an operation.
+  private readonly record struct Constant(System.Int128 Value, int Bits, bool Signed) {
+    public Constant To(int bits, bool signed) {
+      System.Int128 low = Value & ((System.Int128.One << bits) - 1);
+      return new(signed && (low >> (bits - 1)) != 0 ? low - (System.Int128.One << bits) : low, bits, signed);
+    }
+    public Constant Promote() => Bits < 32 ? new(Value, 32, true) : this;
+    public static Constant Bool(bool value) => new(value ? 1 : 0, 32, true);
+  }
+
+  private static readonly string[][] BINARY_OPERATORS = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<=", ">=", "<", ">"], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]];
+
+  // shortcut: long and a pointer have 64 bits here, change this when a constant of Windows or wasm32 depends on them
+  private static (int bits, bool signed) scalarType(string text) {
+    if (text.Contains('*') || text.Trim().StartsWith("p."))
+      return (64, false);
+    SwigType type = NewString(text.Trim());
+    (int bits, bool signed) = integerType(type);
+    return bits != 0 ? (bits, signed) : Char(SwigType_str(SwigType_typedef_resolve_all(type), null)) switch {
+      "long" => (64, true),
+      "unsigned long" => (64, false),
+      _ => (0, false)
+    };
+  }
+
+  private static Constant? evaluate(string text, Node scope, int depth = 0) {
+    int at = 0;
+    if (depth > 32)  // A name refers to itself.
+      return null;
+    Constant? result = conditional();
+    skipSpaces();
+    return at == text.Length ? result : null;
+
+    void skipSpaces() {
+      while (at < text.Length && char.IsWhiteSpace(text[at]))
         at++;
-      if (at == text.Length || text[at] != c)
+    }
+    bool accept(string s) {
+      skipSpaces();
+      if (string.CompareOrdinal(text, at, s, 0, s.Length) != 0)
         return false;
-      at++;
+      // "&" is not the start of "&&", and "<" is not the start of "<<".
+      if (s is "&" or "|" or "<" or ">" && at + 1 < text.Length && text[at + 1] == s[0])
+        return false;
+      at += s.Length;
       return true;
     }
-    long? sum() {
-      long? left = product();
-      while (true) {
-        if (accept('+'))
-          left += product();
-        else if (accept('-'))
-          left -= product();
-        else
-          return left;
-      }
+    Constant? conditional() {
+      Constant? condition = binary(0);
+      if (!accept("?"))
+        return condition;
+      Constant? yes = conditional();
+      if (!accept(":"))
+        return null;
+      Constant? no = conditional();
+      return condition is Constant c ? (c.Value != 0 ? yes : no) : null;
     }
-    long? product() {
-      long? left = factor();
-      while (true) {
-        if (accept('*')) {
-          left *= factor();
-        } else if (accept('/')) {
-          long? right = factor();
-          left = right == 0 ? null : left / right;
-        } else {
-          return left;
+    Constant? binary(int level) {
+      if (level == BINARY_OPERATORS.Length)
+        return unary();
+      Constant? left = binary(level + 1);
+      while (System.Array.Find(BINARY_OPERATORS[level], accept) is string op)
+        left = operate(op, left, binary(level + 1));
+      return left;
+    }
+    Constant? operate(string op, Constant? left, Constant? right) {
+      if (left?.Promote() is not Constant a || right?.Promote() is not Constant b)
+        return null;
+      if (op is "<<" or ">>") {
+        if (b.Value < 0 || b.Value >= a.Bits)
+          return null;
+        return new Constant(op == "<<" ? a.Value << (int)b.Value : a.Value >> (int)b.Value, 0, false).To(a.Bits, a.Signed);
+      }
+      if (op is "&&" or "||")
+        return Constant.Bool(op == "&&" ? a.Value != 0 && b.Value != 0 : a.Value != 0 || b.Value != 0);
+      int bits = System.Math.Max(a.Bits, b.Bits);
+      bool signed = (a.Bits < bits || a.Signed) && (b.Bits < bits || b.Signed);
+      System.Int128 x = a.To(bits, signed).Value, y = b.To(bits, signed).Value;
+      if (op is "/" or "%" && y == 0)
+        return null;
+      return op switch {
+        "==" => Constant.Bool(x == y), "!=" => Constant.Bool(x != y), "<" => Constant.Bool(x < y), ">" => Constant.Bool(x > y),
+        "<=" => Constant.Bool(x <= y), ">=" => Constant.Bool(x >= y),
+        _ => new Constant(op switch { "|" => x | y, "^" => x ^ y, "&" => x & y, "+" => x + y, "-" => x - y, "*" => x * y, "/" => x / y, _ => x % y }, 0, false).To(bits, signed)
+      };
+    }
+    Constant? unary() {
+      if (accept("+"))
+        return unary()?.Promote();
+      if (accept("-"))
+        return unary()?.Promote() is Constant n ? new Constant(-n.Value, 0, false).To(n.Bits, n.Signed) : null;
+      if (accept("~"))
+        return unary()?.Promote() is Constant n ? new Constant(~n.Value, 0, false).To(n.Bits, n.Signed) : null;
+      if (accept("!"))
+        return unary() is Constant n ? Constant.Bool(n.Value == 0) : null;
+      if (accept("(")) {
+        int close = text.IndexOf(')', at);
+        if (close > 0 && System.Text.RegularExpressions.Regex.IsMatch(text[at..close], @"^\s*[A-Za-z_][\w:\s]*$") && scalarType(text[at..close]) is (> 0, _) type) {
+          bool is_bool = Equal(SwigType_typedef_resolve_all(NewString(text[at..close].Trim())), "bool");
+          at = close + 1;
+          return unary() is Constant n ? (is_bool ? new Constant(n.Value != 0 ? 1 : 0, 8, false) : n.To(type.bits, type.signed)) : null;
         }
+        Constant? inner = conditional();
+        return accept(")") ? inner : null;
       }
-    }
-    long? factor() {
-      if (accept('-'))
-        return -factor();
-      if (accept('(')) {
-        long? inner = sum();
-        return accept(')') ? inner : null;
-      }
+      if (at < text.Length && text[at] == '\'')
+        return character();
       int start = at;
-      while (at < text.Length && (char.IsLetterOrDigit(text[at]) || text[at] is '_' or ':'))
+      while (at < text.Length && (char.IsLetterOrDigit(text[at]) || text[at] == '_' || text[at] == ':' && (at + 1 < text.Length && text[at + 1] == ':' || at > start && text[at - 1] == ':')))
         at++;
       string word = text[start..at];
       if (word.Length == 0)
         return null;
-      if (!char.IsDigit(word[0]))
-        return enumItemValue(enumItem(word, scope));
-      word = word.TrimEnd('u', 'U', 'l', 'L');
-      bool hex = word.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase);
-      return long.TryParse(hex ? word[2..] : word, hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.None, null, out long number) ? number : null;
+      if (char.IsDigit(word[0]))
+        return number(word);
+      if (word == "sizeof" && accept("(")) {
+        int close = text.IndexOf(')', at);
+        if (close < 0)
+          return null;
+        string type = text[at..close];
+        at = close + 1;
+        int size = type.Trim() switch { "float" => 32, "double" => 64, _ => scalarType(type).bits };
+        return size != 0 ? new Constant(size / 8, 64, false) : null;
+      }
+      return named(word);
     }
+    Constant? named(string word) {
+      if (word is "true" or "false")
+        return Constant.Bool(word == "true");
+      Node item = enumItem(word, scope);
+      if (enumItemValue(item) is long value)
+        return value is >= int.MinValue and <= int.MaxValue ? new Constant(value, 32, true) : value is >= 0 and <= uint.MaxValue ? new Constant(value, 32, false) : new Constant(value, 64, true);
+      if (item == null || Getattr(item, "value") == null)
+        return null;
+      string constant = Getattr(item, "stringval") != null ? $"'{Char(Getattr(item, "stringval"))}'" : Char(Getattr(item, "value"));
+      if (Equal(nodeType(item), "constant"))
+        return SwigType_type(Getattr(item, "type")) == T_STRING ? null : evaluate(constant, Getattr(item, "sym:symtab"), depth + 1);
+      if (!Equal(nodeType(item), "cdecl") || !Char(Getattr(item, "type")).StartsWith("q(const)") || Len(Getattr(item, "decl")) != 0)
+        return null;
+      (int bits, bool signed) = scalarType(Char(SwigType_strip_qualifiers(Getattr(item, "type"))));
+      return bits != 0 ? evaluate(constant, Getattr(item, "sym:symtab"), depth + 1)?.To(bits, signed) : null;
+    }
+    static Constant? number(string word) {
+      string digits = word.TrimEnd('u', 'U', 'l', 'L');
+      string suffix = word[digits.Length..].ToUpperInvariant();
+      ulong value = 0;
+      int radix = digits.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase) ? 16 : digits.StartsWith("0b", System.StringComparison.OrdinalIgnoreCase) ? 2 : digits[0] == '0' ? 8 : 10;
+      foreach (char c in radix is 16 or 2 ? digits[2..] : digits) {
+        int digit = char.IsAsciiHexDigit(c) ? System.Convert.ToInt32(c.ToString(), 16) : 99;
+        if (digit >= radix)
+          return null;
+        value = value * (ulong)radix + (ulong)digit;
+      }
+      bool unsigned = suffix.Contains('U');
+      int bits = suffix.Contains('L') || value > uint.MaxValue || (value > int.MaxValue && radix == 10 && !unsigned) ? 64 : 32;
+      return new Constant(value, bits, !unsigned && value <= (bits == 64 ? (ulong)long.MaxValue : int.MaxValue));
+    }
+    // The text of a character is a C literal, or the character itself between quotes.
+    Constant? character() {
+      var m = System.Text.RegularExpressions.Regex.Match(text[at..], @"^'(?:\\(?:x([0-9A-Fa-f]+)|([0-7]{1,3})|(.))|([\s\S]))'");
+      if (!m.Success)
+        return null;
+      at += m.Length;
+      int code = m.Groups[1].Success ? System.Convert.ToInt32(m.Groups[1].Value, 16) : m.Groups[2].Success ? System.Convert.ToInt32(m.Groups[2].Value, 8)
+                 : m.Groups[4].Success ? m.Groups[4].Value[0] : m.Groups[3].Value[0] switch { 'n' => 10, 't' => 9, 'r' => 13, 'a' => 7, 'b' => 8, 'f' => 12, 'v' => 11, char c => c };
+      return new Constant(code, 0, false).To(8, true);
+    }
+  }
+
+  // The C# text of a number that has the C# type 'type', or null if the value or the type is not known. For %feature("cs:constresolve", "value").
+  private static string constantText(string text, Node scope, string type) {
+    if (evaluate(text, scope) is not Constant constant)
+      return null;
+    System.Int128 value = constant.Value;
+    if (type.EndsWith("CULong"))
+      return value >= 0 && value <= uint.MaxValue ? $"new({value}U)" : $"new(unchecked((nuint)({value})))";
+    if (type.EndsWith("CLong"))
+      return value >= int.MinValue && value <= int.MaxValue ? $"new({value})" : $"new(unchecked((nint)({value})))";
+    if (type == "bool")
+      return value == 0 ? "false" : value == 1 ? "true" : null;  // SWIG gives "a > b ? 8 : 0" the type bool.
+    (System.Int128 min, System.Int128 max)? range = type switch {
+      "sbyte" => (sbyte.MinValue, sbyte.MaxValue), "byte" => (0, byte.MaxValue), "short" => (short.MinValue, short.MaxValue), "ushort" => (0, ushort.MaxValue),
+      "int" => (int.MinValue, int.MaxValue), "uint" => (0, uint.MaxValue), "long" => (long.MinValue, long.MaxValue), "ulong" => (0, ulong.MaxValue),
+      _ => null
+    };
+    return range == null ? null : value >= range.Value.min && value <= range.Value.max ? value.ToString() : $"unchecked(({type})({value}))";
   }
 
   // SWIG does not find "E::X" if E is an unscoped enum.
@@ -188,6 +319,8 @@ public partial class CSHARP {
       // "InlineArray$1_dim0" needs a number.
       if (constantValue(Char(SwigType_array_getdim(type, i)), Getattr(field, "sym:symtab")) is long dimension)
         SwigType_array_setdim(type, i, NewStringf("%d", (int)dimension));
+      else if (Len(SwigType_array_getdim(type, i)) != 0)
+        Swig_error(Getfile(field), Getline(field), "The array size %s of the field %s is not known.\n", SwigType_array_getdim(type, i), Getattr(field, "name"));
     }
     Parm parm = NewParm(type, Getattr(field, "name"), field);
     String tm = Swig_typemap_lookup("csfield", parm, "", null);
@@ -288,11 +421,13 @@ public partial class CSHARP {
 
   private bool isGeneric(Node n) => n != null && Equal(nodeType(n), "template") && Equal(Getattr(n, "templatetype"), "class") && classKind(n) == "generic";
 
-  // The C# name of an instance of a class template with kind="generic", for example "ImVector<int>", or of an unnamed type, or null
+  // The C# name of an instance of a class template with kind="generic", for example "ImVector<int>", of an unnamed type, or of an enum behind a pointer, or null
   private String genericName(SwigType type) {
     SwigType instance = SwigType_base(type);
     if (unnamed_types.TryGetValue(Char(instance), out string unnamed))
       return NewString(unnamed);
+    if (has_class_kinds && SwigType_isenum(instance))
+      return getEnumName(instance);
     if (!SwigType_istemplate(instance))
       return null;
     Node template = Swig_symbol_clookup(SwigType_templateprefix(instance), null);

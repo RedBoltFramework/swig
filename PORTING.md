@@ -260,7 +260,7 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `$csfunctionpointer` in a C# typemap | The type `delegate* unmanaged<A, B, R>` of a function pointer, see below | `functionPointer` in `csharp_local.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
-| `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names | `resolveEnumValue` in `csharp.cs` |
+| `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
 
 Rules of `cs:constresolve`:
 
@@ -271,6 +271,16 @@ Rules of `cs:constresolve`:
 - The suffix `u` goes away from a shift count. If the C# base type is `int` or smaller, it goes away from each number.
 - The parser writes `N::X` for an `X` that is also in the scope `N`. In a scoped enum with its own `X`, the text does not change.
   The C# compiler then gives an error. Use `%csconstvalue` for that item.
+
+Rules of `cs:constresolve` with the value `"value"`:
+
+- With `%csconst(1)`, an enum item and a constant get the number of the C expression. The value `"1"` does not change.
+- The expression can have integer and character literals, the C operators, casts to scalar types, `sizeof` of a scalar or a pointer, enum items and constants.
+- `long` and a pointer have 64 bits. This is wrong for `long` on Windows and for `wasm32`, but it has an effect only on an expression such as `~0UL`.
+- A number that does not fit the C# type becomes `unchecked((int)(...))`.
+- A constant with the C# type `CLong` or `CULong` is `static readonly`.
+- A string constant is `static ReadOnlySpan<byte> X => "text"u8`. The typemap `cstype` has no effect on it.
+- If the value is not known, for example a `float`, the text is that of the value `"1"`.
 
 Rules of `cs:defaultargs` with the value `convert`:
 
@@ -309,7 +319,7 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
   MSVC and MinGW start a new unit for each bitfield type of a different size. `%pragma(csharp) bitfields="microsoft"` selects that layout.
   A struct where only a bitfield has the largest alignment has a wrong size. `VerifyLayout()` compares the position of each bitfield and finds these cases.
   An enum bitfield is unsigned.
-- The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression with enum items. `E::X` is also correct for an unscoped enum `E`.
+- The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression, as for `cs:constresolve`. A size without a known value is an error. `E::X` is also correct for an unscoped enum `E`.
 - The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
 - The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
 - The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.
@@ -321,6 +331,7 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
   An array of an unnamed type and a pointer to one use the usual `csfield` typemaps.
   The nested struct has only fields. A class template, and a named type in an unnamed type, are not supported.
   A class without `kind` still ignores the field.
+- `$*csclassname` of a pointer to an enum pointer is the name of the enum. This applies to the full input if it has a `kind`.
 - .NET has `InlineArray2` to `InlineArray16`. The pragma `inlinearrays` writes the other lengths that `csfield` uses.
 
 `kind="generic"`: a class template becomes a generic value struct. It does not need `%template`.

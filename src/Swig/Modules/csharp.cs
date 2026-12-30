@@ -1368,6 +1368,14 @@ public partial class CSHARP : Language {
         Setattr(n, "enumvalue", resolveEnumValue(n, Char(Getattr(n, "enumvalue"))));
       }
     }
+    if (GetFlag(n, "feature:cs:const") && Equal(Getattr(n, "feature:cs:constresolve"), "value") && Getattr(n, "enumvalue") != null) {
+      string cpp_value = Char(Getattr(n, "cs:cppenumvalue") ?? Getattr(n, "enumvalue"));
+      string base_type = enum_base == null || Len(enum_base) == 0 ? "int" : Char(enum_base);
+      if (constantText(cpp_value, Getattr(n, "sym:symtab"), base_type) is string number) {
+        Setattr(n, "cs:cppenumvalue", cpp_value);
+        Setattr(n, "enumvalue", number);
+      }
+    }
 
     {
       EnumFeature enum_feature = decodeEnumFeature(parent);
@@ -1580,6 +1588,13 @@ public partial class CSHARP : Language {
         const_feature_flag = false;
     }
 
+    bool number_only = const_feature_flag && !is_enum_item && Equal(Getattr(n, "feature:cs:constresolve"), "value") && Getattr(n, "feature:cs:constvalue") == null;
+    string number = null;
+    if (number_only && quote != '\"') {
+      string text = quote == '\'' ? $"'{Char(Getattr(n, "stringval"))}'" : Char(Getattr(n, "wrappedasconstant") != null ? Getattr(n, "staticmembervariableHandler:value") : csvalue);
+      number = constantText(text, Getattr(n, "sym:symtab"), Char(return_type));
+    }
+
     String outattributes = Getattr(n, "tmap:cstype:outattributes");
     if (outattributes != null)
       Printf(constants_code, "  %s\n", outattributes);
@@ -1594,13 +1609,21 @@ public partial class CSHARP : Language {
       Delete(ds);
     }
 
-    Printf(constants_code, "  %s %s %s %s = ", methodmods, (const_feature_flag ? "const" : "static readonly"), return_type, itemname);
+    bool is_utf8 = number_only && quote == '\"' && SwigType_type(t) == T_STRING;
+    if (is_utf8)
+      Printf(constants_code, "  %s static global::System.ReadOnlySpan<byte> %s => ", methodmods, itemname);
+    else
+      Printf(constants_code, "  %s %s %s %s = ", methodmods, (const_feature_flag && number?.StartsWith("new(") != true ? "const" : "static readonly"), return_type, itemname);
 
     // Check for the %csconstvalue feature
     String value = Getattr(n, "feature:cs:constvalue");
 
     if (value != null) {
       Printf(constants_code, "%s;\n", value);
+    } else if (is_utf8) {
+      Printf(constants_code, "%su8;\n", csvalue);
+    } else if (number != null) {
+      Printf(constants_code, "%s;\n", number);
     } else if (!const_feature_flag) {
       // Default enum and constant handling will work with any type of C constant and initialises the C# variable from C through a PINVOKE call.
 

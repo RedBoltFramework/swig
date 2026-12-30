@@ -1,0 +1,1 @@
+arraysize_bad.i:5: Error: The array size sizeof(Unknown *)+SOME_MACRO of the field a is not known.
