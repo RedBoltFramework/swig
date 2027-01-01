@@ -262,6 +262,9 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
 | `%pragma(csharp) checksize="<C++ type>=<C# type>"` | `VerifyLayout()` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
+| `-msstyle` | The C# output has Allman braces and 4-space indentation. With `-doxygen`, the comments are Microsoft XML | `csharpformat.cs`, `csharpdoc.cs` |
+
+With `-doxygen`, the parser drops a doc comment at a position that the grammar does not accept. The reference `swig` gives a syntax error there.
 
 Rules of `cs:constresolve`:
 

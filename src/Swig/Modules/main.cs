@@ -1403,6 +1403,8 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
         }
 
         lang.top(top);
+        if (CSharpFormat.enabled)
+          CSharpFormat.Apply(SWIG_output_files());
 
         Delete(infile_filename);
         Delete(basename);

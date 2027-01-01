@@ -13,9 +13,11 @@ for file in *.i; do
   for n in 1 3; do
     count=$((count + 1))
     dir=$work/$n/$name
+    extra=
+    [ "$name" = format ] && extra="-msstyle -doxygen"
     mkdir -p "$dir"
     dotnet "$root/src/Swig/bin/Release/net10.0/Swig.dll" -csharp -c++ -DSWIG_CSHARP_NO_EXCEPTION_HELPER -DSWIG_CSHARP_NO_STRING_HELPER \
-      -DSWIG_CSHARP_NO_STRING_WITH_LENGTH_HELPER -DSWIG_CSHARP_NO_IMCLASS_STATIC_CONSTRUCTOR -jobs $n -outdir "$dir" -o "$dir/wrap.cxx" "$file" \
+      -DSWIG_CSHARP_NO_STRING_WITH_LENGTH_HELPER -DSWIG_CSHARP_NO_IMCLASS_STATIC_CONSTRUCTOR -jobs $n $extra -outdir "$dir" -o "$dir/wrap.cxx" "$file" \
       >"$dir/stdout.txt" 2>"$dir/stderr.txt"
     echo $? >"$dir/exit.txt"
     diff -r "expected/$name" "$dir" || { echo "FAIL $name -jobs $n"; failed=1; }

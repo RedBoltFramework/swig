@@ -2,6 +2,8 @@ global using static Swig.csharpdoc_cxx;
 global using static Swig.csharpdoc_h;
 
 using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Swig;
 
@@ -126,6 +128,9 @@ public class CSharpDocConverter : DoxygenTranslator {
       // remove the last spaces and '\n' since additional one is added during writing to file
       eraseTrailingSpaceNewLines(ref csharpDocString);
 
+      if (CSharpFormat.enabled)
+        csharpDocString = ToMicrosoft(csharpDocString);
+
       // ensure that a blank line occurs before code or math blocks
       csharpDocString = padCodeAndVerbatimBlocks(csharpDocString);
 
@@ -137,6 +142,69 @@ public class CSharpDocConverter : DoxygenTranslator {
     }
 
     return NewString(csharpDocString);
+  }
+
+  // In -msstyle mode, each text leaf is escaped. Otherwise a container escapes all its text, as upstream does.
+  private static string Escape(string s) {
+    if (CSharpFormat.enabled)
+      escapeSpecificCharacters(ref s);
+    return s;
+  }
+
+  private static void EscapeWhole(ref string s) {
+    if (!CSharpFormat.enabled)
+      escapeSpecificCharacters(ref s);
+  }
+
+  // Puts all the text into the elements of a Microsoft XML comment. The text is escaped, thus each '<' is a tag.
+  private static string ToMicrosoft(string doc) {
+    doc = Regex.Replace(doc, @"[\x00-\x08\x0B-\x1F]", "");
+    var elements = new Dictionary<string, List<(string attributes, string body)>>();
+    string loose = Regex.Replace(doc, @"<(summary|remarks|param|returns)\b([^>]*)>(.*?)</\1>", m => {
+      if (!elements.TryGetValue(m.Groups[1].Value, out var list))
+        elements[m.Groups[1].Value] = list = new();
+      list.Add((m.Groups[2].Value, m.Groups[3].Value.Trim(' ', '\t', '\r', '\n')));
+      return "\n\n";
+    }, RegexOptions.Singleline).Trim(' ', '\n');
+    loose = Regex.Replace(loose, @"\n([ \t]*\n)+", "\n\n");
+    string Join(string tag) => elements.TryGetValue(tag, out var list) ? string.Join("\n\n", list.ConvertAll(e => e.body)) : "";
+    string summary = Join("summary"), remarks = Join("remarks");
+    if (summary.Length == 0 && loose.Length != 0) {
+      // The first paragraph is the summary. A code block is not divided.
+      int pos = loose.IndexOf("\n\n", StringComparison.Ordinal);
+      int code = loose.IndexOf("<code>", StringComparison.Ordinal);
+      if (pos < 0 || (code >= 0 && code < pos))
+        pos = loose.Length;
+      summary = loose[..pos];
+      loose = loose[pos..].Trim(' ', '\n');
+    }
+    if (loose.Length != 0)
+      remarks = remarks.Length == 0 ? loose : loose + "\n\n" + remarks;
+    var result = new StringBuilder();
+    void Add(string tag, string attributes, string body) {
+      if (body.Length == 0)
+        return;
+      // Remove the leading space of the comment lines. Keep the indentation of code.
+      bool inCode = false;
+      string[] lines = body.Split('\n');
+      for (int i = 0; i < lines.Length; i++) {
+        if (!inCode)
+          lines[i] = lines[i].Trim(' ', '\t', '\r');
+        inCode = (inCode || lines[i].Contains("<code>")) && !lines[i].Contains("</code>");
+      }
+      result.Append('<').Append(tag).Append(attributes).Append(">\n").Append(string.Join("\n", lines))
+        .Append("\n</").Append(tag).Append(">\n");
+    }
+    Add("summary", "", summary);
+    if (elements.TryGetValue("param", out var parameters)) {
+      var names = new HashSet<string>();
+      foreach (var (attributes, body) in parameters)
+        if (names.Add(attributes))
+          Add("param", attributes, body);
+    }
+    Add("returns", "", Join("returns"));
+    Add("remarks", "", remarks);
+    return result.ToString().TrimEnd('\n');
   }
 
   protected string translateSubtree(DoxygenEntity doxygenEntity) {
@@ -176,7 +244,7 @@ public class CSharpDocConverter : DoxygenTranslator {
     trimWhitespace(ref summary);
     // remove final newlines
     eraseTrailingSpaceNewLines(ref summary);
-    escapeSpecificCharacters(ref summary);
+    EscapeWhole(ref summary);
 
     translatedComment += summary;
 
@@ -188,7 +256,7 @@ public class CSharpDocConverter : DoxygenTranslator {
 
     translatedComment += "<" + tagName + ">";
     if (tag.entityList.Count > 0) {
-      translatedComment += tag.entityList[0].data;
+      translatedComment += Escape(tag.entityList[0].data);
       tag.entityList.RemoveAt(0);
     }
     translatedComment += "</" + tagName + ">";
@@ -201,9 +269,9 @@ public class CSharpDocConverter : DoxygenTranslator {
     eraseLeadingNewLine(ref paragraph);
     eraseTrailingSpaceNewLines(ref paragraph);
     trimWhitespace(ref paragraph);
-    escapeSpecificCharacters(ref paragraph);
+    EscapeWhole(ref paragraph);
     translatedComment += paragraph;
-    translatedComment += "\n";
+    translatedComment += CSharpFormat.enabled ? "\n\n" : "\n";   // ToMicrosoft() divides the paragraphs at an empty line
   }
 
   protected void handleAddList(DoxygenEntity tag, ref string translatedComment, string tagName = "") {
@@ -226,7 +294,7 @@ public class CSharpDocConverter : DoxygenTranslator {
     eraseAllNewLine(ref paragraph);
     trimWhitespace(ref paragraph);
     eraseTrailingSpaceNewLines(ref paragraph);
-    escapeSpecificCharacters(ref paragraph);
+    EscapeWhole(ref paragraph);
 
     translatedComment += paragraph;
 
@@ -244,7 +312,7 @@ public class CSharpDocConverter : DoxygenTranslator {
     // Remove the last newline to prevent doubling the newline already present after \endverbatim
     trimWhitespace(ref verb); // Needed to catch trailing newline below
     eraseTrailingSpaceNewLines(ref verb);
-    escapeSpecificCharacters(ref verb);
+    EscapeWhole(ref verb);
 
     translatedComment += verb;
   }
@@ -315,7 +383,7 @@ public class CSharpDocConverter : DoxygenTranslator {
 
     // Try and remove leading newline, which is present for block \code
     // command:
-    escapeSpecificCharacters(ref code);
+    EscapeWhole(ref code);
     eraseLeadingNewLine(ref code);
     trimWhitespace(ref code);
 
@@ -369,13 +437,13 @@ public class CSharpDocConverter : DoxygenTranslator {
   }
 
   protected void handlePlainString(DoxygenEntity tag, ref string translatedComment, string arg) {
-    translatedComment += tag.data;
+    translatedComment += Escape(tag.data);
   }
 
   protected void handleTagVerbatim(DoxygenEntity tag, ref string translatedComment, string arg) {
     translatedComment += arg;
     foreach (DoxygenEntity it in tag.entityList) {
-      translatedComment += it.data;
+      translatedComment += Escape(it.data);
     }
   }
 
@@ -387,8 +455,14 @@ public class CSharpDocConverter : DoxygenTranslator {
 
   protected void handleTagSee(DoxygenEntity tag, ref string translatedComment, string arg) {
     string seeAlso = translateSubtree(tag);
-    escapeSpecificCharacters(ref seeAlso);
+    EscapeWhole(ref seeAlso);
     replaceAll(ref seeAlso, "::", ".");
+
+    if (CSharpFormat.enabled) {
+      // A cref must name a C# symbol, and the text has C names.
+      translatedComment += "See also: " + seeAlso.Trim(' ', '\t', '\r', '\n') + "\n";
+      return;
+    }
 
     // One <seealso> for each name in a list separated by spaces or commas, such as '\sa foo(int), bar'.
     // Parameter lists are removed. An alternative would be to try and convert them into C# types similar to the Java implementation.
@@ -426,7 +500,7 @@ public class CSharpDocConverter : DoxygenTranslator {
   protected void handleTagIf(DoxygenEntity tag, ref string translatedComment, string arg) {
     translatedComment += arg;
     if (tag.entityList.Count > 0) {
-      translatedComment += tag.entityList[0].data;
+      translatedComment += Escape(tag.entityList[0].data);
       tag.entityList.RemoveAt(0);
       translatedComment += " {" + translateSubtree(tag) + "}";
     }
@@ -435,7 +509,7 @@ public class CSharpDocConverter : DoxygenTranslator {
   protected void handleTagWord(DoxygenEntity tag, ref string translatedComment, string arg) {
     translatedComment += arg + ": ";
     if (tag.entityList.Count > 0)
-      translatedComment += tag.entityList[0].data;
+      translatedComment += Escape(tag.entityList[0].data);
     tag.entityList.RemoveAt(0);  // C++ is undefined for an empty list. C# throws.
     translatedComment += translateSubtree(tag);
     translatedComment += "\n";
@@ -446,10 +520,10 @@ public class CSharpDocConverter : DoxygenTranslator {
       return;
     tag.entityList.RemoveAt(0);
     translatedComment += "Image: ";
-    translatedComment += tag.entityList[0].data;
+    translatedComment += Escape(tag.entityList[0].data);
     tag.entityList.RemoveAt(0);
     if (tag.entityList.Count > 0)
-      translatedComment += "(" + tag.entityList[0].data + ")";
+      translatedComment += "(" + Escape(tag.entityList[0].data) + ")";
   }
 
   protected void handleTagParam(DoxygenEntity tag, ref string translatedComment, string arg) {
@@ -469,7 +543,14 @@ public class CSharpDocConverter : DoxygenTranslator {
 
     string paramValue = getParamValue(paramName);
 
-    translatedComment += "<param name=\"" + paramName + "\">";
+    // The C# name of a keyword has a suffix, as in makeParameterName().
+    string name = paramName;
+    for (Node p = Getattr(currentNode, "parms"); CSharpFormat.enabled && p != null; p = nextSibling(p)) {
+      if (Cmp(Getattr(p, "name"), paramName) == 0)
+        name = Char(Swig_name_make(p, null, Getattr(p, "name"), null, null));
+    }
+
+    translatedComment += "<param name=\"" + name + "\">";
 
     translatedComment += translateSubtree(tag);
     eraseTrailingSpaceNewLines(ref translatedComment);
@@ -497,12 +578,12 @@ public class CSharpDocConverter : DoxygenTranslator {
     string paramType = getParamType(paramName);
     string paramValue = getParamValue(paramName);
 
-    translatedComment += "<exception cref=\"" + paramName + "\">";
+    translatedComment += CSharpFormat.enabled ? "<remarks>Throws " + Escape(paramName) + ": " : "<exception cref=\"" + paramName + "\">";
 
     translatedComment += translateSubtree(tag);
     eraseTrailingSpaceNewLines(ref translatedComment);
 
-    translatedComment += "</exception> \n";
+    translatedComment += CSharpFormat.enabled ? "</remarks>\n" : "</exception> \n";
   }
 
   protected void handleTagRef(DoxygenEntity tag, ref string translatedComment, string arg) {
@@ -522,7 +603,7 @@ public class CSharpDocConverter : DoxygenTranslator {
     if (tag.entityList.Count != 0) {
       anchorText = tag.entityList[0].data;
     }
-    translatedComment += "\\ref " + anchorText;
+    translatedComment += "\\ref " + Escape(anchorText);
   }
 
   protected void handleTagWrap(DoxygenEntity tag, ref string translatedComment, string arg) {
@@ -543,7 +624,7 @@ public class CSharpDocConverter : DoxygenTranslator {
       // end html tag, for example "</ul>
       // translatedComment += "</" + arg.substr(1) + ">";
     } else {
-      translatedComment += arg + htmlTagArgs;
+      translatedComment += arg + Escape(htmlTagArgs);
     }
   }
 
@@ -563,7 +644,7 @@ public class CSharpDocConverter : DoxygenTranslator {
     string htmlTagArgs = tag.data;
     if (htmlTagArgs == "/") {
       // end html tag, "</a>
-      translatedComment += " (" + m_url + ')';
+      translatedComment += " (" + Escape(m_url) + ')';
       m_url = "";
     } else {
       m_url = "";
@@ -642,7 +723,7 @@ public class CSharpDocConverter : DoxygenTranslator {
   // Handles HTML entities recognized by Doxygen, like &lt;, &copy;, ...
   protected void handleHtmlEntity(DoxygenEntity tag, ref string translatedComment, string arg) {
     // html entities
-    translatedComment += arg;
+    translatedComment += Escape(arg);
   }
 
   protected void handleNewLine(DoxygenEntity tag, ref string translatedComment, string arg) {

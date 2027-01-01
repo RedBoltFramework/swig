@@ -187,6 +187,9 @@ public partial class CSHARP : Language {
           } else {
             Swig_arg_error();
           }
+        } else if (strcmp(argv[i], "-msstyle") == 0) {
+          CSharpFormat.enabled = true;
+          Swig_mark_arg(i);
         } else if (strcmp(argv[i], "-doxygen") == 0) {
           doxygen = true;
           scan_doxygen_comments = 1;

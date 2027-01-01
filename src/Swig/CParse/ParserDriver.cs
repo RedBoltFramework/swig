@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using static Swig.parser_h;
 
 namespace Swig;
@@ -51,8 +52,11 @@ public static partial class parser_y {
     if (yypact_value_is_default(yyn))
       goto yydefault;
 
-    if (yychar == YYEMPTY)
-      yychar = yylex();
+    if (yychar == YYEMPTY) {
+      // The grammar does not accept a doc comment at each position. Drop such a comment; it is not a syntax error.
+      do yychar = yylex();
+      while (yychar is DOXYGENSTRING or DOXYGENPOSTSTRING && !yyaccepts(yyssp, yychar));
+    }
 
     if (yychar <= END) {
       yychar = END;
@@ -143,5 +147,27 @@ public static partial class parser_y {
     yyvs[++yyvsp] = yylval;
     yystate = yyn;
     goto yynewstate;
+  }
+
+  // Runs the reductions on a copy of the state stack, to find if the parser can shift the token.
+  private static bool yyaccepts(int yyssp, int yytoken) {
+    var states = new List<int>(yyss[..(yyssp + 1)]);
+    for (;;) {
+      int yyn = yypact[states[^1]];
+      int yyi = yyn + yytoken;
+      if (!yypact_value_is_default(yyn) && 0 <= yyi && yyi <= YYLAST && yycheck[yyi] == yytoken) {
+        if (yytable[yyi] > 0)
+          return true;
+        if (yytable_value_is_error(yytable[yyi]))
+          return false;
+        yyn = -yytable[yyi];
+      } else if ((yyn = yydefact[states[^1]]) == 0) {
+        return false;
+      }
+      states.RemoveRange(states.Count - yyr2[yyn], yyr2[yyn]);
+      int yylhs = yyr1[yyn] - YYNTOKENS;
+      int yyg = yypgoto[yylhs] + states[^1];
+      states.Add(0 <= yyg && yyg <= YYLAST && yycheck[yyg] == states[^1] ? yytable[yyg] : yydefgoto[yylhs]);
+    }
   }
 }
