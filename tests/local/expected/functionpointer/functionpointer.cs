@@ -22,18 +22,4 @@ public unsafe class functionpointer {
     Native.log(callback);
   }
 
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.functionpointer_Layout();
-    { Item value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Item", sizeof(Item), (byte*)&value.value - start); }
-    { Callbacks value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Callbacks", sizeof(Callbacks), (byte*)&value.simple - start, (byte*)&value.alias - start, (byte*)&value.function - start, (byte*)&value.find - start, (byte*)&value.fallback - start, (byte*)&value.arrays - start, (byte*)&value.log - start, (byte*)&value.nested - start, (byte*)&value.pointer - start, (byte*)&value.table - start, (byte*)&value.direct - start); }
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

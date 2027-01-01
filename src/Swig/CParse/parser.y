@@ -344,6 +344,7 @@
 %type <dtype>    initializer cpp_const exception_specification cv_ref_qualifier qualifiers_exception_specification;
 %type <dtype>    exception_specification_no_virt_specifier function_qualifiers;
 %type <str>      storage_class;
+%type <intvalue> opt_virtual
 %type <intvalue> storage_class_raw storage_class_list;
 %type <pl>       parms fn_parms rawparms varargs_parms ;
 %type <p>        parm_no_dox parm valparm valparms;
@@ -7020,7 +7021,7 @@ base_list      : base_specifier {
                }
                ;
 
-base_specifier : opt_virtual <intvalue>{
+base_specifier : opt_virtual[virtual] <intvalue>{
 		 $$ = cparse_line;
 	       }[line] idcolon variadic_opt {
 		 $$ = NewHash();
@@ -7035,13 +7036,14 @@ base_specifier : opt_virtual <intvalue>{
                  } else {
 		   Setattr($$,"access","public");
 		 }
+		 if ($virtual != 0) Setmeta($idcolon, "virtual", "1");
 		 if ($variadic_opt != 0) {
 		   SwigType_add_variadic(Getattr($$, "name"));
 		 }
                }
-	       | opt_virtual access_specifier <intvalue>{
+	       | opt_virtual[before] access_specifier <intvalue>{
 		 $$ = cparse_line;
-	       }[line] opt_virtual idcolon variadic_opt {
+	       }[line] opt_virtual[after] idcolon variadic_opt {
 		 $$ = NewHash();
 		 Setfile($$, cparse_file);
 		 Setline($$, $line);
@@ -7049,6 +7051,7 @@ base_specifier : opt_virtual <intvalue>{
 		 Setfile($idcolon, cparse_file);
 		 Setline($idcolon, $line);
 		 Setattr($$, "access", $access_specifier);
+		 if ($before != 0 || $after != 0) Setmeta($idcolon, "virtual", "1");
 		 if (Strcmp($access_specifier, "public") != 0) {
 		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile($$), Getline($$), "%s inheritance from base '%s' (ignored).\n", $access_specifier, SwigType_namestr($idcolon));
 		 }
@@ -7101,8 +7104,8 @@ classkeyopt    : classkey
                | %empty
                ;
 
-opt_virtual    : VIRTUAL
-               | %empty
+opt_virtual    : VIRTUAL { $$ = 1; }
+               | %empty { $$ = 0; }
                ;
 
 virt_specifier_seq : OVERRIDE {

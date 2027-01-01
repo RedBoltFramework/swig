@@ -33,17 +33,4 @@ public class emptydefault {
 
   public static void scalars(int a = default, uint b = default, Mode mode = 0) => scalars(a, b, mode, (int*)null);
 
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.emptydefault_Layout();
-    { Value value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Value", sizeof(Value), (byte*)&value.a - start); }
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

@@ -308,6 +308,7 @@ int IRoot::Shared = 6;
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -529,13 +530,15 @@ SWIGEXPORT void * SWIGSTDCALL CSharp_CreateLeaf() {
 }
 
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_handleclass_Layout() {
-  static const std::ptrdiff_t table[] = {
-    (const char *)static_cast<IMiddle *>(reinterpret_cast<IRoot *>(0x1000)) - (const char *)0x1000,
-    (const char *)static_cast<ILeaf *>(reinterpret_cast<IMiddle *>(0x1000)) - (const char *)0x1000,
-    (const char *)static_cast<ITwo *>(reinterpret_cast<IRoot *>(0x1000)) - (const char *)0x1000,
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+static_assert(std::is_polymorphic<IRoot>::value || !std::is_polymorphic<IMiddle>::value, "IMiddle: the offset 0 of the base class IRoot differs from C#");
+static_assert(sizeof(static_cast<IMiddle *>(static_cast<IRoot *>(nullptr))) != 0, "IMiddle: the offset 0 of the base class IRoot differs from C#");
+static_assert(std::is_polymorphic<IMiddle>::value || !std::is_polymorphic<ILeaf>::value, "ILeaf: the offset 0 of the base class IMiddle differs from C#");
+static_assert(sizeof(static_cast<ILeaf *>(static_cast<IMiddle *>(nullptr))) != 0, "ILeaf: the offset 0 of the base class IMiddle differs from C#");
+static_assert(std::is_polymorphic<IRoot>::value || !std::is_polymorphic<ITwo>::value, "ITwo: the offset 0 of the base class IRoot differs from C#");
+static_assert(sizeof(static_cast<ITwo *>(static_cast<IRoot *>(nullptr))) != 0, "ITwo: the offset 0 of the base class IRoot differs from C#");
 }
 
 #ifdef __cplusplus

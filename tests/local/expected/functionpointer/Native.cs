@@ -28,7 +28,4 @@ public unsafe class Native {
 
   [global::System.Runtime.InteropServices.DllImport("functionpointer", EntryPoint="CSharp_Callbacks_Init")]
   public static extern unsafe void Callbacks_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("functionpointer", EntryPoint="CSharp_functionpointer_Layout")]
-  public static extern unsafe void* functionpointer_Layout();
 }

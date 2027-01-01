@@ -307,6 +307,7 @@ inline int shorter(int a, const char *text = "%d", int b = 2, int *p = NULL, con
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -382,12 +383,49 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Item_Init(void *jarg1) {
     new (jarg1) Item{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_direct_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Part), offsetof(Part, X),
-    sizeof(Item), offsetof(Item, Kind), offsetof(Item, I), offsetof(Item, F), offsetof(Item, P), offsetof(Item, S), offsetof(Item, Numbers), offsetof(Item, Parts), offsetof(Item, Pointers), offsetof(Item, Names), offsetof(Item, Modes), offsetof(Item, Small), offsetof(Item, Large),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_direct_Part {
+  int m_X;
+};
+static_assert(sizeof(Part) == sizeof(SWIG_Cs_direct_Part), "Part: the size differs from C#");
+static_assert(offsetof(Part, X) == offsetof(SWIG_Cs_direct_Part, m_X), "Part: the offset of X differs from C#");
+template <class T> struct SWIG_Cs_direct_Vec {
+  int m_Size;
+  void * m_Data;
+};
+struct SWIG_Cs_direct_Item {
+  int m_Kind;
+  union {
+    int m_I;
+    float m_F;
+  } m__union1;
+  union {
+    void * m_P;
+    void * m_S;
+  } m__union2;
+  SWIG_Cs_direct_Vec<int> m_Numbers;
+  SWIG_Cs_direct_Vec<SWIG_Cs_direct_Part> m_Parts;
+  SWIG_Cs_direct_Vec<void *> m_Pointers;
+  SWIG_Cs_direct_Vec<void *> m_Names;
+  SWIG_Cs_direct_Vec<void> m_Modes;
+  SWIG_CsArray<int, 3> m_Small;
+  SWIG_CsArray<int, 20> m_Large;
+};
+static_assert(sizeof(Item) == sizeof(SWIG_Cs_direct_Item), "Item: the size differs from C#");
+static_assert(offsetof(Item, Kind) == offsetof(SWIG_Cs_direct_Item, m_Kind), "Item: the offset of Kind differs from C#");
+static_assert(offsetof(Item, I) == offsetof(SWIG_Cs_direct_Item, m__union1.m_I), "Item: the offset of I differs from C#");
+static_assert(offsetof(Item, F) == offsetof(SWIG_Cs_direct_Item, m__union1.m_F), "Item: the offset of F differs from C#");
+static_assert(offsetof(Item, P) == offsetof(SWIG_Cs_direct_Item, m__union2.m_P), "Item: the offset of P differs from C#");
+static_assert(offsetof(Item, S) == offsetof(SWIG_Cs_direct_Item, m__union2.m_S), "Item: the offset of S differs from C#");
+static_assert(offsetof(Item, Numbers) == offsetof(SWIG_Cs_direct_Item, m_Numbers), "Item: the offset of Numbers differs from C#");
+static_assert(offsetof(Item, Parts) == offsetof(SWIG_Cs_direct_Item, m_Parts), "Item: the offset of Parts differs from C#");
+static_assert(offsetof(Item, Pointers) == offsetof(SWIG_Cs_direct_Item, m_Pointers), "Item: the offset of Pointers differs from C#");
+static_assert(offsetof(Item, Names) == offsetof(SWIG_Cs_direct_Item, m_Names), "Item: the offset of Names differs from C#");
+static_assert(offsetof(Item, Modes) == offsetof(SWIG_Cs_direct_Item, m_Modes), "Item: the offset of Modes differs from C#");
+static_assert(offsetof(Item, Small) == offsetof(SWIG_Cs_direct_Item, m_Small), "Item: the offset of Small differs from C#");
+static_assert(offsetof(Item, Large) == offsetof(SWIG_Cs_direct_Item, m_Large), "Item: the offset of Large differs from C#");
 }
 
 #ifdef __cplusplus

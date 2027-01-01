@@ -260,7 +260,8 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `$csfunctionpointer` in a C# typemap | The type `delegate* unmanaged<A, B, R>` of a function pointer, see below | `functionPointer` in `csharp_local.cs` |
 | `%pragma(csharp) inlinearrays="public"` | Writes the types `InlineArray<N>` and `Pointer<T>` that the output uses. The value is the access modifier | `emitInlineArrays` in `csharp_local.cs` |
 | `%pragma(csharp) bitfields="microsoft"` | Value and field handle structs have the bitfield layout of MSVC and MinGW | `layoutBitFields` in `csharp_local.cs` |
-| `%pragma(csharp) checksize="<C++ type>=<C# type>"` | `VerifyLayout()` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
+| `%pragma(csharp) checksize="<C++ type>=<C# type>"` | A `static_assert` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
+| `%pragma(csharp) externlayout="<C# type>=<C++ type>[<count>]"` | Gives the layout of a C# type that the module does not write, for example `"Vector3=float[3]"`. The count is optional | `externLayout` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
 | `-msstyle` | The C# output has Allman braces and 4-space indentation. With `-doxygen`, the comments are Microsoft XML | `csharpformat.cs`, `csharpdoc.cs` |
 
@@ -324,13 +325,17 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - A method pins the struct in the variable `swigCPtr` during the call. Do not declare `swigCPtr` in `csbody`.
 - A bitfield is a property. Its storage is in private byte fields `_bits<n>`. The layout is that of the Itanium C++ ABI.
   MSVC and MinGW start a new unit for each bitfield type of a different size. `%pragma(csharp) bitfields="microsoft"` selects that layout.
-  A struct where only a bitfield has the largest alignment has a wrong size. `VerifyLayout()` compares the position of each bitfield and finds these cases.
+  A struct where only a bitfield has the largest alignment has a wrong size. The `static_assert` of the size finds these cases.
+  No assertion compares the position of a bitfield. `offsetof` does not accept a bitfield.
   An enum bitfield is unsigned.
 - The variables `$1_dim0`, ... of `csfield` are numbers, also when the size is an expression, as for `cs:constresolve`. A size without a known value is an error. `E::X` is also correct for an unscoped enum `E`.
 - The C# compiler must support `UnscopedRef` for the inherited fields (.NET 7).
 - The intermediary class gets `<T>_Init(void *)`, which does `new (p) T{}`. In `csbody`, write `$imclassname.$csclazznameInit(p)`.
-- The module class gets `VerifyLayout()`. It throws if the size or a field offset of a struct is different from C++. Call it one time at startup or in a test.
-- A private field and an ignored field are not in the struct. `VerifyLayout()` finds a wrong size or offset.
+- The C++ wrapper has a `static_assert` for the size of each struct and for the offset of each field. There is no check at run time.
+  The wrapper writes a C++ mirror struct with the C# field types, thus the C++ compiler gives the values of each target.
+  `StructLayout` with `Size` or `Pack` is a part of the mirror. `Size` must be a multiple of the alignment.
+  The layout of `kind="fieldhandle"` ignores these attributes.
+- A private field and an ignored field are not in the struct. The `static_assert` finds a wrong size or offset.
 - The members of an anonymous union are `ref` properties. If only one member is not ignored, it is a normal field. Their storage is the field `_union<n>` with an explicit layout.
 - A union with a name has an explicit layout, with all fields at offset 0. It cannot have a bitfield.
 - `union { ... } info;` needs `%feature("unnamedtype", "Type")`. Without the feature, the field is not in the output.
@@ -347,7 +352,7 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - Each public field is a field, as for `kind="value"`. The typemap `cscode` adds text. Methods are not in the output.
 - In all typemaps, `$csclassname` of an instance is `Vec<A>`. `A` is the `csfield` type of the argument. A pointer `A*` is `Pointer<A>`.
 - An argument that is not a type is not in the C# name. The layout of the fields must not depend on it.
-- `VerifyLayout()` compares an instance only as a field of a different struct.
+- A `static_assert` compares an instance of a generic struct only as a field of a different struct.
 
 `kind="handle"`: a struct with one pointer.
 
@@ -356,13 +361,15 @@ A proxy with a kind has no C# base class. It uses `csbody`, not `csbody_derived`
 - Only the first base class counts. Each other base class gives warning 833, and its methods are not copied.
 - Each base class must also be a handle class of the same module.
 - A copied method gives the pointer of the derived class to the function of the base class. Thus the base class must be at offset 0.
-  `VerifyLayout()` throws if it is not. A virtual base class is a C++ compile error.
+  A `static_assert` fails if only the derived class has virtual functions. The generator gives an error if the base class is not the first one.
+  An unknown or ignored base class before it is also an error.
+  A virtual, protected or private base class is an error.
 - With `-jobs`, one process emits a class and its base classes if the input has a `kind` attribute.
 
 `kind="fieldhandle"`: a handle with a property for each field. It needs `-c++`. The rules of `kind="handle"` also apply.
 
 - The nested struct `public struct Layout` has the fields, with the rules of `kind="value"`. The base classes must have the same kind.
-- `VerifyLayout()` compares `Layout` with C++. There is no `<T>_Init` function.
+- The `static_assert` compares `Layout` with C++. There is no `<T>_Init` function.
 - The property of a field is `public ref <csfield> <name> => ref ...;`. It refers to the C++ object in the variable `swigCPtr`, which `csbody` declares.
 - The attribute `property` of the typemap `csfield` replaces the text after `public`. `$name` is the name, and `$field` is the field as an lvalue.
   Use it for a field that contains a different `fieldhandle` class. Its storage type is `$csclassname.Layout`:

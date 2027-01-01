@@ -297,14 +297,7 @@ struct Leaf : public Base {
 
 #include <cstddef>
 #include <new>
-template <class T, class F> static std::ptrdiff_t SWIG_FirstBit(F set) {
-  alignas(T) unsigned char bytes[sizeof(T)] = {};
-  set(*(T *)bytes);
-  std::ptrdiff_t bit = 0;
-  while (bit < (std::ptrdiff_t)sizeof(T) * 8 && !(bytes[bit / 8] >> (bit % 8) & 1))
-    bit++;
-  return bit;
-}
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -324,13 +317,33 @@ SWIGEXPORT int SWIGSTDCALL CSharp_Base_Sum(void * jarg1, int jarg2) {
 }
 
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_fieldhandle_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Part), offsetof(Part, Value),
-    sizeof(Base), offsetof(Base, Id), SWIG_FirstBit<Base>([](Base &value) { value.Open = (decltype(value.Open))1; }), SWIG_FirstBit<Base>([](Base &value) { value.Dirty = (decltype(value.Dirty))1; }),
-    sizeof(Leaf), offsetof(Leaf, Id), offsetof(Leaf, Next), offsetof(Leaf, Nested), offsetof(Leaf, Parts), SWIG_FirstBit<Leaf>([](Leaf &value) { value.Bits = (decltype(value.Bits))1; }), SWIG_FirstBit<Leaf>([](Leaf &value) { value.Open = (decltype(value.Open))1; }), SWIG_FirstBit<Leaf>([](Leaf &value) { value.Dirty = (decltype(value.Dirty))1; }),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_fieldhandle_Part_Layout {
+  int m_Value;
+};
+static_assert(sizeof(Part) == sizeof(SWIG_Cs_fieldhandle_Part_Layout), "Part: the size differs from C#");
+static_assert(offsetof(Part, Value) == offsetof(SWIG_Cs_fieldhandle_Part_Layout, m_Value), "Part: the offset of Value differs from C#");
+struct SWIG_Cs_fieldhandle_Base_Layout {
+  int m_Id;
+  unsigned char m__bits0;
+};
+static_assert(sizeof(Base) == sizeof(SWIG_Cs_fieldhandle_Base_Layout), "Base: the size differs from C#");
+static_assert(offsetof(Base, Id) == offsetof(SWIG_Cs_fieldhandle_Base_Layout, m_Id), "Base: the offset of Id differs from C#");
+struct SWIG_Cs_fieldhandle_Leaf_Layout {
+  SWIG_Cs_fieldhandle_Base_Layout m_Base;
+  int m_Id;
+  void * m_Next;
+  SWIG_Cs_fieldhandle_Part_Layout m_Nested;
+  SWIG_CsArray<SWIG_Cs_fieldhandle_Part_Layout, 3> m_Parts;
+  unsigned char m__bits0;
+};
+static_assert(sizeof(Leaf) == sizeof(SWIG_Cs_fieldhandle_Leaf_Layout), "Leaf: the size differs from C#");
+static_assert(offsetof(Leaf, Id) == offsetof(SWIG_Cs_fieldhandle_Leaf_Layout, m_Id), "Leaf: the offset of Id differs from C#");
+static_assert(offsetof(Leaf, Next) == offsetof(SWIG_Cs_fieldhandle_Leaf_Layout, m_Next), "Leaf: the offset of Next differs from C#");
+static_assert(offsetof(Leaf, Nested) == offsetof(SWIG_Cs_fieldhandle_Leaf_Layout, m_Nested), "Leaf: the offset of Nested differs from C#");
+static_assert(offsetof(Leaf, Parts) == offsetof(SWIG_Cs_fieldhandle_Leaf_Layout, m_Parts), "Leaf: the offset of Parts differs from C#");
 }
 
 #ifdef __cplusplus

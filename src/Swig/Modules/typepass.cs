@@ -290,6 +290,10 @@ public static partial class typepass_cxx {
 
             if (tname != null)
               Delete(tname);
+            // The order of the bases in "bases" is not sufficient to find the base at offset 0.
+            // A null "ilist" here means that SWIG skipped the first base.
+            if (ni == 0 && ispublic != 0 && ilist == null)
+              Setattr(cls, "unknownfirstbase", "1");
             if (bcls == null) {
               if (clsforward == 0 && !GetFlag(cls, "feature:ignore")) {
                 if (ispublic != 0 && Getmeta(bname, "already_warned") == null) {

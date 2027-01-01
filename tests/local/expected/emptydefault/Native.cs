@@ -34,7 +34,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("emptydefault", EntryPoint="CSharp_Value_Init")]
   public static extern unsafe void Value_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("emptydefault", EntryPoint="CSharp_emptydefault_Layout")]
-  public static extern unsafe void* emptydefault_Layout();
 }

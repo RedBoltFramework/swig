@@ -16,7 +16,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("valueclass_msbits", EntryPoint="CSharp_Derived_Init")]
   public static extern unsafe void Derived_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("valueclass_msbits", EntryPoint="CSharp_valueclass_msbits_Layout")]
-  public static extern unsafe void* valueclass_msbits_Layout();
 }

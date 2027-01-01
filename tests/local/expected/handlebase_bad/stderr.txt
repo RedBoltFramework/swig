@@ -1,0 +1,6 @@
+handlebase_bad.i:30: Warning 401: Nothing known about base class 'Unknown'. Ignored.
+handlebase_bad.i:30: Error: The handle class D can be incorrect: B is not its first base class.
+handlebase_bad.i:31: Error: The handle class Protected cannot have a virtual, protected or private base class.
+handlebase_bad.i:32: Error: The handle class Private cannot have a virtual, protected or private base class.
+handlebase_bad.i:33: Error: The handle class Virtual cannot have a virtual, protected or private base class.
+handlebase_bad.i:34: Error: The handle class VirtualAfter cannot have a virtual, protected or private base class.

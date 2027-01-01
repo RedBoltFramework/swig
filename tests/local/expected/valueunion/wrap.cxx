@@ -349,14 +349,6 @@ namespace N {
 #include <cstddef>
 #include <new>
 #include <type_traits>
-template <class T, class F> static std::ptrdiff_t SWIG_FirstBit(F set) {
-  alignas(T) unsigned char bytes[sizeof(T)] = {};
-  set(*(T *)bytes);
-  std::ptrdiff_t bit = 0;
-  while (bit < (std::ptrdiff_t)sizeof(T) * 8 && !(bytes[bit / 8] >> (bit % 8) & 1))
-    bit++;
-  return bit;
-}
 
 #ifdef __cplusplus
 extern "C" {
@@ -428,32 +420,189 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Derived_Init(void *jarg1) {
     new (jarg1) N::Derived{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_valueunion_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(KeyEvent), offsetof(KeyEvent, type), offsetof(KeyEvent, key),
-    sizeof(WheelEvent), offsetof(WheelEvent, type), offsetof(WheelEvent, x), offsetof(WheelEvent, y),
-    sizeof(Event), offsetof(Event, type), offsetof(Event, key), offsetof(Event, wheel), offsetof(Event, keys), offsetof(Event, number), offsetof(Event, padding),
-    sizeof(decltype(decltype(WindowInfo::info)::x11)), offsetof(decltype(decltype(WindowInfo::info)::x11), display), offsetof(decltype(decltype(WindowInfo::info)::x11), window),
-    sizeof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep)), offsetof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep), a), offsetof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep), b),
-    sizeof(decltype(decltype(WindowInfo::info)::wl)), offsetof(decltype(decltype(WindowInfo::info)::wl), surface), offsetof(decltype(decltype(WindowInfo::info)::wl), deep), offsetof(decltype(decltype(WindowInfo::info)::wl), keys),
-    sizeof(decltype(WindowInfo::info)), offsetof(decltype(WindowInfo::info), x11), offsetof(decltype(WindowInfo::info), wl), offsetof(decltype(WindowInfo::info), dummy),
-    sizeof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>), offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>, x), offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>, y),
-    sizeof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::pointer)>>), offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::pointer)>>, first),
-    sizeof(WindowInfo), offsetof(WindowInfo, version), offsetof(WindowInfo, info), offsetof(WindowInfo, points), offsetof(WindowInfo, pointer), offsetof(WindowInfo, last),
-    sizeof(Nested::Named), offsetof(Nested::Named, v),
-    sizeof(Nested::Choice), offsetof(Nested::Choice, i), offsetof(Nested::Choice, d),
-    sizeof(decltype(Nested::mixed)), offsetof(decltype(Nested::mixed), w), offsetof(decltype(Nested::mixed), p), offsetof(decltype(Nested::mixed), q),
-    sizeof(Nested), offsetof(Nested, named), offsetof(Nested, choice), offsetof(Nested, mixed), offsetof(Nested, end),
-    sizeof(Callbacks), offsetof(Callbacks, direct), offsetof(Callbacks, alias), offsetof(Callbacks, hidden), offsetof(Callbacks, tail),
-    sizeof(N::Item), offsetof(N::Item, value),
-    sizeof(decltype(N::Base::first)), offsetof(decltype(N::Base::first), mode), offsetof(decltype(N::Base::first), item),
-    sizeof(N::Base), offsetof(N::Base, first), offsetof(N::Base, second),
-    sizeof(decltype(N::Derived::bits)), SWIG_FirstBit<decltype(N::Derived::bits)>([](decltype(N::Derived::bits) &value) { value.low = (decltype(value.low))1; }), SWIG_FirstBit<decltype(N::Derived::bits)>([](decltype(N::Derived::bits) &value) { value.high = (decltype(value.high))1; }), offsetof(decltype(N::Derived::bits), rest),
-    sizeof(N::Derived), offsetof(N::Derived, bits), offsetof(N::Derived, first), offsetof(N::Derived, second),
-    sizeof(decltype(N::Handle::data)), offsetof(decltype(N::Handle::data), i), offsetof(decltype(N::Handle::data), d),
-    sizeof(N::Handle), offsetof(N::Handle, id), offsetof(N::Handle, data),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_valueunion_KeyEvent {
+  unsigned int m_type;
+  int m_key;
+};
+static_assert(sizeof(KeyEvent) == sizeof(SWIG_Cs_valueunion_KeyEvent), "KeyEvent: the size differs from C#");
+static_assert(offsetof(KeyEvent, type) == offsetof(SWIG_Cs_valueunion_KeyEvent, m_type), "KeyEvent: the offset of type differs from C#");
+static_assert(offsetof(KeyEvent, key) == offsetof(SWIG_Cs_valueunion_KeyEvent, m_key), "KeyEvent: the offset of key differs from C#");
+struct SWIG_Cs_valueunion_WheelEvent {
+  unsigned int m_type;
+  float m_x;
+  float m_y;
+};
+static_assert(sizeof(WheelEvent) == sizeof(SWIG_Cs_valueunion_WheelEvent), "WheelEvent: the size differs from C#");
+static_assert(offsetof(WheelEvent, type) == offsetof(SWIG_Cs_valueunion_WheelEvent, m_type), "WheelEvent: the offset of type differs from C#");
+static_assert(offsetof(WheelEvent, x) == offsetof(SWIG_Cs_valueunion_WheelEvent, m_x), "WheelEvent: the offset of x differs from C#");
+static_assert(offsetof(WheelEvent, y) == offsetof(SWIG_Cs_valueunion_WheelEvent, m_y), "WheelEvent: the offset of y differs from C#");
+union SWIG_Cs_valueunion_Event {
+  unsigned int m_type;
+  SWIG_Cs_valueunion_KeyEvent m_key;
+  SWIG_Cs_valueunion_WheelEvent m_wheel;
+  SWIG_CsArray<SWIG_Cs_valueunion_KeyEvent, 3> m_keys;
+  double m_number;
+  SWIG_CsArray<unsigned char, 128> m_padding;
+};
+static_assert(sizeof(Event) == sizeof(SWIG_Cs_valueunion_Event), "Event: the size differs from C#");
+static_assert(offsetof(Event, type) == offsetof(SWIG_Cs_valueunion_Event, m_type), "Event: the offset of type differs from C#");
+static_assert(offsetof(Event, key) == offsetof(SWIG_Cs_valueunion_Event, m_key), "Event: the offset of key differs from C#");
+static_assert(offsetof(Event, wheel) == offsetof(SWIG_Cs_valueunion_Event, m_wheel), "Event: the offset of wheel differs from C#");
+static_assert(offsetof(Event, keys) == offsetof(SWIG_Cs_valueunion_Event, m_keys), "Event: the offset of keys differs from C#");
+static_assert(offsetof(Event, number) == offsetof(SWIG_Cs_valueunion_Event, m_number), "Event: the offset of number differs from C#");
+static_assert(offsetof(Event, padding) == offsetof(SWIG_Cs_valueunion_Event, m_padding), "Event: the offset of padding differs from C#");
+struct SWIG_Cs_valueunion_WindowInfo_infoType_x11Type {
+  void * m_display;
+  unsigned int m_window;
+};
+static_assert(sizeof(decltype(decltype(WindowInfo::info)::x11)) == sizeof(SWIG_Cs_valueunion_WindowInfo_infoType_x11Type), "WindowInfo.infoType.x11Type: the size differs from C#");
+static_assert(offsetof(decltype(decltype(WindowInfo::info)::x11), display) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_x11Type, m_display), "WindowInfo.infoType.x11Type: the offset of display differs from C#");
+static_assert(offsetof(decltype(decltype(WindowInfo::info)::x11), window) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_x11Type, m_window), "WindowInfo.infoType.x11Type: the offset of window differs from C#");
+union SWIG_Cs_valueunion_WindowInfo_infoType_wlType_deepType {
+  int m_a;
+  float m_b;
+};
+static_assert(sizeof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep)) == sizeof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType_deepType), "WindowInfo.infoType.wlType.deepType: the size differs from C#");
+static_assert(offsetof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep), a) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType_deepType, m_a), "WindowInfo.infoType.wlType.deepType: the offset of a differs from C#");
+static_assert(offsetof(decltype(decltype(decltype(WindowInfo::info)::wl)::deep), b) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType_deepType, m_b), "WindowInfo.infoType.wlType.deepType: the offset of b differs from C#");
+struct SWIG_Cs_valueunion_WindowInfo_infoType_wlType {
+  void * m_surface;
+  SWIG_Cs_valueunion_WindowInfo_infoType_wlType_deepType m_deep;
+  SWIG_CsArray<SWIG_Cs_valueunion_KeyEvent, 2> m_keys;
+};
+static_assert(sizeof(decltype(decltype(WindowInfo::info)::wl)) == sizeof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType), "WindowInfo.infoType.wlType: the size differs from C#");
+static_assert(offsetof(decltype(decltype(WindowInfo::info)::wl), surface) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType, m_surface), "WindowInfo.infoType.wlType: the offset of surface differs from C#");
+static_assert(offsetof(decltype(decltype(WindowInfo::info)::wl), deep) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType, m_deep), "WindowInfo.infoType.wlType: the offset of deep differs from C#");
+static_assert(offsetof(decltype(decltype(WindowInfo::info)::wl), keys) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType_wlType, m_keys), "WindowInfo.infoType.wlType: the offset of keys differs from C#");
+union SWIG_Cs_valueunion_WindowInfo_infoType {
+  SWIG_Cs_valueunion_WindowInfo_infoType_x11Type m_x11;
+  SWIG_Cs_valueunion_WindowInfo_infoType_wlType m_wl;
+  int m_dummy;
+};
+static_assert(sizeof(decltype(WindowInfo::info)) == sizeof(SWIG_Cs_valueunion_WindowInfo_infoType), "WindowInfo.infoType: the size differs from C#");
+static_assert(offsetof(decltype(WindowInfo::info), x11) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType, m_x11), "WindowInfo.infoType: the offset of x11 differs from C#");
+static_assert(offsetof(decltype(WindowInfo::info), wl) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType, m_wl), "WindowInfo.infoType: the offset of wl differs from C#");
+static_assert(offsetof(decltype(WindowInfo::info), dummy) == offsetof(SWIG_Cs_valueunion_WindowInfo_infoType, m_dummy), "WindowInfo.infoType: the offset of dummy differs from C#");
+struct SWIG_Cs_valueunion_WindowInfo_pointsType {
+  int m_x;
+  int m_y;
+};
+static_assert(sizeof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>) == sizeof(SWIG_Cs_valueunion_WindowInfo_pointsType), "WindowInfo.pointsType: the size differs from C#");
+static_assert(offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>, x) == offsetof(SWIG_Cs_valueunion_WindowInfo_pointsType, m_x), "WindowInfo.pointsType: the offset of x differs from C#");
+static_assert(offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::points)>>, y) == offsetof(SWIG_Cs_valueunion_WindowInfo_pointsType, m_y), "WindowInfo.pointsType: the offset of y differs from C#");
+struct SWIG_Cs_valueunion_WindowInfo_pointerType {
+  int m_first;
+};
+static_assert(sizeof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::pointer)>>) == sizeof(SWIG_Cs_valueunion_WindowInfo_pointerType), "WindowInfo.pointerType: the size differs from C#");
+static_assert(offsetof(std::remove_pointer_t<std::remove_all_extents_t<decltype(WindowInfo::pointer)>>, first) == offsetof(SWIG_Cs_valueunion_WindowInfo_pointerType, m_first), "WindowInfo.pointerType: the offset of first differs from C#");
+struct SWIG_Cs_valueunion_WindowInfo {
+  int m_version;
+  SWIG_Cs_valueunion_WindowInfo_infoType m_info;
+  SWIG_CsArray<SWIG_Cs_valueunion_WindowInfo_pointsType, 4> m_points;
+  void * m_pointer;
+  int m_last;
+};
+static_assert(sizeof(WindowInfo) == sizeof(SWIG_Cs_valueunion_WindowInfo), "WindowInfo: the size differs from C#");
+static_assert(offsetof(WindowInfo, version) == offsetof(SWIG_Cs_valueunion_WindowInfo, m_version), "WindowInfo: the offset of version differs from C#");
+static_assert(offsetof(WindowInfo, info) == offsetof(SWIG_Cs_valueunion_WindowInfo, m_info), "WindowInfo: the offset of info differs from C#");
+static_assert(offsetof(WindowInfo, points) == offsetof(SWIG_Cs_valueunion_WindowInfo, m_points), "WindowInfo: the offset of points differs from C#");
+static_assert(offsetof(WindowInfo, pointer) == offsetof(SWIG_Cs_valueunion_WindowInfo, m_pointer), "WindowInfo: the offset of pointer differs from C#");
+static_assert(offsetof(WindowInfo, last) == offsetof(SWIG_Cs_valueunion_WindowInfo, m_last), "WindowInfo: the offset of last differs from C#");
+struct SWIG_Cs_valueunion_Nested_Named {
+  int m_v;
+};
+static_assert(sizeof(Nested::Named) == sizeof(SWIG_Cs_valueunion_Nested_Named), "Nested.Named: the size differs from C#");
+static_assert(offsetof(Nested::Named, v) == offsetof(SWIG_Cs_valueunion_Nested_Named, m_v), "Nested.Named: the offset of v differs from C#");
+union SWIG_Cs_valueunion_Nested_Choice {
+  int m_i;
+  double m_d;
+};
+static_assert(sizeof(Nested::Choice) == sizeof(SWIG_Cs_valueunion_Nested_Choice), "Nested.Choice: the size differs from C#");
+static_assert(offsetof(Nested::Choice, i) == offsetof(SWIG_Cs_valueunion_Nested_Choice, m_i), "Nested.Choice: the offset of i differs from C#");
+static_assert(offsetof(Nested::Choice, d) == offsetof(SWIG_Cs_valueunion_Nested_Choice, m_d), "Nested.Choice: the offset of d differs from C#");
+struct SWIG_Cs_valueunion_Nested_mixedType {
+  int m_w;
+  union {
+    int m_p;
+    float m_q;
+  } m__union1;
+};
+static_assert(sizeof(decltype(Nested::mixed)) == sizeof(SWIG_Cs_valueunion_Nested_mixedType), "Nested.mixedType: the size differs from C#");
+static_assert(offsetof(decltype(Nested::mixed), w) == offsetof(SWIG_Cs_valueunion_Nested_mixedType, m_w), "Nested.mixedType: the offset of w differs from C#");
+static_assert(offsetof(decltype(Nested::mixed), p) == offsetof(SWIG_Cs_valueunion_Nested_mixedType, m__union1.m_p), "Nested.mixedType: the offset of p differs from C#");
+static_assert(offsetof(decltype(Nested::mixed), q) == offsetof(SWIG_Cs_valueunion_Nested_mixedType, m__union1.m_q), "Nested.mixedType: the offset of q differs from C#");
+struct SWIG_Cs_valueunion_Nested {
+  SWIG_Cs_valueunion_Nested_Named m_named;
+  SWIG_Cs_valueunion_Nested_Choice m_choice;
+  SWIG_Cs_valueunion_Nested_mixedType m_mixed;
+  int m_end;
+};
+static_assert(sizeof(Nested) == sizeof(SWIG_Cs_valueunion_Nested), "Nested: the size differs from C#");
+static_assert(offsetof(Nested, named) == offsetof(SWIG_Cs_valueunion_Nested, m_named), "Nested: the offset of named differs from C#");
+static_assert(offsetof(Nested, choice) == offsetof(SWIG_Cs_valueunion_Nested, m_choice), "Nested: the offset of choice differs from C#");
+static_assert(offsetof(Nested, mixed) == offsetof(SWIG_Cs_valueunion_Nested, m_mixed), "Nested: the offset of mixed differs from C#");
+static_assert(offsetof(Nested, end) == offsetof(SWIG_Cs_valueunion_Nested, m_end), "Nested: the offset of end differs from C#");
+struct SWIG_Cs_valueunion_Callbacks {
+  void * m_direct;
+  void * m_alias;
+  void * m_hidden;
+  int m_tail;
+};
+static_assert(sizeof(Callbacks) == sizeof(SWIG_Cs_valueunion_Callbacks), "Callbacks: the size differs from C#");
+static_assert(offsetof(Callbacks, direct) == offsetof(SWIG_Cs_valueunion_Callbacks, m_direct), "Callbacks: the offset of direct differs from C#");
+static_assert(offsetof(Callbacks, alias) == offsetof(SWIG_Cs_valueunion_Callbacks, m_alias), "Callbacks: the offset of alias differs from C#");
+static_assert(offsetof(Callbacks, hidden) == offsetof(SWIG_Cs_valueunion_Callbacks, m_hidden), "Callbacks: the offset of hidden differs from C#");
+static_assert(offsetof(Callbacks, tail) == offsetof(SWIG_Cs_valueunion_Callbacks, m_tail), "Callbacks: the offset of tail differs from C#");
+struct SWIG_Cs_valueunion_Item {
+  int m_value;
+};
+static_assert(sizeof(N::Item) == sizeof(SWIG_Cs_valueunion_Item), "Item: the size differs from C#");
+static_assert(offsetof(N::Item, value) == offsetof(SWIG_Cs_valueunion_Item, m_value), "Item: the offset of value differs from C#");
+union SWIG_Cs_valueunion_Base_firstType {
+  int m_mode;
+  SWIG_Cs_valueunion_Item m_item;
+};
+static_assert(sizeof(decltype(N::Base::first)) == sizeof(SWIG_Cs_valueunion_Base_firstType), "Base.firstType: the size differs from C#");
+static_assert(offsetof(decltype(N::Base::first), mode) == offsetof(SWIG_Cs_valueunion_Base_firstType, m_mode), "Base.firstType: the offset of mode differs from C#");
+static_assert(offsetof(decltype(N::Base::first), item) == offsetof(SWIG_Cs_valueunion_Base_firstType, m_item), "Base.firstType: the offset of item differs from C#");
+struct SWIG_Cs_valueunion_Base {
+  SWIG_Cs_valueunion_Base_firstType m_first;
+  SWIG_Cs_valueunion_Base_firstType m_second;
+};
+static_assert(sizeof(N::Base) == sizeof(SWIG_Cs_valueunion_Base), "Base: the size differs from C#");
+static_assert(offsetof(N::Base, first) == offsetof(SWIG_Cs_valueunion_Base, m_first), "Base: the offset of first differs from C#");
+static_assert(offsetof(N::Base, second) == offsetof(SWIG_Cs_valueunion_Base, m_second), "Base: the offset of second differs from C#");
+struct SWIG_Cs_valueunion_Derived_bitsType {
+  unsigned char m__bits0;
+  unsigned int m_rest;
+};
+static_assert(sizeof(decltype(N::Derived::bits)) == sizeof(SWIG_Cs_valueunion_Derived_bitsType), "Derived.bitsType: the size differs from C#");
+static_assert(offsetof(decltype(N::Derived::bits), rest) == offsetof(SWIG_Cs_valueunion_Derived_bitsType, m_rest), "Derived.bitsType: the offset of rest differs from C#");
+struct SWIG_Cs_valueunion_Derived {
+  SWIG_Cs_valueunion_Base m_Base;
+  SWIG_Cs_valueunion_Derived_bitsType m_bits;
+};
+static_assert(sizeof(N::Derived) == sizeof(SWIG_Cs_valueunion_Derived), "Derived: the size differs from C#");
+static_assert(offsetof(N::Derived, bits) == offsetof(SWIG_Cs_valueunion_Derived, m_bits), "Derived: the offset of bits differs from C#");
+static_assert(offsetof(N::Derived, first) == offsetof(SWIG_Cs_valueunion_Derived, m_Base.m_first), "Derived: the offset of first differs from C#");
+static_assert(offsetof(N::Derived, second) == offsetof(SWIG_Cs_valueunion_Derived, m_Base.m_second), "Derived: the offset of second differs from C#");
+union SWIG_Cs_valueunion_Handle_Layout_dataType {
+  int m_i;
+  double m_d;
+};
+static_assert(sizeof(decltype(N::Handle::data)) == sizeof(SWIG_Cs_valueunion_Handle_Layout_dataType), "Handle.Layout.dataType: the size differs from C#");
+static_assert(offsetof(decltype(N::Handle::data), i) == offsetof(SWIG_Cs_valueunion_Handle_Layout_dataType, m_i), "Handle.Layout.dataType: the offset of i differs from C#");
+static_assert(offsetof(decltype(N::Handle::data), d) == offsetof(SWIG_Cs_valueunion_Handle_Layout_dataType, m_d), "Handle.Layout.dataType: the offset of d differs from C#");
+struct SWIG_Cs_valueunion_Handle_Layout {
+  int m_id;
+  SWIG_Cs_valueunion_Handle_Layout_dataType m_data;
+};
+static_assert(sizeof(N::Handle) == sizeof(SWIG_Cs_valueunion_Handle_Layout), "Handle: the size differs from C#");
+static_assert(offsetof(N::Handle, id) == offsetof(SWIG_Cs_valueunion_Handle_Layout, m_id), "Handle: the offset of id differs from C#");
+static_assert(offsetof(N::Handle, data) == offsetof(SWIG_Cs_valueunion_Handle_Layout, m_data), "Handle: the offset of data differs from C#");
 }
 
 #ifdef __cplusplus

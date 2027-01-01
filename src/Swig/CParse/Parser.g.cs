@@ -3595,6 +3595,8 @@ public static partial class parser_y {
       case 697: yyreduce_697(); break;
       case 698: yyreduce_698(); break;
       case 699: yyreduce_699(); break;
+      case 702: yyreduce_702(); break;
+      case 703: yyreduce_703(); break;
       case 704: yyreduce_704(); break;
       case 705: yyreduce_705(); break;
       case 706: yyreduce_706(); break;
@@ -10801,7 +10803,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 
   /* @18: %empty  */
   private static void yyreduce_685()
-                                       {
+                                                {
 		 yyval.intvalue = cparse_line;
 	       }
 
@@ -10820,6 +10822,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                  } else {
 		   Setattr(yyval.node,"access","public");
 		 }
+		 if (yyvs[yyvsp + (-3)].intvalue != 0) Setmeta(yyvs[yyvsp + (-1)].str, "virtual", "1");
 		 if (yyvs[yyvsp + (0)].intvalue != 0) {
 		   SwigType_add_variadic(Getattr(yyval.node, "name"));
 		 }
@@ -10827,13 +10830,13 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 
   /* @19: %empty  */
   private static void yyreduce_687()
-                                                        {
+                                                                {
 		 yyval.intvalue = cparse_line;
 	       }
 
   /* base_specifier: opt_virtual access_specifier @19 opt_virtual idcolon variadic_opt  */
   private static void yyreduce_688()
-                                                        {
+                                                               {
 		 yyval.node = NewHash();
 		 Setfile(yyval.node, cparse_file);
 		 Setline(yyval.node, yyvs[yyvsp + (-3)].intvalue);
@@ -10841,6 +10844,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Setfile(yyvs[yyvsp + (-1)].str, cparse_file);
 		 Setline(yyvs[yyvsp + (-1)].str, yyvs[yyvsp + (-3)].intvalue);
 		 Setattr(yyval.node, "access", yyvs[yyvsp + (-4)].id);
+		 if (yyvs[yyvsp + (-5)].intvalue != 0 || yyvs[yyvsp + (-2)].intvalue != 0) Setmeta(yyvs[yyvsp + (-1)].str, "virtual", "1");
 		 if (Strcmp(yyvs[yyvsp + (-4)].id, "public") != 0) {
 		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile(yyval.node), Getline(yyval.node), "%s inheritance from base '%s' (ignored).\n", yyvs[yyvsp + (-4)].id, SwigType_namestr(yyvs[yyvsp + (-1)].str));
 		 }
@@ -10908,6 +10912,14 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                        {
 		   if (inherit_list == 0) last_cpptype = NewString("union");
                }
+
+  /* opt_virtual: VIRTUAL  */
+  private static void yyreduce_702()
+                         { yyval.intvalue = 1; }
+
+  /* opt_virtual: %empty  */
+  private static void yyreduce_703()
+                        { yyval.intvalue = 0; }
 
   /* virt_specifier_seq: OVERRIDE  */
   private static void yyreduce_704()

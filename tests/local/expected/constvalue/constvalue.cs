@@ -21,19 +21,6 @@ public class constvalue {
     Native.items(list);
   }
 
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.constvalue_Layout();
-    { Sizes value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Sizes", sizeof(Sizes), (byte*)&value.a - start, (byte*)&value.b - start, (byte*)&value.c - start, (byte*)&value.d - start, (byte*)&value.e - start, (byte*)&value.f - start, (byte*)&value.g - start); }
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
   public const uint ALL_BITS = 4294967295;
   public const ulong VERSION = 281479271677988;
   public const int SIX = 6;

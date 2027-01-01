@@ -19,7 +19,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("constvalue", EntryPoint="CSharp_Sizes_Init")]
   public static extern unsafe void Sizes_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("constvalue", EntryPoint="CSharp_constvalue_Layout")]
-  public static extern unsafe void* constvalue_Layout();
 }

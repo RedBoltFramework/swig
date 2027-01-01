@@ -10,25 +10,4 @@
 
 
 public class valueclass_bits {
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.valueclass_bits_Layout();
-    { Bits A_ = default; A_.A = (uint)1; Bits B_ = default; B_.B = (uint)1; Bits Visible_ = default; Visible_.Visible = true; Bits Closed_ = default; Closed_.Closed = true; Bits Third_ = default; Third_.Third = true; Bits Order_ = default; Order_.Order = (sbyte)1; Bits Count_ = default; Count_.Count = (byte)1; Bits Next_ = default; Next_.Next = (byte)1; Bits Wide_ = default; Wide_.Wide = (ulong)1; Bits Kind_ = default; Kind_.Kind = (Mode)1; Bits Packed_ = default; Packed_.Packed = (int)1; Bits value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Bits", sizeof(Bits), (byte*)&value.Before - start, FirstBit((byte*)&A_, sizeof(Bits)), FirstBit((byte*)&B_, sizeof(Bits)), FirstBit((byte*)&Visible_, sizeof(Bits)), FirstBit((byte*)&Closed_, sizeof(Bits)), FirstBit((byte*)&Third_, sizeof(Bits)), (byte*)&value.After - start, FirstBit((byte*)&Order_, sizeof(Bits)), FirstBit((byte*)&Count_, sizeof(Bits)), FirstBit((byte*)&Next_, sizeof(Bits)), FirstBit((byte*)&Wide_, sizeof(Bits)), FirstBit((byte*)&Kind_, sizeof(Bits)), (byte*)&value.Last - start, (byte*)&value.Alone - start, FirstBit((byte*)&Packed_, sizeof(Bits)), (byte*)&value.End - start, (byte*)&value.Aligned - start); }
-    { Derived Extra_ = default; Extra_.Extra = (uint)1; Derived Second_ = default; Second_.Second = (uint)1; Derived A_ = default; A_.Base.A = (uint)1; Derived B_ = default; B_.Base.B = (uint)1; Derived Visible_ = default; Visible_.Base.Visible = true; Derived Closed_ = default; Closed_.Base.Closed = true; Derived Third_ = default; Third_.Base.Third = true; Derived Order_ = default; Order_.Base.Order = (sbyte)1; Derived Count_ = default; Count_.Base.Count = (byte)1; Derived Next_ = default; Next_.Base.Next = (byte)1; Derived Wide_ = default; Wide_.Base.Wide = (ulong)1; Derived Kind_ = default; Kind_.Base.Kind = (Mode)1; Derived Packed_ = default; Packed_.Base.Packed = (int)1; Derived value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Derived", sizeof(Derived), FirstBit((byte*)&Extra_, sizeof(Derived)), FirstBit((byte*)&Second_, sizeof(Derived)), (byte*)&value.Base.Before - start, FirstBit((byte*)&A_, sizeof(Derived)), FirstBit((byte*)&B_, sizeof(Derived)), FirstBit((byte*)&Visible_, sizeof(Derived)), FirstBit((byte*)&Closed_, sizeof(Derived)), FirstBit((byte*)&Third_, sizeof(Derived)), (byte*)&value.Base.After - start, FirstBit((byte*)&Order_, sizeof(Derived)), FirstBit((byte*)&Count_, sizeof(Derived)), FirstBit((byte*)&Next_, sizeof(Derived)), FirstBit((byte*)&Wide_, sizeof(Derived)), FirstBit((byte*)&Kind_, sizeof(Derived)), (byte*)&value.Base.Last - start, (byte*)&value.Base.Alone - start, FirstBit((byte*)&Packed_, sizeof(Derived)), (byte*)&value.Base.End - start, (byte*)&value.Base.Aligned - start); }
-  }
-
-  private static unsafe long FirstBit(byte* bytes, int size) {
-    long bit = 0;
-    while (bit < size * 8L && (bytes[bit / 8] >> (int)(bit % 8) & 1) == 0)
-      bit++;
-    return bit;
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

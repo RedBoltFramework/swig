@@ -13,8 +13,7 @@ public partial class CSHARP {
   private string class_kind;                            // The kind of the current class, or null
   private List<(string name, string code)> class_methods;  // The methods and the properties of the current handle class
   private readonly Dictionary<Node, List<(string name, string code)>> handle_methods = new(ReferenceEqualityComparer.Instance);
-  private String layout_native_code;   // One row for each value class: the size and the offsets in C++
-  private String layout_managed_code;  // One check for each value class
+  private String layout_code;          // The C# layout records. emitLayout() writes them to the wrapper.
   private String inline_arrays;        // One line for each inline array: its length
   private string inline_array_modifiers;  // The value of %pragma(csharp) inlinearrays, or null
   private bool microsoft_bitfields;       // %pragma(csharp) bitfields="microsoft"
@@ -496,11 +495,13 @@ public partial class CSHARP {
       if (parameters.Count == 0)
         continue;
       class_kind = "value";
-      StringBuilder fields = new();
+      StringBuilder fields = new(), mirror = new();
       foreach (Node field in valueFields(c)) {
         SwigType type = Copy(Getattr(field, "type"));
         SwigType_push(type, Getattr(field, "decl"));
-        fields.Append($"  public {genericFieldType(c, field, type, parameters)} {Char(Getattr(field, "sym:name"))};\n");
+        string field_type = genericFieldType(c, field, type, parameters);
+        fields.Append($"  public {field_type} {Char(Getattr(field, "sym:name"))};\n");
+        mirror.Append($"  {layoutType(field_type, field)} m_{Char(Getattr(field, "sym:name"))};\n");
       }
       class_kind = null;
       string constraints = "";
@@ -508,6 +509,7 @@ public partial class CSHARP {
         constraints += $" where {parameter} : unmanaged";
       string name = Char(Getattr(c, "sym:name"));
       String code = Copy(typemapLookup(c, "cscode", Getattr(c, "name"), WARN_NONE)) ?? NewString("");
+      addLayout('M', $"{name}<{string.Join(",", parameters)}>", $"struct $mirror {{\n{mirror}}};\n");
       writeStruct(name, $"public unsafe partial struct {name}<{string.Join(", ", parameters)}>{constraints} {{\n{fields}{Char(code)}}}\n");
     }
   }
@@ -540,7 +542,7 @@ public partial class CSHARP {
   // End is the number of storage bytes after this bitfield: Microsoft also reserves the bits of the unit that no bitfield uses.
   private readonly record struct BitField(int First, int Bytes, int Shift, int Width, bool Signed, int End);
 
-  // Returns the size of an integer type in bits, or 0. An enum has the size of int here. VerifyLayout() finds a different one.
+  // Returns the size of an integer type in bits, or 0. An enum has the size of int here. The static_assert of emitLayout() finds a different one.
   private static (int size, bool signed) integerType(SwigType declared) {
     SwigType type = SwigType_typedef_resolve_all(declared);
     if (SwigType_isenum(type))
@@ -577,7 +579,7 @@ public partial class CSHARP {
           count *= constantValue(Char(SwigType_array_getdim(type, i)), Getattr(field, "sym:symtab")) ?? 0;
         if (size == 0)
           size = integerType(SwigType_array_type(type)).size;
-        // A field of a different type has the largest alignment here. VerifyLayout() finds a different one.
+        // A field of a different type has the largest alignment here. The static_assert of emitLayout() finds a different one.
         position = size == 0 || count == 0 || SwigType_ispointer(SwigType_typedef_resolve_all(type)) ? 0 : ((position + size - 1) / size * size + count * size) % 64;
         continue;
       }
@@ -646,13 +648,14 @@ public partial class CSHARP {
     Printv(upcasts_code, "SWIGEXPORT void SWIGSTDCALL ", wname, "(void *jarg1) {\n    new (jarg1) ", classname, "{};\n}\n\n", NIL);
   }
 
-  // Returns the fields of the struct n and adds its check to VerifyLayout(), or returns null after an error. classname is a C++ type.
+  // Returns the fields of the struct n and adds its layout record, or returns null after an error. classname is a C++ type.
   // refs gets the properties of a field handle and of the base classes.
   private string structFields(Node n, string classname, string proxyname, bool is_handle, StringBuilder refs) {
     string layout = is_handle ? ".Layout" : "";
     string union_field = isUnion(n) ? UNION_FIELD : "";
-    StringBuilder fields = new(), native = new(), managed = new();
-    StringBuilder bit_values = new();
+    // The mirror is a C++ struct with the members of the C# struct. The C++ compiler gives its layout for each target.
+    StringBuilder fields = new(), mirror = new(), asserts = new(), mirror_union = new();
+    string mirror_base = "";
     HashSet<string> names = new();
     string path = "";
     for (Node c = n; c != null; path += "Base.") {
@@ -679,7 +682,10 @@ public partial class CSHARP {
         string name = Char(Getattr(field, "sym:name"));
         bool is_bitfield = bitfields.TryGetValue(field, out BitField bits);
         for (; is_bitfield && c == n && storage < bits.End; storage++)
+        {
           fields.Append($"  private byte _bits{storage};\n");
+          mirror.Append($"  unsigned char m__bits{storage};\n");
+        }
         if (!names.Add(name))  // A field of a derived class hides it.
           continue;
         if (Getattr(field, "nested:unnamedtype") is Node unnamed) {
@@ -706,15 +712,20 @@ public partial class CSHARP {
             refs.Append(docs).Append($"  public {type} {name} {{ get => {target}; set => {target} = value; }}\n");
           else if (c != n)
             refs.Append($"  public {type} {name} {{ readonly get => Base.{name}; set => Base.{name} = value; }}\n");
-          // offsetof() does not accept a bitfield. Compare the position of its first bit.
-          string member = Char(Getattr(field, "name"));
-          native.Append($", SWIG_FirstBit<{classname}>([]({classname} &value) {{ value.{member} = (decltype(value.{member}))1; }})");
-          managed.Append($", FirstBit((byte*)&{name}_, sizeof({proxyname}{layout}))");
-          bit_values.Append($"{proxyname}{layout} {name}_ = default; {name}_.{path}{name} = {(type == "bool" ? "true" : $"({type})1")}; ");
-          continue;
+          continue;  // offsetof() does not accept a bitfield. Only the size of the storage has a check.
         }
-        native.Append($", offsetof({classname}, {Char(Getattr(field, "name"))})");
-        managed.Append($", (byte*)&value.{path}{member_path} - start");
+        string mirror_path = path.Replace("Base.", "m_Base.") + (in_union ? $"m__union{union_count}." : "") + "m_" + name;
+        asserts.Append(layoutAssert($"offsetof({classname}, {Char(Getattr(field, "name"))}) == offsetof($mirror, {mirror_path})", $"{proxyname}: the offset of {name}"));
+        string member = $"{layoutType(type, field)} m_{name};\n";
+        if (in_union && c == n) {
+          mirror_union.Append($"    {member}");
+          if (index + 1 == class_fields.Count || !ReferenceEquals(Getattr(class_fields[index + 1], "sym:symtab"), scope)) {
+            mirror.Append($"  union {{\n{mirror_union}  }} m__union{union_count};\n");
+            mirror_union.Clear();
+          }
+        } else if (c == n) {
+          mirror.Append($"  {member}");
+        }
         if (in_union && c == n) {
           union.Append($"    {UNION_FIELD}public {type} {name};\n");
           fields.Append(is_handle ? "" : docs).Append($"  [global::System.Diagnostics.CodeAnalysis.UnscopedRef] public ref {type} {name} => ref {member_path};\n");
@@ -741,13 +752,34 @@ public partial class CSHARP {
           Swig_error(Getfile(n), Getline(n), "The %s class %s must have only one base class, which must be a %s class.\n", class_kind, classname, class_kind);
         break;
       }
-      if (c == n)
+      if (c == n) {
         fields.Insert(0, $"  public {Char(getProxyName(Getattr(@base, "name")))}{layout} Base;\n");
+        mirror_base = $"  {layoutToken(Char(getProxyName(Getattr(@base, "name"))) + layout, "")} m_Base;\n";
+      }
       c = @base;
     }
     // shortcut: a class name with a comma is not a valid argument of the macro offsetof, use a typedef when a template needs it
-    Append(layout_native_code, $"    sizeof({classname}){native},\n");
-    Append(layout_managed_code, $"    {{ {bit_values}{proxyname}{layout} value = default; byte* start = (byte*)&value; CheckLayout(ref native, \"{proxyname}\", sizeof({proxyname}{layout}){managed}); }}\n");
+    // STRUCT_LAYOUT gives Size and Pack.
+    // The C# struct Layout of a field handle does not get the attributes.
+    String attributes = is_handle ? null : typemapLookup(n, "csattributes", Getattr(n, "name"), WARN_NONE);
+    string struct_layout = attributes == null ? "" : Char(attributes);
+    string kind = isUnion(n) ? "union" : "struct";
+    string members = mirror_base + mirror;
+    var size = System.Text.RegularExpressions.Regex.Match(struct_layout, @"\bSize\s*=\s*(\d+)");
+    if (size.Success) {
+      string bytes = $"  unsigned char m__size[{size.Groups[1].Value}];\n";
+      members = isUnion(n) ? members + bytes : $"  struct {{\n{members}  }};\n{bytes}";
+      kind = "union";
+    }
+    string code = $"{kind} $mirror {{\n{members}}};\n" + layoutAssert($"sizeof({classname}) == sizeof($mirror)", $"{proxyname}: the size") + asserts;
+    if (size.Success)  // C++ rounds the size up to the alignment. .NET does not.
+      code += layoutAssert($"sizeof($mirror) == {size.Groups[1].Value}", $"{proxyname}: the size");
+    var pack = System.Text.RegularExpressions.Regex.Match(struct_layout, @"\bPack\s*=\s*(\d+)");
+    if (pack.Success) {
+      int end = code.IndexOf("};\n", System.StringComparison.Ordinal) + 3;
+      code = $"#pragma pack(push, {pack.Groups[1].Value})\n{code[..end]}#pragma pack(pop)\n{code[end..]}";
+    }
+    addLayout('M', proxyname + layout, code);
     return fields.ToString();
   }
 
@@ -759,8 +791,17 @@ public partial class CSHARP {
     // A copied member and csbaseconv use the pointer of the derived class.
     if (class_kind == "handle" && proxyBase(n) is Node first && cparse_cplusplus != 0) {
       string derived_type = Char(SwigType_namestr(Getattr(n, "name"))), base_type = Char(SwigType_namestr(Getattr(first, "name")));
-      Append(layout_native_code, $"    (const char *)static_cast<{derived_type} *>(reinterpret_cast<{base_type} *>(0x1000)) - (const char *)0x1000,\n");
-      Append(layout_managed_code, $"    if (*native++ != 0) throw new global::System.InvalidOperationException(\"{Char(getProxyName(Getattr(n, "name")))}: the base class {Char(getProxyName(Getattr(first, "name")))} is not at offset 0.\");\n");
+      // The base class is at offset 0 if it is the first one, and C++ does not put a virtual table before it.
+      string message = $"{Char(getProxyName(Getattr(n, "name")))}: the offset 0 of the base class {Char(getProxyName(Getattr(first, "name")))}";
+      bool virtual_base = false;
+      for (Iterator i = First(Getattr(n, "baselist")); i.item != null; i = Next(i))
+        virtual_base |= Getmeta(i.item, "virtual") != null;
+      if (virtual_base || Len(Getattr(n, "protectedbaselist")) != 0 || Len(Getattr(n, "privatebaselist")) != 0)
+        Swig_error(Getfile(n), Getline(n), "The handle class %s cannot have a virtual, protected or private base class.\n", derived_type);
+      else if (Getattr(n, "unknownfirstbase") != null || !ReferenceEquals(Getitem(Getattr(n, "bases"), 0), first))
+        Swig_error(Getfile(n), Getline(n), "The handle class %s can be incorrect: %s is not its first base class.\n", derived_type, base_type);
+      addLayout('S', derived_type, layoutAssert($"std::is_polymorphic<{base_type}>::value || !std::is_polymorphic<{derived_type}>::value", message)
+                                   + layoutAssert($"sizeof(static_cast<{derived_type} *>(static_cast<{base_type} *>(nullptr))) != 0", message));
     }
     for (Node c = proxyBase(n); c != null; c = proxyBase(c)) {
       if (!handle_methods.TryGetValue(c, out var base_methods)) {
@@ -802,58 +843,141 @@ public partial class CSHARP {
     if (pair.Length != 2 || pair[0] == "" || pair[1] == "") {
       Swig_error(input_file, line_number, "The pragma checksize needs \"<C++ type>=<C# type>\".\n");
     } else if (proxy_flag) {
-      Append(layout_native_code, $"    sizeof({pair[0]}),\n");
-      Append(layout_managed_code, $"    CheckLayout(ref native, \"{pair[0]} ({pair[1]})\", sizeof({pair[1]}));\n");
+      addLayout('S', types, layoutAssert($"sizeof({pair[0]}) == sizeof({layoutToken(pair[1], "")})", $"{pair[0]} ({pair[1]}): the size"));
     }
   }
 
-  // The native table of all value classes, and the function of the module class that compares it with the C# structs
+  // %pragma(csharp) externlayout="<C# type>=<C++ type>" or "<C# type>=<C++ type>[<count>]": the layout of a C# type that the module does not write
+  private void externLayout(string types) {
+    string[] pair = types.Split('=', System.StringSplitOptions.TrimEntries);
+    if (pair.Length != 2 || pair[0] == "" || pair[1] == "")
+      Swig_error(input_file, line_number, "The pragma externlayout needs \"<C# type>=<C++ type>\".\n");
+    else if (proxy_flag)
+      addLayout('E', pair[0], pair[1]);
+  }
+
+  // A record is a sink text, thus -jobs can merge it. kind: 'M' a mirror struct, 'E' an external type, 'S' only assertions.
+  private void addLayout(char kind, string key, string body) => Append(layout_code, $"\u001e{kind}\u001f{key}\u001f{body}");
+
+  // A C# type that emitLayout() replaces with a C++ type, when all records are known. fallback is for a type that has no record.
+  private static string layoutToken(string type, string fallback) => $"\u0001{type}\u0002{fallback}\u0003";
+
+  private static string layoutAssert(string condition, string message) => $"static_assert({condition}, \"{message} differs from C#\");\n";
+
+  private string layoutType(string type, Node field) {
+    SwigType declared = Copy(Getattr(field, "type"));
+    SwigType_push(declared, Getattr(field, "decl"));
+    // SwigType_isenum() does not see through "const".
+    SwigType element = SwigType_strip_qualifiers(SwigType_typedef_resolve_all(declared));
+    while (SwigType_isarray(element))
+      element = SwigType_strip_qualifiers(SwigType_typedef_resolve_all(SwigType_array_type(element)));
+    string fallback = SwigType_ispointer(element) || SwigType_isreference(element) ? "void*" : SwigType_isenum(element) ? enumBase(element) : "";
+    return layoutToken(type, fallback);
+  }
+
+  // The C# type below an enum, with the same rules as enumDeclaration()
+  private string enumBase(SwigType type) {
+    Node n = enumLookup(type);
+    if (n == null)
+      return "int";
+    Node attributes = NewHash();
+    String replacement = typemapLookup(n, "csbase", Getattr(n, "enumtype"), WARN_NONE, attributes);
+    if (!GetFlag(attributes, "tmap:csbase:replace") && Getattr(n, "enumbase") is String underlying)
+      return Char(typemapLookup(n, "cstype", underlying, WARN_NONE));
+    return replacement == null || Len(replacement) == 0 ? "int" : Char(replacement);
+  }
+
+  // The static_assert of each struct: the C++ layout is the layout of the C# struct
   private void emitLayout() {
-    if (Len(layout_native_code) == 0)
+    if (Len(layout_code) == 0 || Swig_error_count() > 0)
       return;
-    String name = NewStringf("%s_Layout", module_class_name);
-    String wname = Swig_name_wrapper(name);
-    Printf(f_header, "#include <cstddef>\n#include <new>\n");
-    if (Char(layout_native_code).Contains("std::remove_pointer_t"))
-      Append(f_header, "#include <type_traits>\n");
-    bool has_bitfields = Char(layout_native_code).Contains("SWIG_FirstBit");
-    if (has_bitfields)
-      Append(f_header, """
-template <class T, class F> static std::ptrdiff_t SWIG_FirstBit(F set) {
-  alignas(T) unsigned char bytes[sizeof(T)] = {};
-  set(*(T *)bytes);
-  std::ptrdiff_t bit = 0;
-  while (bit < (std::ptrdiff_t)sizeof(T) * 8 && !(bytes[bit / 8] >> (bit % 8) & 1))
-    bit++;
-  return bit;
-}
-
-""");
-    Printv(upcasts_code, "SWIGEXPORT const void * SWIGSTDCALL ", wname, "() {\n  static const std::ptrdiff_t table[] = {\n", layout_native_code, "  };\n  return table;\n}\n\n", NIL);
-    Printv(imclass_cppcasts_code, "\n  [global::System.Runtime.InteropServices.DllImport(\"", dllimport, "\", EntryPoint=\"", wname, "\")]\n", NIL);
-    Printf(imclass_cppcasts_code, "  public static extern unsafe void* %s();\n", name);
-    Printv(module_class_code, "  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>\n",
-           "  public static unsafe void VerifyLayout() {\n    nint* native = (nint*)", imclass_name, ".", name, "();\n", layout_managed_code, "  }\n\n", NIL);
-    if (has_bitfields)
-      Append(module_class_code, """
-  private static unsafe long FirstBit(byte* bytes, int size) {
-    long bit = 0;
-    while (bit < size * 8L && (bytes[bit / 8] >> (int)(bit % 8) & 1) == 0)
-      bit++;
-    return bit;
-  }
-
-
-""");
-    Append(module_class_code, """
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
+    Dictionary<string, (string[] parameters, string body)> mirrors = new();
+    Dictionary<string, string> external = new();
+    List<string> assertions = new();
+    foreach (string record in Char(layout_code).Split('\u001e', System.StringSplitOptions.RemoveEmptyEntries)) {
+      string[] part = record.Split('\u001f');
+      string key = part[1];
+      if (part[0] == "E") {
+        external[key] = part[2];
+      } else if (part[0] == "S") {
+        assertions.Add(part[2]);
+      } else {
+        int open = key.IndexOf('<');  // A generic struct: "Name<T,U>"
+        mirrors[open < 0 ? key : key[..open]] = (open < 0 ? [] : key[(open + 1)..^1].Split(','), part[2]);
+      }
     }
-  }
 
+    StringBuilder code = new();
+    HashSet<string> done = new();
+    string prefix = $"SWIG_Cs_{Char(module_class_name)}_";
 
-""");
+    string Mirror(string key) {
+      string name = prefix + key.Replace('.', '_');
+      if (done.Add(key)) {
+        var (parameters, body) = mirrors[key];
+        string text = Resolve(body, parameters).Replace("$mirror", name);
+        if (parameters.Length > 0)
+          text = $"template <{string.Join(", ", System.Array.ConvertAll(parameters, p => "class " + p))}> {text}";
+        code.Append(text);
+      }
+      return name;
+    }
+
+    string Resolve(string body, string[] parameters) =>
+      System.Text.RegularExpressions.Regex.Replace(body, "\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003", m => CppType(m.Groups[1].Value, m.Groups[2].Value, parameters));
+
+    // argument: a type argument of a generic struct. A generic struct uses an unknown one only as a pointer, thus it is void. If not, C++ gives an error.
+    string CppType(string type, string fallback, string[] parameters, bool argument = false) {
+      type = type.Replace("global::System.Runtime.CompilerServices.InlineArray", "InlineArray");
+      if (type.EndsWith('*') || type.StartsWith("delegate*"))
+        return "void *";
+      string primitive = type switch {
+        "bool" => "bool", "byte" => "unsigned char", "sbyte" => "signed char", "char" => "char16_t", "short" => "short", "ushort" => "unsigned short",
+        "int" => "int", "uint" => "unsigned int", "long" => "long long", "ulong" => "unsigned long long", "float" => "float", "double" => "double",
+        "nint" or "nuint" or "global::System.IntPtr" or "global::System.UIntPtr" => "void *",
+        "global::System.Runtime.InteropServices.CLong" => "long", "global::System.Runtime.InteropServices.CULong" => "unsigned long",
+        _ => null
+      };
+      if (primitive != null)
+        return primitive;
+      if (System.Array.IndexOf(parameters, type) >= 0)
+        return type;
+      if (external.TryGetValue(type, out string declared)) {
+        var array = System.Text.RegularExpressions.Regex.Match(declared, @"^(.*)\[(\d+)\]$");
+        return array.Success ? $"SWIG_CsArray<{array.Groups[1].Value}, {array.Groups[2].Value}>" : declared;
+      }
+      if (mirrors.ContainsKey(type))
+        return Mirror(type);
+      var generic = System.Text.RegularExpressions.Regex.Match(type, @"^([\w.]+)<(.*)>$");
+      if (generic.Success) {
+        string name = generic.Groups[1].Value, arguments = generic.Groups[2].Value;
+        if (name.StartsWith("InlineArray"))
+          return $"SWIG_CsArray<{CppType(arguments, fallback, parameters)}, {name["InlineArray".Length..]}>";
+        if (name == "Pointer")
+          return "void *";
+        if (mirrors.ContainsKey(name))
+          // A comma in an argument of a nested generic type is not a separator.
+          return $"{Mirror(name)}<{string.Join(", ", System.Array.ConvertAll(System.Text.RegularExpressions.Regex.Split(arguments, @", (?![^<]*>)"), a => CppType(a, "", parameters, true)))}>";
+      }
+      if (fallback != "")
+        return fallback == "void*" ? "void *" : CppType(fallback, "", parameters);
+      if (argument)
+        return "void";
+      Swig_error(input_file, line_number, "The layout of the C# type %s is not known. Use %%pragma(csharp) externlayout.\n", type);
+      return "void";
+    }
+
+    foreach (var (key, mirror) in mirrors) {
+      if (mirror.parameters.Length == 0)
+        Mirror(key);
+    }
+    foreach (string assertion in assertions) {
+      string text = Resolve(assertion, []);  // It can add a mirror.
+      code.Append(text);
+    }
+
+    Printf(f_header, "#include <cstddef>\n#include <new>\n#include <type_traits>\n");
+    Printv(upcasts_code, "// The C++ layout is the layout of the C# structs.\nextern \"C++\" {\ntemplate <class T, int N> struct SWIG_CsArray { T value[N]; };\n",
+           code.ToString(), "}\n\n", NIL);
   }
 }

@@ -67,7 +67,4 @@ internal unsafe partial class Native {
 
   [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_CreateLeaf")]
   public static extern void* CreateLeaf();
-
-  [global::System.Runtime.InteropServices.DllImport("handleclass", EntryPoint="CSharp_handleclass_Layout")]
-  public static extern unsafe void* handleclass_Layout();
 }

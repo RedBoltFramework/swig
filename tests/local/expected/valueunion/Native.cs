@@ -49,7 +49,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("valueunion", EntryPoint="CSharp_Derived_Init")]
   public static extern unsafe void Derived_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("valueunion", EntryPoint="CSharp_valueunion_Layout")]
-  public static extern unsafe void* valueunion_Layout();
 }

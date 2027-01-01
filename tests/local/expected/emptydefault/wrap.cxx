@@ -291,6 +291,7 @@ void scalars(int a = {}, unsigned int b = { }, Mode mode = {}, int *pointer = {}
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -403,11 +404,14 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Value_Init(void *jarg1) {
     new (jarg1) Value{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_emptydefault_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Value), offsetof(Value, a),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_emptydefault_Value {
+  int m_a;
+};
+static_assert(sizeof(Value) == sizeof(SWIG_Cs_emptydefault_Value), "Value: the size differs from C#");
+static_assert(offsetof(Value, a) == offsetof(SWIG_Cs_emptydefault_Value, m_a), "Value: the offset of a differs from C#");
 }
 
 #ifdef __cplusplus

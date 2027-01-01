@@ -22,7 +22,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("valueclass", EntryPoint="CSharp_Leaf_Init")]
   public static extern unsafe void Leaf_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("valueclass", EntryPoint="CSharp_valueclass_Layout")]
-  public static extern unsafe void* valueclass_Layout();
 }

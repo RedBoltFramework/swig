@@ -308,14 +308,7 @@ struct Derived : public Bits {
 
 #include <cstddef>
 #include <new>
-template <class T, class F> static std::ptrdiff_t SWIG_FirstBit(F set) {
-  alignas(T) unsigned char bytes[sizeof(T)] = {};
-  set(*(T *)bytes);
-  std::ptrdiff_t bit = 0;
-  while (bit < (std::ptrdiff_t)sizeof(T) * 8 && !(bytes[bit / 8] >> (bit % 8) & 1))
-    bit++;
-  return bit;
-}
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -329,12 +322,74 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Derived_Init(void *jarg1) {
     new (jarg1) Derived{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_valueclass_msbits_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Bits), offsetof(Bits, Before), SWIG_FirstBit<Bits>([](Bits &value) { value.A = (decltype(value.A))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.B = (decltype(value.B))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Visible = (decltype(value.Visible))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Closed = (decltype(value.Closed))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Third = (decltype(value.Third))1; }), offsetof(Bits, After), SWIG_FirstBit<Bits>([](Bits &value) { value.Order = (decltype(value.Order))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Count = (decltype(value.Count))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Next = (decltype(value.Next))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Wide = (decltype(value.Wide))1; }), SWIG_FirstBit<Bits>([](Bits &value) { value.Kind = (decltype(value.Kind))1; }), offsetof(Bits, Last), offsetof(Bits, Alone), SWIG_FirstBit<Bits>([](Bits &value) { value.Packed = (decltype(value.Packed))1; }), offsetof(Bits, End), offsetof(Bits, Aligned),
-    sizeof(Derived), SWIG_FirstBit<Derived>([](Derived &value) { value.Extra = (decltype(value.Extra))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Second = (decltype(value.Second))1; }), offsetof(Derived, Before), SWIG_FirstBit<Derived>([](Derived &value) { value.A = (decltype(value.A))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.B = (decltype(value.B))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Visible = (decltype(value.Visible))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Closed = (decltype(value.Closed))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Third = (decltype(value.Third))1; }), offsetof(Derived, After), SWIG_FirstBit<Derived>([](Derived &value) { value.Order = (decltype(value.Order))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Count = (decltype(value.Count))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Next = (decltype(value.Next))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Wide = (decltype(value.Wide))1; }), SWIG_FirstBit<Derived>([](Derived &value) { value.Kind = (decltype(value.Kind))1; }), offsetof(Derived, Last), offsetof(Derived, Alone), SWIG_FirstBit<Derived>([](Derived &value) { value.Packed = (decltype(value.Packed))1; }), offsetof(Derived, End), offsetof(Derived, Aligned),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_valueclass_msbits_Bits {
+  int m_Before;
+  unsigned char m__bits0;
+  unsigned char m__bits1;
+  unsigned char m__bits2;
+  unsigned char m__bits3;
+  unsigned char m__bits4;
+  int m_After;
+  unsigned char m__bits5;
+  unsigned char m__bits6;
+  unsigned char m__bits7;
+  unsigned char m__bits8;
+  unsigned char m__bits9;
+  unsigned char m__bits10;
+  unsigned char m__bits11;
+  unsigned char m__bits12;
+  unsigned char m__bits13;
+  unsigned char m__bits14;
+  unsigned char m__bits15;
+  unsigned char m__bits16;
+  unsigned char m__bits17;
+  unsigned char m__bits18;
+  unsigned char m__bits19;
+  unsigned char m__bits20;
+  unsigned char m__bits21;
+  unsigned char m__bits22;
+  unsigned char m__bits23;
+  unsigned char m__bits24;
+  int m_Last;
+  bool m_Alone;
+  unsigned char m__bits25;
+  unsigned char m__bits26;
+  unsigned char m__bits27;
+  unsigned char m__bits28;
+  unsigned char m__bits29;
+  unsigned char m__bits30;
+  unsigned char m__bits31;
+  bool m_End;
+  unsigned long long m_Aligned;
+};
+static_assert(sizeof(Bits) == sizeof(SWIG_Cs_valueclass_msbits_Bits), "Bits: the size differs from C#");
+static_assert(offsetof(Bits, Before) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_Before), "Bits: the offset of Before differs from C#");
+static_assert(offsetof(Bits, After) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_After), "Bits: the offset of After differs from C#");
+static_assert(offsetof(Bits, Last) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_Last), "Bits: the offset of Last differs from C#");
+static_assert(offsetof(Bits, Alone) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_Alone), "Bits: the offset of Alone differs from C#");
+static_assert(offsetof(Bits, End) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_End), "Bits: the offset of End differs from C#");
+static_assert(offsetof(Bits, Aligned) == offsetof(SWIG_Cs_valueclass_msbits_Bits, m_Aligned), "Bits: the offset of Aligned differs from C#");
+struct SWIG_Cs_valueclass_msbits_Derived {
+  SWIG_Cs_valueclass_msbits_Bits m_Base;
+  unsigned char m__bits0;
+  unsigned char m__bits1;
+  unsigned char m__bits2;
+  unsigned char m__bits3;
+  unsigned char m__bits4;
+  unsigned char m__bits5;
+  unsigned char m__bits6;
+  unsigned char m__bits7;
+};
+static_assert(sizeof(Derived) == sizeof(SWIG_Cs_valueclass_msbits_Derived), "Derived: the size differs from C#");
+static_assert(offsetof(Derived, Before) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_Before), "Derived: the offset of Before differs from C#");
+static_assert(offsetof(Derived, After) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_After), "Derived: the offset of After differs from C#");
+static_assert(offsetof(Derived, Last) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_Last), "Derived: the offset of Last differs from C#");
+static_assert(offsetof(Derived, Alone) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_Alone), "Derived: the offset of Alone differs from C#");
+static_assert(offsetof(Derived, End) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_End), "Derived: the offset of End differs from C#");
+static_assert(offsetof(Derived, Aligned) == offsetof(SWIG_Cs_valueclass_msbits_Derived, m_Base.m_Aligned), "Derived: the offset of Aligned differs from C#");
 }
 
 #ifdef __cplusplus

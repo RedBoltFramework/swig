@@ -13,7 +13,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("fieldhandle", EntryPoint="CSharp_Base_Sum")]
   public static extern int Base_Sum(void* jarg1, int jarg2);
-
-  [global::System.Runtime.InteropServices.DllImport("fieldhandle", EntryPoint="CSharp_fieldhandle_Layout")]
-  public static extern unsafe void* fieldhandle_Layout();
 }

@@ -25,7 +25,4 @@ internal static unsafe partial class Native {
 
   [global::System.Runtime.InteropServices.DllImport("direct", EntryPoint="CSharp_Item_Init")]
   public static extern unsafe void Item_Init(void* jarg1);
-
-  [global::System.Runtime.InteropServices.DllImport("direct", EntryPoint="CSharp_direct_Layout")]
-  public static extern unsafe void* direct_Layout();
 }

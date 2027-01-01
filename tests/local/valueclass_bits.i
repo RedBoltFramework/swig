@@ -1,4 +1,4 @@
-// kind="value": a bitfield becomes a property with private storage bytes. VerifyLayout() compares the position of each bitfield.
+// kind="value": a bitfield becomes a property with private storage bytes. No static_assert compares the position of a bitfield.
 %module(imclassname="Native") valueclass_bits
 %nodefaultctor;
 %nodefaultdtor;

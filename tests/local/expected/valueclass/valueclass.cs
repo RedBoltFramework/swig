@@ -10,19 +10,4 @@
 
 
 public class valueclass {
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.valueclass_Layout();
-    { Base value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Base", sizeof(Base), (byte*)&value.Id - start, (byte*)&value.Flag - start); }
-    { Middle value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Middle", sizeof(Middle), (byte*)&value.Weight - start, (byte*)&value.Special - start, (byte*)&value.Base.Id - start, (byte*)&value.Base.Flag - start); }
-    { Leaf value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Leaf", sizeof(Leaf), (byte*)&value.Tint - start, (byte*)&value.Id - start, (byte*)&value.Values - start, (byte*)&value.Counted - start, (byte*)&value.Named - start, (byte*)&value.Next - start, (byte*)&value.Nested - start, (byte*)&value.Base.Weight - start, (byte*)&value.Base.Special - start, (byte*)&value.Base.Base.Flag - start); }
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

@@ -340,8 +340,7 @@ public partial class CSHARP : Language {
     imclass_cppcasts_code = NewString("");
     director_connect_parms = NewString("");
     upcasts_code = NewString("");
-    layout_native_code = NewString("");
-    layout_managed_code = NewString("");
+    layout_code = NewString("");
     inline_arrays = NewString("");
     has_class_kinds = hasClassKinds(n);
     dmethods_seq = NewList();
@@ -395,11 +394,11 @@ public partial class CSHARP : Language {
 
     /* Emit code */
     Shard.Begin(n, f_begin, f_runtime, f_init, f_header, f_wrappers, f_directors_h, f_directors, imclass_class_code, module_class_code,
-                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_native_code, layout_managed_code, inline_arrays);
+                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_code, inline_arrays);
     base.top(n);
     Shard.End(swig_types_hash, filenames_list);
-    emitLayout();
     emitGenericStructs(n);
+    emitLayout();
     emitInlineArrays();
 
     if (Swig_directors_enabled()) {
@@ -1773,6 +1772,8 @@ public partial class CSHARP : Language {
           microsoft_bitfields = Strcmp(strvalue, "microsoft") == 0;
         } else if (Strcmp(code, "checksize") == 0) {
           checkSize(Char(strvalue));
+        } else if (Strcmp(code, "externlayout") == 0) {
+          externLayout(Char(strvalue));
         } else {
           Swig_error(input_file, line_number, "Unrecognized pragma.\n");
         }

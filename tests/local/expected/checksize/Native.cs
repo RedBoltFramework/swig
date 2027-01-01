@@ -16,7 +16,4 @@ class Native {
 
   [global::System.Runtime.InteropServices.DllImport("checksize", EntryPoint="CSharp_second")]
   public static extern int second();
-
-  [global::System.Runtime.InteropServices.DllImport("checksize", EntryPoint="CSharp_checksize_Layout")]
-  public static extern unsafe void* checksize_Layout();
 }

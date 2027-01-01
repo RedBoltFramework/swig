@@ -29,18 +29,4 @@ public static unsafe partial class direct {
 
   public static int shorter(int a, int b = 2, int d = 0) => shorter(a, (byte*)global::System.Runtime.CompilerServices.Unsafe.AsPointer(ref global::System.Runtime.InteropServices.MemoryMarshal.GetReference("%d"u8)), b, ref global::System.Runtime.CompilerServices.Unsafe.NullRef<int>(), new Part(7), d);
 
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.direct_Layout();
-    { Part value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Part", sizeof(Part), (byte*)&value.X - start); }
-    { Item value = default; byte* start = (byte*)&value; CheckLayout(ref native, "Item", sizeof(Item), (byte*)&value.Kind - start, (byte*)&value._union1.I - start, (byte*)&value._union1.F - start, (byte*)&value._union2.P - start, (byte*)&value._union2.S - start, (byte*)&value.Numbers - start, (byte*)&value.Parts - start, (byte*)&value.Pointers - start, (byte*)&value.Names - start, (byte*)&value.Modes - start, (byte*)&value.Small - start, (byte*)&value.Large - start); }
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

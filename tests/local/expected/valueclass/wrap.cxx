@@ -311,6 +311,7 @@ int N::Base::Shared = 0;
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -342,13 +343,47 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Leaf_Init(void *jarg1) {
     new (jarg1) N::Leaf{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_valueclass_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(N::Base), offsetof(N::Base, Id), offsetof(N::Base, Flag),
-    sizeof(N::Middle), offsetof(N::Middle, Weight), offsetof(N::Middle, Special), offsetof(N::Middle, Id), offsetof(N::Middle, Flag),
-    sizeof(N::Leaf), offsetof(N::Leaf, Tint), offsetof(N::Leaf, Id), offsetof(N::Leaf, Values), offsetof(N::Leaf, Counted), offsetof(N::Leaf, Named), offsetof(N::Leaf, Next), offsetof(N::Leaf, Nested), offsetof(N::Leaf, Weight), offsetof(N::Leaf, Special), offsetof(N::Leaf, Flag),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_valueclass_Base {
+  int m_Id;
+  unsigned char m_Flag;
+};
+static_assert(sizeof(N::Base) == sizeof(SWIG_Cs_valueclass_Base), "Base: the size differs from C#");
+static_assert(offsetof(N::Base, Id) == offsetof(SWIG_Cs_valueclass_Base, m_Id), "Base: the offset of Id differs from C#");
+static_assert(offsetof(N::Base, Flag) == offsetof(SWIG_Cs_valueclass_Base, m_Flag), "Base: the offset of Flag differs from C#");
+struct SWIG_Cs_valueclass_Middle {
+  SWIG_Cs_valueclass_Base m_Base;
+  float m_Weight;
+  unsigned int m_Special;
+};
+static_assert(sizeof(N::Middle) == sizeof(SWIG_Cs_valueclass_Middle), "Middle: the size differs from C#");
+static_assert(offsetof(N::Middle, Weight) == offsetof(SWIG_Cs_valueclass_Middle, m_Weight), "Middle: the offset of Weight differs from C#");
+static_assert(offsetof(N::Middle, Special) == offsetof(SWIG_Cs_valueclass_Middle, m_Special), "Middle: the offset of Special differs from C#");
+static_assert(offsetof(N::Middle, Id) == offsetof(SWIG_Cs_valueclass_Middle, m_Base.m_Id), "Middle: the offset of Id differs from C#");
+static_assert(offsetof(N::Middle, Flag) == offsetof(SWIG_Cs_valueclass_Middle, m_Base.m_Flag), "Middle: the offset of Flag differs from C#");
+struct SWIG_Cs_valueclass_Leaf {
+  SWIG_Cs_valueclass_Middle m_Base;
+  int m_Tint;
+  int m_Id;
+  SWIG_CsArray<int, 3> m_Values;
+  SWIG_CsArray<int, 6> m_Counted;
+  SWIG_CsArray<int, 9> m_Named;
+  void * m_Next;
+  SWIG_Cs_valueclass_Base m_Nested;
+};
+static_assert(sizeof(N::Leaf) == sizeof(SWIG_Cs_valueclass_Leaf), "Leaf: the size differs from C#");
+static_assert(offsetof(N::Leaf, Tint) == offsetof(SWIG_Cs_valueclass_Leaf, m_Tint), "Leaf: the offset of Tint differs from C#");
+static_assert(offsetof(N::Leaf, Id) == offsetof(SWIG_Cs_valueclass_Leaf, m_Id), "Leaf: the offset of Id differs from C#");
+static_assert(offsetof(N::Leaf, Values) == offsetof(SWIG_Cs_valueclass_Leaf, m_Values), "Leaf: the offset of Values differs from C#");
+static_assert(offsetof(N::Leaf, Counted) == offsetof(SWIG_Cs_valueclass_Leaf, m_Counted), "Leaf: the offset of Counted differs from C#");
+static_assert(offsetof(N::Leaf, Named) == offsetof(SWIG_Cs_valueclass_Leaf, m_Named), "Leaf: the offset of Named differs from C#");
+static_assert(offsetof(N::Leaf, Next) == offsetof(SWIG_Cs_valueclass_Leaf, m_Next), "Leaf: the offset of Next differs from C#");
+static_assert(offsetof(N::Leaf, Nested) == offsetof(SWIG_Cs_valueclass_Leaf, m_Nested), "Leaf: the offset of Nested differs from C#");
+static_assert(offsetof(N::Leaf, Weight) == offsetof(SWIG_Cs_valueclass_Leaf, m_Base.m_Weight), "Leaf: the offset of Weight differs from C#");
+static_assert(offsetof(N::Leaf, Special) == offsetof(SWIG_Cs_valueclass_Leaf, m_Base.m_Special), "Leaf: the offset of Special differs from C#");
+static_assert(offsetof(N::Leaf, Flag) == offsetof(SWIG_Cs_valueclass_Leaf, m_Base.m_Base.m_Flag), "Leaf: the offset of Flag differs from C#");
 }
 
 #ifdef __cplusplus

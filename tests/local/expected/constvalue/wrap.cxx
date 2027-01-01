@@ -319,6 +319,7 @@ void items(const Item **list) {}
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -346,11 +347,26 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Sizes_Init(void *jarg1) {
     new (jarg1) Sizes{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_constvalue_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Sizes), offsetof(Sizes, a), offsetof(Sizes, b), offsetof(Sizes, c), offsetof(Sizes, d), offsetof(Sizes, e), offsetof(Sizes, f), offsetof(Sizes, g),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_constvalue_Sizes {
+  SWIG_CsArray<char, 16416> m_a;
+  SWIG_CsArray<char, 32768> m_b;
+  SWIG_CsArray<char, 56> m_c;
+  SWIG_CsArray<char, 8> m_d;
+  SWIG_CsArray<char, 3> m_e;
+  SWIG_CsArray<char, 12> m_f;
+  SWIG_CsArray<char, 8> m_g;
+};
+static_assert(sizeof(Sizes) == sizeof(SWIG_Cs_constvalue_Sizes), "Sizes: the size differs from C#");
+static_assert(offsetof(Sizes, a) == offsetof(SWIG_Cs_constvalue_Sizes, m_a), "Sizes: the offset of a differs from C#");
+static_assert(offsetof(Sizes, b) == offsetof(SWIG_Cs_constvalue_Sizes, m_b), "Sizes: the offset of b differs from C#");
+static_assert(offsetof(Sizes, c) == offsetof(SWIG_Cs_constvalue_Sizes, m_c), "Sizes: the offset of c differs from C#");
+static_assert(offsetof(Sizes, d) == offsetof(SWIG_Cs_constvalue_Sizes, m_d), "Sizes: the offset of d differs from C#");
+static_assert(offsetof(Sizes, e) == offsetof(SWIG_Cs_constvalue_Sizes, m_e), "Sizes: the offset of e differs from C#");
+static_assert(offsetof(Sizes, f) == offsetof(SWIG_Cs_constvalue_Sizes, m_f), "Sizes: the offset of f differs from C#");
+static_assert(offsetof(Sizes, g) == offsetof(SWIG_Cs_constvalue_Sizes, m_g), "Sizes: the offset of g differs from C#");
 }
 
 #ifdef __cplusplus

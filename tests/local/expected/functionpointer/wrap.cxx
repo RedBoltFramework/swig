@@ -319,6 +319,7 @@ void log(void (*)(const char *, va_list)) {}
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -372,12 +373,39 @@ SWIGEXPORT void SWIGSTDCALL CSharp_Callbacks_Init(void *jarg1) {
     new (jarg1) Callbacks{};
 }
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_functionpointer_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Item), offsetof(Item, value),
-    sizeof(Callbacks), offsetof(Callbacks, simple), offsetof(Callbacks, alias), offsetof(Callbacks, function), offsetof(Callbacks, find), offsetof(Callbacks, fallback), offsetof(Callbacks, arrays), offsetof(Callbacks, log), offsetof(Callbacks, nested), offsetof(Callbacks, pointer), offsetof(Callbacks, table), offsetof(Callbacks, direct),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+struct SWIG_Cs_functionpointer_Item {
+  int m_value;
+};
+static_assert(sizeof(Item) == sizeof(SWIG_Cs_functionpointer_Item), "Item: the size differs from C#");
+static_assert(offsetof(Item, value) == offsetof(SWIG_Cs_functionpointer_Item, m_value), "Item: the offset of value differs from C#");
+struct SWIG_Cs_functionpointer_Callbacks {
+  void * m_simple;
+  void * m_alias;
+  void * m_function;
+  void * m_find;
+  void * m_fallback;
+  void * m_arrays;
+  void * m_log;
+  void * m_nested;
+  void * m_pointer;
+  SWIG_CsArray<void *, 4> m_table;
+  void * m_direct;
+};
+static_assert(sizeof(Callbacks) == sizeof(SWIG_Cs_functionpointer_Callbacks), "Callbacks: the size differs from C#");
+static_assert(offsetof(Callbacks, simple) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_simple), "Callbacks: the offset of simple differs from C#");
+static_assert(offsetof(Callbacks, alias) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_alias), "Callbacks: the offset of alias differs from C#");
+static_assert(offsetof(Callbacks, function) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_function), "Callbacks: the offset of function differs from C#");
+static_assert(offsetof(Callbacks, find) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_find), "Callbacks: the offset of find differs from C#");
+static_assert(offsetof(Callbacks, fallback) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_fallback), "Callbacks: the offset of fallback differs from C#");
+static_assert(offsetof(Callbacks, arrays) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_arrays), "Callbacks: the offset of arrays differs from C#");
+static_assert(offsetof(Callbacks, log) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_log), "Callbacks: the offset of log differs from C#");
+static_assert(offsetof(Callbacks, nested) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_nested), "Callbacks: the offset of nested differs from C#");
+static_assert(offsetof(Callbacks, pointer) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_pointer), "Callbacks: the offset of pointer differs from C#");
+static_assert(offsetof(Callbacks, table) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_table), "Callbacks: the offset of table differs from C#");
+static_assert(offsetof(Callbacks, direct) == offsetof(SWIG_Cs_functionpointer_Callbacks, m_direct), "Callbacks: the offset of direct differs from C#");
 }
 
 #ifdef __cplusplus

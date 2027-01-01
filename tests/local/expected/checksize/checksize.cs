@@ -20,19 +20,4 @@ public class checksize {
     return ret;
   }
 
-  /// <summary>Compares the size and the field offsets of each struct with the native library.</summary>
-  public static unsafe void VerifyLayout() {
-    nint* native = (nint*)Native.checksize_Layout();
-    CheckLayout(ref native, "Vec (global::Types.Vector3)", sizeof(global::Types.Vector3));
-    CheckLayout(ref native, "Vec (global::Types.Vector3)", sizeof(global::Types.Vector3));
-    CheckLayout(ref native, "std::pair<int,float> (long)", sizeof(long));
-  }
-
-  private static unsafe void CheckLayout(ref nint* native, string type, params long[] managed) {
-    for (int i = 0; i < managed.Length; i++, native++) {
-      if (*native != managed[i])
-        throw new global::System.InvalidOperationException(type + ": " + (i == 0 ? "the size" : "the offset of field " + (i - 1)) + " is " + managed[i] + ", but C++ has " + *native + ".");
-    }
-  }
-
 }

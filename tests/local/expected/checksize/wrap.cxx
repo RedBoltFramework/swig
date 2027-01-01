@@ -289,6 +289,7 @@ int second() { return 2; }
 
 #include <cstddef>
 #include <new>
+#include <type_traits>
 
 #ifdef __cplusplus
 extern "C" {
@@ -314,13 +315,12 @@ SWIGEXPORT int SWIGSTDCALL CSharp_second() {
 }
 
 
-SWIGEXPORT const void * SWIGSTDCALL CSharp_checksize_Layout() {
-  static const std::ptrdiff_t table[] = {
-    sizeof(Vec),
-    sizeof(Vec),
-    sizeof(std::pair<int,float>),
-  };
-  return table;
+// The C++ layout is the layout of the C# structs.
+extern "C++" {
+template <class T, int N> struct SWIG_CsArray { T value[N]; };
+static_assert(sizeof(Vec) == sizeof(SWIG_CsArray<float, 3>), "Vec (global::Types.Vector3): the size differs from C#");
+static_assert(sizeof(Vec) == sizeof(SWIG_CsArray<float, 3>), "Vec (global::Types.Vector3): the size differs from C#");
+static_assert(sizeof(std::pair<int,float>) == sizeof(long long), "std::pair<int,float> (long): the size differs from C#");
 }
 
 #ifdef __cplusplus
