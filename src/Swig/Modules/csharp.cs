@@ -45,6 +45,8 @@ public partial class CSHARP : Language {
   private String enum_code;
   private String enum_base; // The base type of the C# enum, or null for integer constants
   private String dllimport;
+  private String owned_result; // The option -ownedresult, or null for the attribute in the module class
+  private String owned_used;   // Not empty: a result has the attribute in the module class
   private String namespce;
   private String imclass_imports;
   private String module_imports;
@@ -181,6 +183,15 @@ public partial class CSHARP : Language {
           if (argv[i + 1] != null) {
             output_file = NewString("");
             Printf(output_file, argv[i + 1]);
+            Swig_mark_arg(i);
+            Swig_mark_arg(i + 1);
+            i++;
+          } else {
+            Swig_arg_error();
+          }
+        } else if (strcmp(argv[i], "-ownedresult") == 0) {
+          if (argv[i + 1] != null) {
+            owned_result = NewString(argv[i + 1]);
             Swig_mark_arg(i);
             Swig_mark_arg(i + 1);
             i++;
@@ -342,6 +353,7 @@ public partial class CSHARP : Language {
     upcasts_code = NewString("");
     layout_code = NewString("");
     inline_arrays = NewString("");
+    owned_used = NewString("");
     has_class_kinds = hasClassKinds(n);
     dmethods_seq = NewList();
     dmethods_table = NewHash();
@@ -394,12 +406,14 @@ public partial class CSHARP : Language {
 
     /* Emit code */
     Shard.Begin(n, f_begin, f_runtime, f_init, f_header, f_wrappers, f_directors_h, f_directors, imclass_class_code, module_class_code,
-                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_code, inline_arrays);
+                module_class_constants_code, imclass_cppcasts_code, upcasts_code, layout_code, inline_arrays, owned_used);
     base.top(n);
     Shard.End(swig_types_hash, filenames_list);
     emitGenericStructs(n);
     emitLayout();
     emitInlineArrays();
+    if (Len(owned_used) > 0)
+      Printf(module_class_code, "  [global::System.AttributeUsage(global::System.AttributeTargets.Method)]\n  public sealed class OwnedResultAttribute : global::System.Attribute { }\n");
 
     if (Swig_directors_enabled()) {
       // Insert director runtime into the f_runtime file (make it occur before %header section)
@@ -1419,15 +1433,15 @@ public partial class CSHARP : Language {
         if (!GetFlag(n, "firstenumitem"))
           Printf(enum_code, ",\n");
 
-        if (csattributes != null)
-          Printf(enum_code, "  %s\n", csattributes);
-
         // Translate documentation comments
         if (have_docstring(n)) {
           String ds = docstring(n, tab2);
           Printv(enum_code, ds, NIL);
           Delete(ds);
         }
+
+        if (csattributes != null)
+          Printf(enum_code, "  %s\n", csattributes);
         Printf(enum_code, "  %s", symname);
 
         // Check for the %csconstvalue feature
@@ -1604,10 +1618,6 @@ public partial class CSHARP : Language {
         checkLong(n, text);
     }
 
-    String outattributes = Getattr(n, "tmap:cstype:outattributes");
-    if (outattributes != null)
-      Printf(constants_code, "  %s\n", outattributes);
-
     String methodmods = Getattr(n, "feature:cs:methodmodifiers");
     methodmods = methodmods != null ? methodmods : (is_public(n) ? public_string : protected_string);
 
@@ -1617,6 +1627,10 @@ public partial class CSHARP : Language {
       Printv(constants_code, ds, NIL);
       Delete(ds);
     }
+
+    String outattributes = Getattr(n, "tmap:cstype:outattributes");
+    if (outattributes != null && Strstr(outattributes, "$cs") < 0) // A constant is not an owned result
+      Printf(constants_code, "  %s\n", outattributes);
 
     bool is_utf8 = number_only && quote == '\"' && SwigType_type(t) == T_STRING;
     if (is_utf8)
@@ -1707,6 +1721,28 @@ public partial class CSHARP : Language {
       ret = base.insertDirective(n);
     }
     return ret;
+  }
+
+  /* $csownedresult in outattributes is the attribute of an owned result. $csnewresult is the same, but only with %newobject. */
+  private void printOutAttributes(String code, Node n) {
+    String outattributes = Getattr(n, "tmap:cstype:outattributes");
+    if (outattributes == null)
+      return;
+    String text = Copy(outattributes);
+    Replaceall(text, "$csnewresult", GetFlag(n, "feature:new") ? "$csownedresult" : "");
+    // A variable gives a borrowed object. A value or generic struct is a copy that has no owner.
+    if (wrapping_member_flag || global_variable_flag || classLookup(Getattr(n, "type")) is Node cls && classKind(cls) is "value" or "generic")
+      Replaceall(text, "$csownedresult", "");
+    else if (Strstr(text, "$csownedresult") >= 0) {
+      String name = owned_result;
+      if (name == null) {
+        name = NewStringf("global::%s%s%s.OwnedResult", namespce != null ? namespce : "", namespce != null ? "." : "", module_class_name);
+        Append(owned_used, "1");
+      }
+      Replaceall(text, "$csownedresult", NewStringf("[%s]", name));
+    }
+    if (Char(text).ToString().Trim().Length > 0)
+      Printf(code, "  %s\n", text);
   }
 
   /* -----------------------------------------------------------------------------
@@ -2633,9 +2669,7 @@ public partial class CSHARP : Language {
     }
 
     /* Start generating the proxy function */
-    String outattributes = Getattr(n, "tmap:cstype:outattributes");
-    if (outattributes != null)
-      Printf(function_code, "  %s\n", outattributes);
+    printOutAttributes(function_code, n);
     String csattributes = Getattr(n, "feature:cs:attributes");
     if (csattributes != null)
       Printf(function_code, "  %s\n", csattributes);
@@ -2857,17 +2891,17 @@ public partial class CSHARP : Language {
             Swig_warning(WARN_CSHARP_TYPEMAP_CSOUT_UNDEF, input_file, line_number, "No cstype typemap defined for %s\n", SwigType_str(cvariable_type, null));
           }
         }
+        // Translate documentation comments
+        if (have_docstring(n)) {
+          Printv(proxy_class_code, comment_code, NIL);
+        }
+
         csattributes = Getattr(n, "feature:cs:attributes");
         if (csattributes != null)
           Printf(proxy_class_code, "  %s\n", csattributes);
         methodmods = Getattr(n, "feature:cs:methodmodifiers");
         if (methodmods == null)
           methodmods = (is_public(n) ? public_string : protected_string);
-
-        // Translate documentation comments
-        if (have_docstring(n)) {
-          Printv(proxy_class_code, comment_code, NIL);
-        }
 
         // Start property declaration
         Printf(proxy_class_code, "  %s %s%s %s {", methodmods, static_flag ? "static " : "", variable_type, variable_name);
@@ -3322,21 +3356,19 @@ public partial class CSHARP : Language {
     }
 
     /* Start generating the function */
-    String outattributes = Getattr(n, "tmap:cstype:outattributes");
-    if (outattributes != null)
-      Printf(function_code, "  %s\n", outattributes);
-    String csattributes = Getattr(n, "feature:cs:attributes");
-    if (csattributes != null)
-      Printf(function_code, "  %s\n", csattributes);
-    String methodmods = Getattr(n, "feature:cs:methodmodifiers");
-    methodmods = methodmods != null ? methodmods : (is_public(n) ? public_string : protected_string);
-
-    // Translate documentation comments
+    // C# drops a doc comment that follows an attribute.
     if (have_docstring(n)) {
       String ds = docstring(n, tab2);
       Printv(function_code, ds, NIL);
       Delete(ds);
     }
+
+    printOutAttributes(function_code, n);
+    String csattributes = Getattr(n, "feature:cs:attributes");
+    if (csattributes != null)
+      Printf(function_code, "  %s\n", csattributes);
+    String methodmods = Getattr(n, "feature:cs:methodmodifiers");
+    methodmods = methodmods != null ? methodmods : (is_public(n) ? public_string : protected_string);
 
     Printf(function_code, "  %s static %s %s(", methodmods, return_type, func_name);
     Printv(imcall, imclass_name, ".", overloaded_name, "(", NIL);

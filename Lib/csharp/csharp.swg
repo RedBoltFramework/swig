@@ -130,7 +130,11 @@ SWIGINTERN const char * SWIG_UnpackData(const char *c, void *ptr, size_t sz) {
 /* Non primitive types */
 %typemap(ctype) SWIGTYPE "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE "global::System.Runtime.InteropServices.HandleRef"
+#ifdef SWIG_CSHARP_NO_OWNED_RESULT
 %typemap(cstype) SWIGTYPE "$&csclassname"
+#else
+%typemap(cstype, outattributes="$csownedresult") SWIGTYPE "$&csclassname"
+#endif
 
 %typemap(ctype) SWIGTYPE [] "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE [] "global::System.Runtime.InteropServices.HandleRef"
@@ -138,15 +142,27 @@ SWIGINTERN const char * SWIG_UnpackData(const char *c, void *ptr, size_t sz) {
 
 %typemap(ctype) SWIGTYPE * "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE * "global::System.Runtime.InteropServices.HandleRef"
+#ifdef SWIG_CSHARP_NO_OWNED_RESULT
 %typemap(cstype) SWIGTYPE * "$csclassname"
+#else
+%typemap(cstype, outattributes="$csnewresult") SWIGTYPE * "$csclassname"
+#endif
 
 %typemap(ctype) SWIGTYPE & "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE & "global::System.Runtime.InteropServices.HandleRef"
+#ifdef SWIG_CSHARP_NO_OWNED_RESULT
 %typemap(cstype) SWIGTYPE & "$csclassname"
+#else
+%typemap(cstype, outattributes="$csnewresult") SWIGTYPE & "$csclassname"
+#endif
 
 %typemap(ctype) SWIGTYPE && "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE && "global::System.Runtime.InteropServices.HandleRef"
+#ifdef SWIG_CSHARP_NO_OWNED_RESULT
 %typemap(cstype) SWIGTYPE && "$csclassname"
+#else
+%typemap(cstype, outattributes="$csnewresult") SWIGTYPE && "$csclassname"
+#endif
 
 /* pointer to a class member */
 %typemap(ctype) SWIGTYPE (CLASS::*) "char *"
@@ -890,7 +906,11 @@ SWIGINTERN const char * SWIG_UnpackData(const char *c, void *ptr, size_t sz) {
 /* Pointer reference typemaps */
 %typemap(ctype) SWIGTYPE *const& "void *"
 %typemap(imtype, out="global::System.IntPtr") SWIGTYPE *const& "global::System.Runtime.InteropServices.HandleRef"
+#ifdef SWIG_CSHARP_NO_OWNED_RESULT
 %typemap(cstype) SWIGTYPE *const& "$*csclassname"
+#else
+%typemap(cstype, outattributes="$csnewresult") SWIGTYPE *const& "$*csclassname"
+#endif
 %typemap(csin) SWIGTYPE *const& "$*csclassname.getCPtr($csinput)"
 %typemap(csout, excode=SWIGEXCODE) SWIGTYPE *const& {
     global::System.IntPtr cPtr = $imcall;

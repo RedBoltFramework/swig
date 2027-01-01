@@ -12,6 +12,9 @@
 %typemap (ctype) std::auto_ptr< TYPE > "void *"
 %typemap (imtype, out="System.IntPtr") std::auto_ptr< TYPE > "global::System.Runtime.InteropServices.HandleRef"
 %typemap (cstype) std::auto_ptr< TYPE > "$typemap(cstype, TYPE)"
+#ifndef SWIG_CSHARP_NO_OWNED_RESULT
+%typemap (cstype, outattributes="$csownedresult") std::auto_ptr< TYPE > "$typemap(cstype, TYPE)"
+#endif
 
 %typemap(in) std::auto_ptr< TYPE >
 %{ $1.reset((TYPE *)$input); %}

@@ -123,7 +123,7 @@ string Wrap(Test t, string module) => module + (t.Kind == "ctest" ? "_wrap.c" : 
 string[] SwigArgs(Test t, string module, string[] extra)
 {
     string[] cxx = t.Kind == "ctest" ? [] : ["-c++"];
-    return ["-csharp", .. cxx, .. t.SwigOpt, .. extra, "-o", Wrap(t, module), $"{suite}/{module}.i"];
+    return ["-csharp", "-DSWIG_CSHARP_NO_OWNED_RESULT", .. cxx, .. t.SwigOpt, .. extra, "-o", Wrap(t, module), $"{suite}/{module}.i"];
 }
 
 static string Fresh(params string[] parts)

@@ -245,7 +245,8 @@ It does not run the actions.
 
 ## Local extensions
 
-These extensions are not in the reference `swig`. Each one is opt-in. Without them, the output is equal to the reference output.
+These extensions are not in the reference `swig`. Each one is opt-in, except the owned result mark.
+Without them and with `-DSWIG_CSHARP_NO_OWNED_RESULT`, the output is equal to the reference output.
 `tools/local-check.sh` compares the output of `tests/local/<name>.i` with `tests/local/expected/<name>/`, with `-jobs 1` and `-jobs 3`.
 
 | Extension | Effect | Code |
@@ -263,9 +264,19 @@ These extensions are not in the reference `swig`. Each one is opt-in. Without th
 | `%pragma(csharp) checksize="<C++ type>=<C# type>"` | A `static_assert` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
 | `%pragma(csharp) externlayout="<C# type>=<C++ type>[<count>]"` | Gives the layout of a C# type that the module does not write, for example `"Vector3=float[3]"`. The count is optional | `externLayout` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
+| `-ownedresult <type>`, `$csownedresult` | The mark of an owned result, on by default, see below | `printOutAttributes` in `csharp.cs` |
 | `-msstyle` | The C# output has Allman braces and 4-space indentation. With `-doxygen`, the comments are Microsoft XML | `csharpformat.cs`, `csharpdoc.cs` |
 
 With `-doxygen`, the parser drops a doc comment at a position that the grammar does not accept. The reference `swig` gives a syntax error there.
+
+Rules of the owned result mark:
+
+- A class result by value gets the attribute. A pointer or reference result with `%newobject` also gets it. A `std::unique_ptr` or `std::auto_ptr` result by value also gets it.
+- A `kind="value"` or `kind="generic"` result is a copy without an owner. It does not get the attribute.
+- By default, the attribute is the nested class `OwnedResultAttribute` of the module class.
+- `-ownedresult <type>` gives a different attribute type, for example `global::RedBolt.Core.OwnedResult`.
+- In your own `cstype` typemap, write `outattributes="$csownedresult"`. `$csnewresult` marks only with `%newobject`.
+- `-DSWIG_CSHARP_NO_OWNED_RESULT` removes the mark from the default typemaps.
 
 Rules of `cs:constresolve`:
 

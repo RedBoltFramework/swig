@@ -21,6 +21,9 @@
 %typemap (ctype) std::unique_ptr< TYPE >, std::unique_ptr< TYPE > &, std::unique_ptr< TYPE > && "void *"
 %typemap (imtype, out="System.IntPtr") std::unique_ptr< TYPE >, std::unique_ptr< TYPE > &, std::unique_ptr< TYPE > && "global::System.Runtime.InteropServices.HandleRef"
 %typemap (cstype) std::unique_ptr< TYPE >, std::unique_ptr< TYPE > &, std::unique_ptr< TYPE > && "$typemap(cstype, TYPE)"
+#ifndef SWIG_CSHARP_NO_OWNED_RESULT
+%typemap (cstype, outattributes="$csownedresult") std::unique_ptr< TYPE > "$typemap(cstype, TYPE)"
+#endif
 
 %typemap(in) std::unique_ptr< TYPE >
 %{ $1.reset((TYPE *)$input); %}

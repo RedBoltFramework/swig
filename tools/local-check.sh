@@ -15,6 +15,8 @@ for file in *.i; do
     dir=$work/$n/$name
     extra=
     [ "$name" = format ] && extra="-msstyle -doxygen"
+    [ "$name" = ownedresult_override ] && extra="-ownedresult global::My.Annotations.Owned"
+    [ "$name" = ownedresult ] && extra=-doxygen
     mkdir -p "$dir"
     dotnet "$root/src/Swig/bin/Release/net10.0/Swig.dll" -csharp -c++ -DSWIG_CSHARP_NO_EXCEPTION_HELPER -DSWIG_CSHARP_NO_STRING_HELPER \
       -DSWIG_CSHARP_NO_STRING_WITH_LENGTH_HELPER -DSWIG_CSHARP_NO_IMCLASS_STATIC_CONSTRUCTOR -jobs $n $extra -outdir "$dir" -o "$dir/wrap.cxx" "$file" \
