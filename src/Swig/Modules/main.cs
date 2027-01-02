@@ -1154,7 +1154,7 @@ public static int SWIG_main(int argc, string[] argv, TargetLanguageModule tlm) {
           Printf(fs, "\n%%include \"%s\"\n", Swig_filename_escape(Getitem(libfiles, i)));
         }
         Seek(fs, 0, SEEK_SET);
-        cpps = Preprocessor_parse(fs);
+        cpps = ForEachClass.Expand(Preprocessor_parse(fs));
         Delete(fs);
       } else {
         cpps = Swig_read_file(df);

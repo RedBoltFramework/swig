@@ -266,10 +266,21 @@ which is not correct where `uint64_t` is `unsigned long`. The code is in `Swig_c
 | `%pragma(csharp) checksize="<C++ type>=<C# type>"` | A `static_assert` also compares the sizes of these two types. Use it for a C# type without a proxy class. The C++ type must be complete | `checkSize` in `csharp_local.cs` |
 | `%pragma(csharp) externlayout="<C# type>=<C++ type>[<count>]"` | Gives the layout of a C# type that the module does not write, for example `"Vector3=float[3]"`. The count is optional | `externLayout` in `csharp_local.cs` |
 | `%feature("cs:constresolve", "1")` | Changes the names in the value of an enum item to C# names. The value `"value"` writes numbers, see below | `resolveEnumValue` in `csharp.cs` |
+| `%foreach_class(MACRO, RULE)` | Calls a macro for each class that a rule selects, see below | `foreachclass.cs` |
 | `-ownedresult <type>`, `$csownedresult` | The mark of an owned result, on by default, see below | `printOutAttributes` in `csharp.cs` |
 | `-msstyle` | The C# output has Allman braces and 4-space indentation. With `-doxygen`, the comments are Microsoft XML | `csharpformat.cs`, `csharpdoc.cs` |
 
 With `-doxygen`, the parser drops a doc comment at a position that the grammar does not accept. The reference `swig` gives a syntax error there.
+
+Rules of `%foreach_class(MACRO, RULE)`:
+
+- SWIG replaces the directive with one call `MACRO(<full C++ name>, <last part of the name>)` for each class. The macro needs its definition at the end of the input.
+- It works on the preprocessed text, before the parser. Thus the macro can contain each directive, also `%extend` and `%feature`, and a class after the directive counts.
+- The rule `incomplete` selects each `struct X`, `class X` or `union X` without a definition. A type with its own `%typemap` does not count: it is a type of a different library.
+- A rule `"<regex>"` selects each class whose full name, or the written name of one of its base classes, matches. It also selects all derived classes.
+  The text of a template base has no spaces: `"^RefTarget<"`.
+- A class template is not selected. Its name in a friend declaration or in a template parameter does not count.
+- A rule that selects nothing is not an error.
 
 Rules of the owned result mark:
 
