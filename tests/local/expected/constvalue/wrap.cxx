@@ -339,7 +339,7 @@ SWIGEXPORT void SWIGSTDCALL CSharp_items(void * jarg1) {
   Item **arg1 = 0 ;
   
   arg1 = (Item **)jarg1; 
-  items((enum Item const **)arg1);
+  items((Item const **)arg1);
 }
 
 

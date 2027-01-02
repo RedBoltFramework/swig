@@ -245,8 +245,10 @@ It does not run the actions.
 
 ## Local extensions
 
-These extensions are not in the reference `swig`. Each one is opt-in, except the owned result mark.
-Without them and with `-DSWIG_CSHARP_NO_OWNED_RESULT`, the output is equal to the reference output.
+These extensions are not in the reference `swig`. Each one is opt-in, except the owned result mark and the cast of an argument.
+Without them and with `-DSWIG_CSHARP_NO_OWNED_RESULT`, the output is equal to the reference output, but for this cast:
+the call of a function casts an argument to its declared type. The reference casts `const uint64_t *` to `unsigned long long const *`,
+which is not correct where `uint64_t` is `unsigned long`. The code is in `Swig_cfunction_call` in `cwrap.cs`.
 `tools/local-check.sh` compares the output of `tests/local/<name>.i` with `tests/local/expected/<name>/`, with `-jobs 1` and `-jobs 3`.
 
 | Extension | Effect | Code |

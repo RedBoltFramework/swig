@@ -472,7 +472,8 @@ public static String Swig_cfunction_call(Doh name, ParmList parms) {
     if ((SwigType_type(pt) != T_VOID)) {
       SwigType rpt = SwigType_typedef_resolve_all(pt);
       String pname = Swig_cparm_name(p, i);
-      String rcaststr = SwigType_rcaststr(rpt, pname);
+      /* Local change: the cast has the declared type. The resolved type of uint64_t is not correct on each platform. */
+      String rcaststr = SwigType_rcaststr(pt, pname);
       if (comma != 0)
         Append(func, ",");
       if (cparse_cplusplus != 0 && SwigType_type(rpt) == T_USER)
