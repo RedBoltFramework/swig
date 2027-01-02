@@ -15,6 +15,7 @@ struct T {};
 FOREIGN(foreign_t)
 %foreach_class(HANDLE, incomplete)
 %foreach_class(REF, "^(N::)?Counted<|^N::Root$")
+// Not a directive: %foreach_class(REF, "^N::")
 
 typedef struct opaque_t opaque_t;
 struct forward_t;
@@ -32,6 +33,7 @@ class Direct final : private Plain, public Counted<Direct> { public: int c; };
 }
 %rename(OtherRoot) M::Root;   // not N::Root: the rule does not select it
 namespace M {
+%typemap(cscode) Derived %{ %}
 struct Derived : N::Root {};
 struct Last : public virtual Derived { enum class Kind { A }; };
 struct Root {};

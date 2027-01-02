@@ -9,20 +9,22 @@ namespace Swig;
 public static partial class ForEachClass {
   private sealed record Scope(string name, bool is_class);
 
-  private static readonly Regex directive = new(@"%foreach_class\(\s*(\w+)\s*,\s*(?:(incomplete)|""((?:[^""\\]|\\.)*)"")\s*\)\s*;?", RegexOptions.CultureInvariant);
+  // The first alternatives match text that can contain the name of the directive. Group 1 matches only for a directive.
+  private static readonly Regex directive = new(@"%\{.*?%\}|//[^\n]*|/\*.*?\*/|""(?:[^""\\]|\\.)*""|'(?:[^'\\\n]|\\.)*'|(?<!\w)[0-9][\w'.]*|%foreach_class\(\s*(\w+)\s*,\s*(?:(incomplete)|""((?:[^""\\]|\\.)*)"")\s*\)\s*;?",
+    RegexOptions.Singleline | RegexOptions.CultureInvariant);
   // A "%{ %}" block and a comment are not SWIG declarations. A string can contain a brace.
   private static readonly Regex token = new(@"%\{.*?%\}|//[^\n]*|/\*.*?\*/|""(?:[^""\\]|\\.)*""|'(?:[^'\\\n]|\\.)*'|[0-9][\w'.]*|%?[A-Za-z_]\w*(?:::~?[A-Za-z_]\w*)*|::|\S",
     RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
   public static String Expand(String text) {
     string source = Char(text);
-    if (!directive.IsMatch(source))
+    if (!source.Contains("%foreach_class", StringComparison.Ordinal))
       return text;
     var classes = new Dictionary<string, List<string>>();   // The full name and the bases of each definition
     var order = new List<string>();
     var mentions = new List<(string scope, string name, string full)>();   // Each "struct X" that is not a definition
     var typemapped = new HashSet<string>();                 // The names in the %typemap directives
-    scan(directive.Replace(source, ""), classes, order, mentions, typemapped);
+    scan(source, classes, order, mentions, typemapped);
 
     // A nested class or a class of an outer namespace can have the definition.
     bool is_defined(string scope, string name) {
@@ -34,6 +36,8 @@ public static partial class ForEachClass {
     }
 
     string result = directive.Replace(source, m => {
+      if (!m.Groups[1].Success)
+        return m.Value;
       IEnumerable<string> names;
       if (m.Groups[2].Success) {
         names = mentions.Where(x => !is_defined(x.scope, x.name) && !typemapped.Contains(x.full)).Select(x => x.full).Distinct();
@@ -83,7 +87,7 @@ public static partial class ForEachClass {
 
   private static void scan(string source, Dictionary<string, List<string>> classes, List<string> order, List<(string, string, string)> mentions, HashSet<string> typemapped) {
     List<string> tokens = token.Matches(source).Select(m => m.Value).Where(t => !t.StartsWith("//", StringComparison.Ordinal)
-      && !t.StartsWith("/*", StringComparison.Ordinal) && !t.StartsWith("%{", StringComparison.Ordinal)).ToList();
+      && !t.StartsWith("/*", StringComparison.Ordinal)).ToList();
     tokens.AddRange(Enumerable.Repeat("", 3));
     var scopes = new Stack<Scope>();
     Scope next = null;   // The scope that the next "{" opens
@@ -112,7 +116,7 @@ public static partial class ForEachClass {
       } else if (t == "template" && tokens[i + 1] == "<") {
         i = skip(i + 1, "<", ">") - 1;   // "<class T>" is not a class
       } else if (t == "%typemap" && tokens[i + 1] == "(") {
-        for (i = skip(i + 1, "(", ")"); i < tokens.Count && tokens[i] is not ("{" or ";") && tokens[i][..Math.Min(1, tokens[i].Length)] != "\""; i++)
+        for (i = skip(i + 1, "(", ")"); i < tokens.Count && tokens[i] is not ("{" or ";") && !tokens[i].StartsWith('"') && !tokens[i].StartsWith("%{", StringComparison.Ordinal); i++)
           typemapped.Add(tokens[i]);
         i--;
       } else if (t == "namespace" && previous != "using") {

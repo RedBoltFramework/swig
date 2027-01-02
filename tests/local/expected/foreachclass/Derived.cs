@@ -45,7 +45,7 @@ public class Derived : Root {
       base.Dispose(disposing);
     }
   }
-
+ 
   public int ref_Derived() {
     int ret = foreachclassPINVOKE.Derived_ref_Derived(swigCPtr);
     return ret;
